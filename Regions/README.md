@@ -37,8 +37,8 @@ Regions 是 CubeX-MC 的可发布场地与小游戏框架。它将 Lands/Cuboid 
 
 ## 运行要求
 
-- Java 21
-- Paper 1.21.11 或兼容 Folia 版本
+- Paper 1.21.11 – 26.3（同一个 jar）；1.21.11 用 Java 21，Paper 26.x 服务端本身需要 Java 25
+- Folia：支持（Folia 26.1.2 已用机器人实测）
 - 可选：Lands（区域和工会来源）、RuleGems（治理侧集成）、Contract（WAGER 奖励托管）
 
 Lands 被配置为可选集成；插件不存在或未启用时，Lands Source 不会被宣告为可用。是否要求它在启动时存在由 `integrations.lands.required-for-startup` 控制。
@@ -47,6 +47,8 @@ Contract 同样只是可选连接。`dual_pvp` 和 `union_war` 可在 Mode 中�
 
 ## 构建与自动检查
 
+2026-11-30 候选包通过 399 项自动化测试及 JAR 门禁；在隔离 Paper 26.3 与 26.1.2 上完成加载、迁移和管理员命令验证，
+Paper 与 Folia 26.1.2 上另用机器人跑通全部可驱动的玩法、GUI 与 Contract 奖励结算，证据见 [26.x 验证记录](../verification/regions-26x-2026-11-30/README.md)。
 2026-09-23 候选包通过 380 项自动化测试及 JAR 门禁，并完成隔离 Paper 加载、重载和停服验证。
 实际 Lands/Folia、多客户端比赛和真实进程崩溃恢复验收仍待执行；证据见 [本轮验证记录](docs/completion-2026-09-23.md)。
 

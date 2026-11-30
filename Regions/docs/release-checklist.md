@@ -15,6 +15,14 @@
 - [ ] `:Regions:build` 通过。
 - [ ] `:Regions:shadowJar --rerun-tasks` 通过。
 - [ ] `regions-<version>.jar` 存在，且包含 Regions 主类、Kotlin runtime、Cubex 模块与 relocation 后的 FoliaLib。
+- [x] Paper/Folia 提供 Adventure：JAR 内没有未 relocate 的 `net/kyori/**`。Regions 编译到 paper-api 并直接使用服务器的
+      `Component` 类型，所以既不 bundle 也不 relocate（与 Contract/StateCharge 同一取舍）；`cubex-i18n` 的
+      `implementation` adventure 依赖必须在 `build.gradle.kts` 显式 `exclude("net/kyori/**")`。
+      **证据（2026-10-18）**：REPO-V01 审计发现旧候选包残留 541 项 `net/kyori/**`；已在
+      `Regions/build.gradle.kts` 加 exclude 与 `inputs.property`（Gradle 不把 ShadowJar exclude 当任务输入，
+      否则改取舍后仍 UP-TO-DATE），`:Regions:shadowJar --rerun-tasks :Regions:jarGate` 通过，
+      新候选包 `A884272A6AA835D5D4844856A89CB2B697FD9D2F7EB591497EB61C6228B4DB86` 审计 0 项。
+      复核脚本：`verification/release-artifacts-2026-10-18/audit-jars.ps1`。
 - [ ] CI 的 Regions matrix job 与总 JAR artifact 均成功。
 - [ ] 配置、模板、语言文件和 `plugin.yml` 能从最终 shadow JAR 读取。
 
@@ -45,6 +53,11 @@
 - [ ] Purpur 26.1.2 build 2592 与真实目标版本 Folia 各自单独记录，不从 Paper 通过推断通过。
 
 ## 部署前
+
+- [x] REG-B01 候选数据版本、迁移链、备份与回退边界已登记在
+      [数据基线](data-baseline-2026-10-20.md)，候选 hash 和自动回归随其链接留存。
+- [x] REG-D04/05 可选框架取舍完成：维持 Lifecycle BasicCommand 和现有菜单协调层，
+      [决策理由](framework-decisions-2026-10-20.md) 已记录；未宣称已迁 Brigadier/Menu。
 
 - [ ] 备份测试服世界、玩家数据和 `plugins/Regions`。
 - [ ] 记录 Lands、RuleGems、Paper/Folia 和 Java 的实际版本。
