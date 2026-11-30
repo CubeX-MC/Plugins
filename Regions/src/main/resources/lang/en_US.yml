@@ -1,4 +1,4 @@
-lang-version: 11
+lang-version: 12
 
 prefix: "<#69DB7C>[Regions] "
 help: |
@@ -6,7 +6,7 @@ help: |
   <#69DB7C>/regions list <#CFD8DC>- List regions
   <#69DB7C>/regions create \<id> \<name> --land \<land> [area] <#CFD8DC>- Create a venue on your own Lands area
   <#69DB7C>/regions bind \<id> cuboid|lands ... <#CFD8DC>- Bind a region source
-  <#69DB7C>/regions mode set \<id> dual_pvp|union_war|run_race|boat_race|horse_race|hide_and_seek ... <#CFD8DC>- Set gameplay mode
+  <#69DB7C>/regions mode set \<id> free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek ... <#CFD8DC>- Set gameplay mode
   <#69DB7C>/regions game [id] join|leave|ready|unready|spectate|status|result <#CFD8DC>- Sign up, leave, ready, spectate, or inspect (the id is optional while you are in a venue)
   <#69DB7C>/regions game \<id> teams [number|name|me] [number|name] <#CFD8DC>- Pick the two nations (no arguments lists them; me = the nation of the land you are editing; one argument means you vs them)
   <#69DB7C>/regions game \<id> start|end <#CFD8DC>- Judge-start or force-end a match
@@ -114,7 +114,7 @@ command:
   game-teams-unknown: "<red>No nation matches <yellow><input><red>."
   game-teams-ambiguous: "<red><yellow><input><red> matches several: <white><names><red>. Be more specific or use the number."
   game-teams-same: "<red>Both sides cannot be <yellow><name><red>."
-  game-teams-no-edit-land: "<red>Could not derive a nation from the land you are editing: run <yellow>/l edit <land><red> on a land that belongs to a nation, or pass the number/name instead."
+  game-teams-no-edit-land: "<red>Could not derive a nation from the land you are editing: run <yellow>/l edit \\<land><red> on a land that belongs to a nation, or pass the number/name instead."
   game-result: "<yellow><id> result: <gray><outcome> <dark_gray>(<reason>) <gray>winner: <winner> <gray>reward: <reward>"
 
 game:
@@ -154,7 +154,7 @@ game:
     ready:
       not-a-match: "<red>This mode has no ready step."
       not-joined: "<yellow>You have not signed up yet. Run <green>/regions game <id> join<yellow>."
-    unready: "<yellow><player> is no longer ready (<current> ready)."
+    unready-notice: "<yellow><player> is no longer ready (<current> ready)."
     unready.not-possible: "<yellow>You cannot unready right now."
     leave.not-joined: "<yellow>You are not on the roster for <id>."
     start.not-supported: "<yellow>This mode starts once everyone is ready; there is no separate start command."
@@ -173,15 +173,18 @@ game:
     preparing: "<yellow>Storing your gear and teleporting you to a spawn point…"
     gear-ready: "<green>Your gear is stored; waiting for the other players."
     countdown: "<red>The fight starts in <seconds> seconds!"
-    started: "<red>Round <round>/<total> begins!"
+    started: "<red>Round <round> begins! <gray>(first to <wins> round wins, at most <total> rounds)"
+    started-single: "<red>Fight!"
     round.won: "<gold>Round <round> over. Winner: <yellow><winner> <gray>(<reason>)"
     round.draw: "<gold>Round <round> was a draw <gray>(<reason>)"
     intermission: "<yellow><seconds> seconds between rounds; the next one starts right after."
-    eliminated: "<red>You are out (<reason>). <killer>"
+    eliminated-notice: "<red>You are out (<reason>). <killer>"
+    eliminated-by: "<gray>Taken out by <killer>."
     eliminated.broadcast: "<gray><player> is out; <alive> still standing."
     restored: "<green>Your pre-match state has been restored (reward: <reward>)."
     result:
-      win: "<gold>You won this match! Beaten: <winner> <gray>(<reason>, reward: <reward>)"
+      win: "<gold>You won this match! Winner: <winner> <gray>(<reason>, reward: <reward>)"
+      forfeited: "<yellow>You left the match and forfeited. Winner: <winner> <gray>(reward: <reward>)"
       team-win: "<gold>Your nation won this match! <gray>(<reason>, reward: <reward>)"
       lose: "<yellow>The match is over. Winner: <winner> <gray>(<reason>, reward: <reward>)"
       draw: "<yellow>The match ended in a draw <gray>(<reason>, reward: <reward>)"
@@ -207,6 +210,8 @@ game:
       start-aborted: "the start sequence failed"
       server-stop: "server shutdown"
       leave-command: "left voluntarily"
+      forfeit: "opponent forfeited"
+      reload: "plugin reloaded"
       region-missing: "the venue no longer exists"
       prepare-failed: "gear or teleport failed"
       roster-changed: "the roster changed"
@@ -257,6 +262,7 @@ game:
     hiders-win-timeout: "<gold>Time is up — hiders win!"
     role-seeker: "<red>You are a seeker. Once the countdown ends, attack a hider to tag them."
     role-hider: "<green>You are a hider. Hide before the countdown ends; being attacked eliminates you."
+    role-hider-convert: "<green>You are a hider. Hide before the countdown ends; if a seeker hits you, you join the seekers."
     seek-start: "<red>The seekers are released!"
     found-become-seeker: "<yellow><seeker> found you — you are now a seeker."
     found-eliminated: "<yellow><seeker> found you; you are out of this round."
@@ -412,8 +418,8 @@ gui:
       name: "<red>End my isolated trial"
       lore:
         - "<gray>Restores your own state immediately."
-    advanced: "<yellow>Advanced settings"
-    advanced.back: "<red>Back to the basic page"
+    advanced:
+      name: "<yellow>Advanced settings"
     publish.no-draft: "<gray>This venue has no draft yet; change a setting or apply a template first."
     trial-no-draft: "<gray>Create a draft before running an isolated trial."
     preview-diff: "<yellow>View the full diff"
@@ -1321,6 +1327,7 @@ errors:
   seekers-above-min-players: "Seeker count must be lower than the minimum players."
   item-list-too-many: "<field> accepts at most <max> item entries."
   item-entry-invalid: "<field> item <entry> must use MATERIAL[:amount] with amount 1-64."
+  item-unknown: "<field> item <item> does not exist on this server; check the spelling (use the item ID, e.g. IRON_SWORD)."
   location-required: "Missing a <field> location."
   location-invalid: "<field> must use world,x,y,z[,yaw,pitch]."
   world-unloaded: "<field> references unloaded world <world>."

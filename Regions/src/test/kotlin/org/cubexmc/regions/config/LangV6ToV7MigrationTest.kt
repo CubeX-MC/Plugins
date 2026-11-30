@@ -58,7 +58,7 @@ class LangV6ToV7MigrationTest {
         assertTrue(report.migrated())
         assertEquals(6, report.fromVersion())
         val yaml = reload(file)
-        assertEquals(11, yaml.getInt("lang-version"), "6→7→8→9→10→11 的链要一路走完")
+        assertEquals(12, yaml.getInt("lang-version"), "6→7→8→9→10→11→12 的链要一路走完")
         // lore 的最后一行拆成了 create-hint，其余行不动。
         val lore = yaml.getStringList("gui.template.entry.lore")
         assertEquals(6, lore.size)
@@ -119,7 +119,7 @@ class LangV6ToV7MigrationTest {
 
         assertTrue(report.migrated())
         val yaml = reload(file)
-        assertEquals(11, yaml.getInt("lang-version"))
+        assertEquals(12, yaml.getInt("lang-version"))
         assertEquals(6, yaml.getStringList("gui.template.entry.lore").size)
         assertEquals("<green>Click to validate and create the venue.", yaml.getString("gui.template.entry.create-hint"))
         assertEquals("<yellow>Click to review replacing the current configuration.", yaml.getString("gui.template.entry.apply-hint"))
@@ -147,8 +147,8 @@ class LangV6ToV7MigrationTest {
         val report = runMigration("lang/zh_CN.yml")
 
         assertTrue(report.migrated())
-        // 6→7 的自定义 lore 说明 + 7→8、8→9、9→10 各一条补键摘要。
-        assertEquals(5, report.warnings().size)
+        // 6→7 的自定义 lore 说明 + 7→8 … 11→12 各一条补键摘要。
+        assertEquals(6, report.warnings().size)
         assertTrue(
             report.warnings().any { it.contains("gui.template.entry.lore") },
             "缺少自定义 lore 的说明：${report.warnings()}",
@@ -174,7 +174,7 @@ class LangV6ToV7MigrationTest {
             "空文件不该产生保留类警告：${report.warnings()}",
         )
         val yaml = reload(file)
-        assertEquals(11, yaml.getInt("lang-version"))
+        assertEquals(12, yaml.getInt("lang-version"))
         assertEquals("<yellow>应用模板", yaml.getString("gui.detail.apply-template.name"))
         assertEquals("<green>点击验证并创建场地。", yaml.getString("gui.template.entry.create-hint"))
         assertEquals("<yellow>点击检查并替换当前配置。", yaml.getString("gui.template.entry.apply-hint"))
@@ -200,7 +200,7 @@ class LangV6ToV7MigrationTest {
 
         assertTrue(report.migrated())
         val yaml = YamlConfiguration().apply { load(file) }
-        assertEquals(11, yaml.getInt("lang-version"))
+        assertEquals(12, yaml.getInt("lang-version"))
         // 服主写过的值与未知键原样保留。
         assertEquals("kept", yaml.getString("prefix"))
         assertEquals("我的自定义空闲", yaml.getString("labels.state.idle"))
@@ -210,6 +210,84 @@ class LangV6ToV7MigrationTest {
         assertTrue(yaml.isSet("labels.severity.error"))
         assertTrue(yaml.isSet("errors.funding-unavailable"))
         assertTrue(yaml.isSet("game.match.join.ok"))
+    }
+
+    @Test
+    fun `a v11 file gets the full mode list in help and keeps its other text`() {
+        val file = langFile("en_US")
+        file.writeText(
+            """
+            lang-version: 11
+            help: |
+              <green>My server header
+              /regions mode set \<id> ${LangV11ToV12Step.OLD_MODE_LIST} ... - Set gameplay mode
+            """.trimIndent(),
+        )
+
+        assertTrue(runMigration("lang/en_US.yml").migrated())
+
+        val yaml = YamlConfiguration().apply { load(file) }
+        assertEquals(12, yaml.getInt("lang-version"))
+        val help = requireNotNull(yaml.getString("help"))
+        assertTrue(help.contains(LangV11ToV12Step.NEW_MODE_LIST), help)
+        assertTrue(help.contains("free_for_all"), help)
+        assertTrue(help.startsWith("<green>My server header"), "服主自己的帮助文字不能被覆盖")
+    }
+
+    @Test
+    fun `a v11 file with the old winner text gets the corrected wording and the renamed keys`() {
+        val file = langFile("zh_CN")
+        file.writeText(
+            """
+            lang-version: 11
+            game:
+              match:
+                eliminated: "<red>你已被淘汰（<reason>）。<killer>"
+                eliminated.broadcast: "<gray><player> 被淘汰。"
+                result:
+                  win: "<gold>你赢下了这场比赛！对手/败者：<winner> <gray>(<reason>，奖励：<reward>)"
+                  lose: "我的自定义失败文案"
+            """.trimIndent(),
+        )
+
+        runMigration("lang/zh_CN.yml")
+
+        val yaml = YamlConfiguration().apply { load(file) }
+        assertEquals("<gold>你赢下了这场比赛！胜者：<winner> <gray>(<reason>，奖励：<reward>)", yaml.getString("game.match.result.win"))
+        assertEquals("我的自定义失败文案", yaml.getString("game.match.result.lose"))
+        assertTrue(yaml.isString("game.match.eliminated-notice"), "改名后的淘汰提示必须补进旧文件")
+        assertTrue(yaml.isString("game.match.unready-notice"))
+        assertTrue(yaml.isString("gui.detail.advanced.name"))
+        assertEquals("<gray><player> 被淘汰。", yaml.getString("game.match.eliminated.broadcast"))
+    }
+
+    @Test
+    fun `english titles left in the chinese file are translated but the english file keeps them`() {
+        val v11 = "lang-version: 11\ngui:\n  detail:\n    title: \"<dark_green>Region: <id>\"\n"
+        val zh = langFile("zh_CN").apply { writeText(v11) }
+        val en = langFile("en_US").apply { writeText(v11) }
+
+        runMigration("lang/zh_CN.yml")
+        runMigration("lang/en_US.yml")
+
+        assertEquals("<dark_green>场地: <id>", YamlConfiguration().apply { load(zh) }.getString("gui.detail.title"))
+        assertEquals("<dark_green>Region: <id>", YamlConfiguration().apply { load(en) }.getString("gui.detail.title"))
+    }
+
+    @Test
+    fun `a customised help line without the old mode list is left as written`() {
+        val file = langFile("zh_CN")
+        file.writeText(
+            """
+            lang-version: 11
+            help: "只给本服看的帮助"
+            """.trimIndent(),
+        )
+
+        runMigration("lang/zh_CN.yml")
+
+        val yaml = YamlConfiguration().apply { load(file) }
+        assertEquals("只给本服看的帮助", yaml.getString("help"))
     }
 
     @Test

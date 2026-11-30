@@ -51,6 +51,20 @@ object MatchSpawns {
         return SpawnPoint(world, x, y, z, yaw, pitch)
     }
 
+    /**
+     * 大乱斗按配置顺序发下一个**还没人占**的出生点；点位用完（人数多于点位）时才按序循环复用。
+     *
+     * 旧实现用"已分配人数 % 总点数"去索引**缩小后的空闲列表**：第 k 个人时空闲列表只剩 n-k 个，
+     * 下标 k 在 k ≥ n/2 时越界，于是 3 人及以上的大乱斗开赛必定失败（2026-11-30 实服机器人发现）。
+     */
+    fun nextFree(points: List<SpawnPoint>, used: Collection<SpawnPoint>, assigned: Int): SpawnPoint? {
+        if (points.isEmpty()) return null
+        val taken = used.mapTo(HashSet()) { it.positionKey() }
+        return points.firstOrNull { it.positionKey() !in taken } ?: points[assigned % points.size]
+    }
+
+    private fun SpawnPoint.positionKey(): String = "${world.lowercase()}:$x:$y:$z"
+
     /** 返回无法解析的原始条目，供校验报错定位到具体下标。 */
     fun invalidEntries(raw: String?): List<String> =
         raw?.split(';')

@@ -204,6 +204,90 @@ class CombatMatchCoordinatorTest {
         assertEquals("2", result?.reasonArgs?.get("wins"), "BO3 is decided by two round wins")
     }
 
+    /**
+     * 2026-11-30 机器人实测：三局两胜里主动 `leave` 只淘汰了当回合，下一回合又被拉回场上，
+     * 打满 5 回合后判平局。主动退出必须是整场弃权，对手直接获胜。
+     */
+    @Test
+    fun `leaving a bo3 mid round forfeits the whole match to the opponent`() {
+        val harness = harness()
+        val region = duelRegion(mapOf("best-of" to "3"))
+        val first = player("First")
+        val second = player("Second")
+        harness.register(region, first, second)
+        val coordinator = harness.coordinator()
+        coordinator.join(first, region.id)
+        coordinator.join(second, region.id)
+        harness.runDelayed(COUNTDOWN_TICKS)
+
+        assertTrue(coordinator.leave(second, region.id))
+        harness.settle()
+
+        assertEquals(GamePhase.IDLE, coordinator.status(region.id).phase, "弃权后不应再开下一回合")
+        val result = coordinator.result(region.id)
+        assertEquals(MatchOutcome.NATURAL, result?.outcome)
+        assertEquals(setOf(first.uniqueId), result?.winnerIds)
+        assertEquals(MatchRules.REASON_FORFEIT, result?.reasonKey)
+        assertNull(harness.gearStore.peek(second.uniqueId), "弃权者的装备也要随收尾恢复")
+    }
+
+    @Test
+    fun `a free for all leaver keeps the command lock while their own gear is still escrowed`() {
+        val harness = harness()
+        val region = RegionDefinition(
+            id = "ffa",
+            name = "FFA",
+            source = RegionSourceRef("cuboid"),
+            mode = ModeConfig(
+                "free_for_all",
+                mapOf(
+                    "require-ready" to "false",
+                    "replace-gear" to "false",
+                    "min-players" to "3",
+                    "max-players" to "3",
+                    "spawn-points" to "world,0,64,0;world,10,64,0;world,20,64,0",
+                    "countdown-seconds" to "1",
+                ),
+            ),
+        )
+        val players = listOf(player("A"), player("B"), player("C"))
+        harness.register(region, *players.toTypedArray())
+        players.forEach { harness.gearStore.put(it.uniqueId, region.id, emptySnapshot()) }
+        val coordinator = harness.coordinator()
+        players.forEach { coordinator.join(it, region.id) }
+        harness.runDelayed(COUNTDOWN_TICKS)
+
+        assertTrue(coordinator.leave(players[1], region.id))
+        harness.settle()
+
+        assertEquals(GamePhase.RUNNING, coordinator.status(region.id).phase, "two players are still fighting")
+        assertTrue(
+            coordinator.isPlayingLiveMatch(players[1].uniqueId),
+            "弃权者还拿着比赛装备，不能用 /home 之类的指令把它带走",
+        )
+    }
+
+    @Test
+    fun `a disconnect during the intermission ends a bo3 instead of reviving the player next round`() {
+        val harness = harness()
+        val region = duelRegion(mapOf("best-of" to "3"))
+        val first = player("First")
+        val second = player("Second")
+        harness.register(region, first, second)
+        val coordinator = harness.coordinator()
+        coordinator.join(first, region.id)
+        coordinator.join(second, region.id)
+        harness.runDelayed(COUNTDOWN_TICKS)
+        assertTrue(coordinator.onDeath(deathOf(first)))
+        harness.settle()
+
+        coordinator.onDisconnect(second, CombatMatchCoordinator.REASON_QUIT)
+
+        val result = coordinator.result(region.id)
+        assertEquals(setOf(first.uniqueId), result?.winnerIds, "回合间隔里断线同样是整场弃权")
+        assertEquals(MatchRules.REASON_FORFEIT, result?.reasonKey)
+    }
+
     @Test
     fun `a repeated death callback is ignored instead of eliminating twice`() {
         val harness = harness()

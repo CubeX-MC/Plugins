@@ -101,6 +101,32 @@ interface MatchRules {
 
     /** [MatchVerdict.RoundOver] 已记入胜场后调用：整场结束，还是进入下一回合。 */
     fun afterRound(view: MatchView, outcome: RoundOutcome): MatchVerdict
+
+    /**
+     * 有人整场弃权（[ParticipantState.LEFT]）之后：只剩一方还在比赛就直接判这一方胜，
+     * 一个人都不剩就按阵容变化中止；否则返回 null 照常继续。
+     * 多回合玩法不靠它就会把弃权者在下一回合重新拉回场上。
+     */
+    fun afterForfeit(view: MatchView): MatchResolution? {
+        if (view.participants.none { it.state == ParticipantState.LEFT }) return null
+        val remaining = view.participants.filter { it.state != ParticipantState.LEFT }
+        if (remaining.isEmpty()) {
+            return MatchResolution(outcome = MatchOutcome.ABORTED, reasonKey = REASON_ROSTER_CHANGED)
+        }
+        val units = remaining.mapTo(LinkedHashSet()) { it.teamId ?: it.playerId.toString() }
+        if (units.size != 1) return null
+        return MatchResolution(
+            outcome = MatchOutcome.NATURAL,
+            winnerIds = remaining.mapTo(LinkedHashSet()) { it.playerId },
+            winnerTeamId = remaining.first().teamId,
+            reasonKey = REASON_FORFEIT,
+        )
+    }
+
+    companion object {
+        const val REASON_FORFEIT = "game.match.reason.forfeit"
+        const val REASON_ROSTER_CHANGED = "game.match.reason.roster-changed"
+    }
 }
 
 /** 只打一局的玩法（工会战、大乱斗）：回合结束即整场结束。 */
@@ -164,6 +190,7 @@ object DuelRules : MatchRules {
     }
 
     override fun afterRound(view: MatchView, outcome: RoundOutcome): MatchVerdict {
+        afterForfeit(view)?.let { return MatchVerdict.Finished(it) }
         val champion = view.settings.roundsToWin
             .let { target -> view.participants.filter { (view.roundWins[it.playerId] ?: 0) >= target } }
         if (champion.size == 1) {

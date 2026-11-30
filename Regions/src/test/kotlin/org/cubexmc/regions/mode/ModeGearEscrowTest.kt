@@ -151,6 +151,39 @@ class ModeGearEscrowTest {
         assertEquals("elsewhere", escrow.escrowedRegion(other))
     }
 
+    /**
+     * 2026-11-30 实服回归（Paper 26.1.2，机器人双人决斗）：CraftBukkit 对空护甲/副手槽给的是
+     * AIR 物品而不是 null，Paper 的 serializeAsBytes() 对空物品抛异常，于是"没穿满护甲"的
+     * 玩家一准备，开赛就以 start-failed 中止。空物品必须按空槽落盘。
+     */
+    @Test
+    fun `empty armor and offhand stacks persist as empty slots instead of failing the capture`() {
+        val harness = harness()
+        val empty = mock(ItemStack::class.java)
+        `when`(empty.isEmpty).thenReturn(true)
+        `when`(empty.serializeAsBytes()).thenThrow(IllegalArgumentException("Empty itemstack cannot be serialized"))
+        val snapshot = GearSnapshot(
+            arrayOf<ItemStack?>(null, empty),
+            arrayOf<ItemStack?>(empty, empty, empty, empty),
+            empty,
+            4,
+            0.0f,
+            GameMode.SURVIVAL,
+            null,
+        )
+
+        harness.store().put(harness.playerId, "arena", snapshot)
+
+        val stored = harness.persisted()
+        assertNotNull(stored, "空槽不能让装备托管写盘失败")
+        assertEquals(2, stored!!.contents.size)
+        assertTrue(stored.contents.all { it == null })
+        assertEquals(4, stored.armor.size)
+        assertTrue(stored.armor.all { it == null })
+        assertNull(stored.offhand)
+        assertEquals(4, stored.level)
+    }
+
     // ------------------------------------------------------------ harness
 
     private fun harness(): Harness {

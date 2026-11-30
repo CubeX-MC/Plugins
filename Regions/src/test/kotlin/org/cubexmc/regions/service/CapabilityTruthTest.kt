@@ -236,6 +236,27 @@ class CapabilityTruthTest {
     }
 
     @Test
+    fun `a well formed kit entry naming a missing item is reported as unknown not as bad format`() {
+        val validation = validationForModes("hide_and_seek")
+        val region = RegionDefinition(
+            id = "hiding",
+            name = "Hiding",
+            source = RegionSourceRef("test"),
+            mode = ModeConfig("hide_and_seek", mapOf(
+                "min-players" to "3",
+                "seekers" to "1",
+                "seeker-kit" to "NOT_A_ITEM:1,IRON_SWORD:abc,STONE_SWORD:1",
+            )),
+        )
+
+        val codes = validation.validate(region).map { it.code to it.args["entry"] }
+
+        assertTrue(codes.contains("item-unknown" to "NOT_A_ITEM:1"), codes.toString())
+        assertTrue(codes.contains("item-entry-invalid" to "IRON_SWORD:abc"), "非数字数量以前会被当成 1 放行：$codes")
+        assertTrue(codes.none { it.second == "STONE_SWORD:1" }, codes.toString())
+    }
+
+    @Test
     fun `action validation rejects unknown nested effects and malformed runtime values`() {
         val validation = validationForModes("free_event")
         val region = RegionDefinition(

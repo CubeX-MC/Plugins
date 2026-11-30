@@ -88,6 +88,7 @@ internal enum class PublishFixTarget {
             "seekers-above-min-players",
             "item-list-too-many",
             "item-entry-invalid",
+            "item-unknown",
             "location-required",
             "location-invalid",
             "world-unloaded",

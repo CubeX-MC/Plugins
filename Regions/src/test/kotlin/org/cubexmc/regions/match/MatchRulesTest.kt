@@ -4,6 +4,7 @@ import org.cubexmc.regions.model.ModeConfig
 import org.cubexmc.regions.model.RegionDefinition
 import org.cubexmc.regions.model.RegionSourceRef
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -440,6 +441,22 @@ class MatchSpawnsTest {
         assertEquals(3, points.size)
         assertEquals(listOf("broken"), MatchSpawns.invalidEntries("world,0,64,0;broken"))
         assertEquals(90f, points[2].yaw)
+    }
+
+    @Test
+    fun `free for all hands out every distinct spawn before reusing one`() {
+        val points = MatchSpawns.parseList("world,0,64,0;world,10,64,0;world,20,64,0;world,30,64,0")
+        val used = ArrayList<SpawnPoint>()
+
+        // 2026-11-30 实服：旧实现到第 3 人时下标越界，3 人以上的大乱斗开赛必失败。
+        repeat(points.size) { index ->
+            val next = requireNotNull(MatchSpawns.nextFree(points, used, used.size)) { "player $index got no spawn" }
+            used += next
+        }
+
+        assertEquals(points, used, "每个点只发一次，并按配置顺序")
+        assertEquals(points[0], MatchSpawns.nextFree(points, used, used.size), "点位用完后按序循环")
+        assertNull(MatchSpawns.nextFree(emptyList(), used, 0))
     }
 
     @Test

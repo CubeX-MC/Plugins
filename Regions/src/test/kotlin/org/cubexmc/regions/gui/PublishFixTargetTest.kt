@@ -18,7 +18,7 @@ class PublishFixTargetTest {
         for (code in listOf(
             "mode-unknown", "max-players-below-min", "min-players-below", "min-unions-above-players",
             "race-timeout-invalid", "checkpoint-vehicles-mismatch", "round-seconds-not-after-hide",
-            "seekers-above-min-players", "item-list-too-many", "item-entry-invalid",
+            "seekers-above-min-players", "item-list-too-many", "item-entry-invalid", "item-unknown",
             "location-required", "location-invalid", "world-unloaded", "parameter-min",
         )) {
             assertEquals(PublishFixTarget.MODE, PublishFixTarget.from(code), code)

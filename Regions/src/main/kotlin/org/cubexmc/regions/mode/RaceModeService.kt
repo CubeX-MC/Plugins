@@ -172,7 +172,7 @@ class RaceModeService(private val plugin: RegionsPlugin) {
         if (!isRaceMode(region)) return false
         val state = states[regionId]
         if (state == null || !state.roster.isParticipant(player.uniqueId)) {
-            plugin.sendGame(player, "game.match.ready.not-joined", emptyMap())
+            plugin.sendGame(player, "game.match.ready.not-joined", mapOf("id" to regionId))
             return true
         }
         if (state.roster.phase != MatchPhase.WAITING) {
@@ -215,7 +215,7 @@ class RaceModeService(private val plugin: RegionsPlugin) {
         if (!state.roster.unready(player.uniqueId)) return false
         broadcast(
             state,
-            "game.match.unready",
+            "game.match.unready-notice",
             mapOf("player" to player.name, "current" to state.roster.readyCount().toString()),
         )
         return true
@@ -583,7 +583,7 @@ class RaceModeService(private val plugin: RegionsPlugin) {
                 regionId,
                 reason,
                 MatchOutcome.ABORTED,
-                if (shuttingDown) "game.match.reason.server-stop" else "game.match.reason.forced",
+                if (shuttingDown) "game.match.reason.server-stop" else "game.match.reason.reload",
                 immediate = immediate,
                 restorePlayers = !shuttingDown || immediate,
             )

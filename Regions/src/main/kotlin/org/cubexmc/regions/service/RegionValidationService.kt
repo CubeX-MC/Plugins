@@ -657,13 +657,20 @@ class RegionValidationService(
         for (entry in entries) {
             val parts = entry.trim().split(':')
             val material = parts.firstOrNull().orEmpty()
-            val amount = parts.getOrNull(1)?.toIntOrNull() ?: 1
-            if (
-                !ITEM_ID.matches(material) ||
-                Material.matchMaterial(material.uppercase(Locale.ROOT)) == null ||
-                amount !in 1..64 ||
-                parts.size > 2
-            ) {
+            val rawAmount = parts.getOrNull(1)
+            val amount = if (rawAmount == null) 1 else rawAmount.trim().toIntOrNull()
+            val wellFormed = ITEM_ID.matches(material) && amount != null && amount in 1..64 && parts.size <= 2
+            if (wellFormed && Material.matchMaterial(material.uppercase(Locale.ROOT)) == null) {
+                // 格式没错、只是这个服务端没有该物品（拼错，或换版本后改了名）：直说"不存在"，
+                // 不要让服主去对一个本来就对的格式。
+                issues.add(error(
+                    regionId,
+                    "item-unknown",
+                    args = mapOf("field" to label, "entry" to entry.trim(), "item" to material),
+                    fieldPath = "mode.values.$label",
+                    message = "Mode $label item '$material' does not exist on this server.",
+                ))
+            } else if (!wellFormed) {
                 issues.add(error(
                     regionId,
                     "item-entry-invalid",

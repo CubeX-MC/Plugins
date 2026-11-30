@@ -175,7 +175,11 @@ class CombatGearStore(private val plugin: RegionsPlugin, fileName: String = "com
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { output ->
             output.writeInt(items.size)
-            for (item in items) {
+            for (slot in items) {
+                // CraftBukkit 对空护甲/副手槽返回 AIR 而不是 null，而 Paper 1.20.5+ 的
+                // serializeAsBytes() 对空物品直接抛 "Empty itemstack cannot be serialized"。
+                // 不归一化的话，没穿满护甲的玩家一报名准备就让整场开赛失败。
+                val item = slot?.takeUnless { it.isEmpty }
                 output.writeBoolean(item != null)
                 if (item != null) {
                     val itemBytes = item.serializeAsBytes()

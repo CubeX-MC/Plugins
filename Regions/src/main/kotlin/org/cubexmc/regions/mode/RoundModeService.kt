@@ -169,7 +169,7 @@ class RoundModeService(private val plugin: RegionsPlugin) {
         if (!isRoundMode(region)) return false
         val state = states[regionId]
         if (state == null || !state.roster.isParticipant(player.uniqueId)) {
-            plugin.sendGame(player, "game.match.ready.not-joined", emptyMap())
+            plugin.sendGame(player, "game.match.ready.not-joined", mapOf("id" to regionId))
             return true
         }
         if (state.roster.phase != MatchPhase.WAITING) {
@@ -203,7 +203,7 @@ class RoundModeService(private val plugin: RegionsPlugin) {
         if (!state.roster.unready(player.uniqueId)) return false
         broadcast(
             state,
-            "game.match.unready",
+            "game.match.unready-notice",
             mapOf("player" to player.name, "current" to state.roster.readyCount().toString()),
         )
         return true
@@ -415,7 +415,9 @@ class RoundModeService(private val plugin: RegionsPlugin) {
             RoundRole.HIDER -> {
                 applyHiderVisual(player, region)
                 if (replaceGear) ModeKit.apply(player, values, "hider-kit", "kit")
-                plugin.sendGame(player, "game.round.role-hider", emptyMap())
+                // 默认被找到会转成寻找者（同 found() 的判定），不能告诉玩家"会出局"。
+                val converts = values["found-becomes-seeker"]?.toBooleanStrictOrNull() != false
+                plugin.sendGame(player, if (converts) "game.round.role-hider-convert" else "game.round.role-hider", emptyMap())
             }
         }
     }
@@ -549,7 +551,7 @@ class RoundModeService(private val plugin: RegionsPlugin) {
                 regionId,
                 reason,
                 MatchOutcome.ABORTED,
-                if (shuttingDown) "game.match.reason.server-stop" else "game.match.reason.forced",
+                if (shuttingDown) "game.match.reason.server-stop" else "game.match.reason.reload",
                 immediate = immediate,
                 restorePlayers = !shuttingDown || immediate,
             )

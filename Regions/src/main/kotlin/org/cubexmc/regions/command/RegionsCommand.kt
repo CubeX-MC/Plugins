@@ -312,6 +312,14 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
         }
         if (!canManage(sender, region)) return true
         val type = args[3].lowercase(Locale.ROOT)
+        if (type !in ModeParameterSchema.ALL_MODES) {
+            // 打错玩法名（dual-pvp）原先会保存进草稿并回"已设为 dual-pvp"，到 validate 才报两条错。
+            // 当场拒绝，草稿保持原样，并把可选玩法列出来。
+            val reason = plugin.lang().resultReasonFor(sender, "mode-unknown", mapOf("type" to type), "Unknown mode '$type'.")
+            plugin.lang().sendPlain(sender, "command.region-failed", mapOf("reason" to reason))
+            plugin.lang().send(sender, "invalid-usage", mapOf("usage" to "/regions mode set <id> <${ModeParameterSchema.ALL_MODES.joinToString("|")}> [key=value...]"))
+            return true
+        }
         val result = plugin.publishing().saveDraft(sender, region.copy(mode = ModeConfig(type, parsePairs(args, 4))))
         if (!result.success) {
             plugin.lang().sendPlain(sender, "command.region-failed", mapOf("reason" to plugin.lang().resultReason(result.code, result.args, result.reason)))
@@ -434,7 +442,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             plugin.lang().sendPlain(
                 sender,
                 if (it.available) "command.preview-dependency-ok" else "command.preview-dependency-missing",
-                mapOf("id" to it.id, "detail" to plugin.lang().label("labels.dependency." + it.detail, it.detail)),
+                mapOf("id" to it.id, "detail" to plugin.lang().labelFor(sender, "labels.dependency." + it.detail, it.detail)),
             )
         }
         val displayedMode = report.resolution.primaryModeRegion
@@ -590,7 +598,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
                     "region" to event.regionId,
                     "action" to event.action,
                     "actor" to event.actorName,
-                    "reason" to (event.reason?.let { " " + plugin.lang().label("labels.reason." + it, it) } ?: ""),
+                    "reason" to (event.reason?.let { " " + plugin.lang().labelFor(sender, "labels.reason." + it, it) } ?: ""),
                 ),
             )
         }
@@ -762,7 +770,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
                     "game.teams.selected",
                     details = mapOf("a" to resolvedA.id, "b" to resolvedB.id),
                 )
-                plugin.lang().sendPlain(sender, "command.game-teams-set", mapOf("a" to nameA, "b" to nameB))
+                plugin.lang().sendPlain(sender, "command.game-teams-set", mapOf("id" to region.id, "a" to nameA, "b" to nameB))
             }
             "result" -> {
                 if (!has(sender, "regions.game.view")) return true
@@ -777,12 +785,12 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
                     "command.game-result",
                     mapOf(
                         "id" to region.id,
-                        "outcome" to plugin.lang().label("labels.outcome.${result.outcome.name.lowercase()}", result.outcome.name.lowercase()),
-                        "reason" to plugin.lang().label(result.reasonKey, result.reasonKey),
+                        "outcome" to plugin.lang().labelFor(sender, "labels.outcome.${result.outcome.name.lowercase()}", result.outcome.name.lowercase()),
+                        "reason" to plugin.lang().labelFor(sender, result.reasonKey, result.reasonKey),
                         "winner" to result.winnerIds
                             .mapNotNull { plugin.server.getPlayer(it)?.name ?: it.toString() }
                             .joinToString(", "),
-                        "reward" to plugin.lang().label("labels.reward.${result.rewardState.name.lowercase()}", result.rewardState.name.lowercase()),
+                        "reward" to plugin.lang().labelFor(sender, "labels.reward.${result.rewardState.name.lowercase()}", result.rewardState.name.lowercase()),
                     ),
                 )
             }
@@ -877,7 +885,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             "command.game-end-confirm",
             mapOf(
                 "id" to region.id,
-                "mode" to plugin.lang().label("labels.mode." + (region.mode?.type ?: ""), region.mode?.type ?: "-"),
+                "mode" to plugin.lang().labelFor(sender, "labels.mode." + (region.mode?.type ?: ""), region.mode?.type ?: "-"),
                 "participants" to status.toString(),
                 "revision" to region.publishedRevision.toString(),
             ),

@@ -120,7 +120,9 @@ internal class RegionOverviewMenu(private val gui: RegionsGui) {
                 extraLore = if (draft == null) text.lore(player, "gui.detail.publish.no-draft") else emptyList(),
             ),
         )
-        inventory.setItem(RegionDetailLayout.BASIC_OPERATIONS.keys.elementAt(3), text.item(player, Material.BELL, "gui.detail.manage", mapOf("mode" to (region.mode?.type ?: "-"))))
+        // 这三个按钮的语言键是单行字符串，不是 name/lore 节；走 item() 会去读不存在的 `.name`，
+        // 按钮上就显示键名（2026-11-30 机器人爬 GUI 发现）。
+        inventory.setItem(RegionDetailLayout.BASIC_OPERATIONS.keys.elementAt(3), text.named(Material.BELL, text.text(player, "gui.detail.manage", mapOf("mode" to (region.mode?.type ?: "-")))))
         val trialActive = plugin.trials().active(player.uniqueId)?.regionId == region.id
         inventory.setItem(
             RegionDetailLayout.BASIC_OPERATIONS.keys.elementAt(4),
@@ -218,7 +220,7 @@ internal class RegionOverviewMenu(private val gui: RegionsGui) {
         if (draft != null) {
             inventory.setItem(
                 23,
-                text.item(player, Material.WRITABLE_BOOK, "gui.detail.preview-diff", mapOf("revision" to draft.revision.toString())),
+                text.named(Material.WRITABLE_BOOK, text.text(player, "gui.detail.preview-diff", mapOf("revision" to draft.revision.toString()))),
             )
         }
         inventory.setItem(
@@ -237,7 +239,7 @@ internal class RegionOverviewMenu(private val gui: RegionsGui) {
             inventory.setItem(32, text.item(player, Material.PAPER, "gui.detail.withdraw"))
         }
         inventory.setItem(40, text.item(player, Material.LAVA_BUCKET, "gui.detail.delete"))
-        inventory.setItem(34, text.item(player, GuiIcons.BACK, "gui.advanced.back"))
+        inventory.setItem(34, text.named(GuiIcons.BACK, text.text(player, "gui.advanced.back")))
         player.openInventory(inventory)
     }
 

@@ -13,6 +13,7 @@ import org.cubexmc.regions.mode.GameStatus
 import org.cubexmc.regions.mode.GameArg
 import org.cubexmc.regions.mode.sendGame
 import org.cubexmc.regions.mode.sendGameLocalized
+import org.cubexmc.regions.mode.gameStatusLine
 import org.cubexmc.regions.model.RegionDefinition
 import org.cubexmc.regions.model.RegionLifecycle
 import org.cubexmc.regions.model.RegionTrigger
@@ -91,16 +92,21 @@ class CombatMatchCoordinator(
             plugin.sendGame(player, "game.combat.restoring", mapOf("name" to region.name))
             return true
         }
-        if (runtime.participants.containsKey(player.uniqueId)) {
-            // 正式战斗中的短暂离场允许回到场上（宽限见 [tick]）。
-            runtime.pendingLeave.remove(player.uniqueId)
+        val returning = runtime.participants[player.uniqueId]
+        if (returning != null && returning.state != ParticipantState.LEFT) {
+            // 正式战斗中的短暂离场允许回到场上（宽限见 [tick]）。已经弃权（LEFT）的人不算"回到场上"。
+            // 开赛/新回合传送到出生点也会触发进入：只有真的走出去过（有离场计时）才提示"已回到"。
+            val wasAway = runtime.pendingLeave.remove(player.uniqueId) != null
+            if (!wasAway) return true
             plugin.sendGame(
                 player,
                 "game.match.rejoin",
-                mapOf("name" to region.name, "state" to plugin.lang().label("labels.state.${phaseLabel(runtime.phase)}", phaseLabel(runtime.phase))),
+                // 状态文案带 <players> 等占位符，必须用带数值的状态行渲染，不能直接读标签。
+                mapOf("name" to region.name, "state" to plugin.gameStatusLine(player, status(region.id))),
             )
             return true
         }
+        if (returning != null) return true
         if (runtime.spectators.contains(player.uniqueId)) return true
         if (runtime.phase != MatchPhase.WAITING) {
             plugin.sendGame(player, "game.combat.in-progress", mapOf("name" to region.name))
@@ -179,7 +185,7 @@ class CombatMatchCoordinator(
             state = if (settings.requireReady) ParticipantState.WAITING else ParticipantState.READY,
         )
         persist(runtime)
-        plugin.sendGame(player, "game.match.join.ok", mapOf("name" to region.name))
+        plugin.sendGame(player, "game.match.join.ok", mapOf("name" to region.name, "id" to region.id))
         broadcast(
             runtime,
             "game.match.join.broadcast",
@@ -285,7 +291,7 @@ class CombatMatchCoordinator(
         }
         val runtime = runtimes[regionId]
         if (runtime == null || !runtime.participants.containsKey(player.uniqueId)) {
-            plugin.sendGame(player, "game.match.ready.not-joined", emptyMap())
+            plugin.sendGame(player, "game.match.ready.not-joined", mapOf("id" to regionId))
             return true
         }
         if (runtime.phase != MatchPhase.WAITING) {
@@ -321,7 +327,7 @@ class CombatMatchCoordinator(
         persist(runtime)
         broadcast(
             runtime,
-            "game.match.unready",
+            "game.match.unready-notice",
             mapOf("player" to participant.name, "current" to runtime.participants.values.count { it.state == ParticipantState.READY }.toString()),
         )
         return true
@@ -339,7 +345,7 @@ class CombatMatchCoordinator(
             if (removed) plugin.releaseMatchEntry(player.uniqueId, runtime.matchId)
             return removed
         }
-        onLeave(player, regionId, "leave-command")
+        onLeave(player, regionId, REASON_LEAVE_COMMAND)
         return true
     }
 
@@ -377,16 +383,16 @@ class CombatMatchCoordinator(
 
             MatchPhase.PREPARING, MatchPhase.COUNTDOWN -> abortStart(runtime, reason)
 
-            MatchPhase.RUNNING -> {
-                if (reason == REASON_QUIT || reason == REASON_KICK) {
-                    eliminate(runtime, participant.playerId, "game.match.reason.disconnect", null)
-                } else {
-                    // 主动离场：给宽限时间回到场上，超时才按弃权淘汰。
+            MatchPhase.RUNNING, MatchPhase.INTERMISSION -> when {
+                reason == REASON_QUIT || reason == REASON_KICK ->
+                    forfeit(runtime, participant.playerId, "game.match.reason.disconnect")
+                reason == REASON_LEAVE_COMMAND ->
+                    forfeit(runtime, participant.playerId, "game.match.reason.leave-command")
+                runtime.phase == MatchPhase.RUNNING ->
+                    // 走出场地：给宽限时间回到场上，超时才淘汰本回合。
                     runtime.pendingLeave[participant.playerId] = clock()
-                }
+                else -> eliminate(runtime, participant.playerId, "game.match.reason.left", null)
             }
-
-            MatchPhase.INTERMISSION -> eliminate(runtime, participant.playerId, "game.match.reason.left", null)
 
             MatchPhase.FINISHING, MatchPhase.CLOSED -> Unit
         }
@@ -488,6 +494,26 @@ class CombatMatchCoordinator(
     }
 
     @Synchronized
+    /**
+     * 整场弃权：主动 `leave` 或断线。以前只淘汰"本回合"，三局两胜里下一回合又把人拉回场上，
+     * 断线的人还会被当成存活选手拖到回合超时（2026-11-30 机器人实测）。
+     * 标成 [ParticipantState.LEFT] 后，后续回合不再复活，规则据此直接判对手胜。
+     */
+    private fun forfeit(runtime: MatchRuntime, playerId: UUID, reasonKey: String) {
+        val participant = runtime.participants[playerId] ?: return
+        if (participant.state == ParticipantState.LEFT) return
+        runtime.pendingLeave.remove(playerId)
+        if (participant.state == ParticipantState.ALIVE) eliminate(runtime, playerId, reasonKey, null)
+        participant.state = ParticipantState.LEFT
+        persist(runtime)
+        if (runtime.phase == MatchPhase.INTERMISSION) {
+            // 回合间隔里没有"本回合"可判，直接按整场规则看是否只剩一方。
+            runtime.rules.afterForfeit(runtime.view(clock()))?.let { finalize(runtime, it, null, reasonKey) }
+        } else {
+            scheduleResolution(runtime)
+        }
+    }
+
     private fun eliminate(runtime: MatchRuntime, playerId: UUID, reasonKey: String, killerName: String?) {
         val participant = runtime.participants[playerId] ?: return
         if (participant.state == ParticipantState.ELIMINATED || participant.state == ParticipantState.LEFT) return
@@ -500,11 +526,14 @@ class CombatMatchCoordinator(
         if (player != null) {
             plugin.sendGameLocalized(
                 player,
-                "game.match.eliminated",
+                "game.match.eliminated-notice",
                 mapOf(
                     "name" to GameArg.literal(participant.name),
                     "reason" to GameArg.key(reasonKey),
-                    "killer" to GameArg.literal(killerName ?: ""),
+                    // 有击杀者时用整句"击败你的是 X"，不要把名字光秃秃地接在句尾。
+                    "killer" to GameArg.literal(
+                        killerName?.let { plugin.lang().messageFor(player, "game.match.eliminated-by", mapOf("killer" to it)) } ?: "",
+                    ),
                 ),
             )
             val region = regionOf(runtime)
@@ -793,10 +822,15 @@ class CombatMatchCoordinator(
             // 淘汰顺序不重置：它记录的是整场的出局次序（大乱斗排名、决斗跨回合成绩都用它）。
         }
         persist(runtime)
+        // 只打一局的玩法（工会战、大乱斗、BO1 决斗）不显示"第 1/1 回合"。
         broadcast(
             runtime,
-            "game.match.started",
-            mapOf("round" to runtime.round.toString(), "total" to runtime.settings.maxRounds.toString()),
+            if (runtime.settings.maxRounds > 1) "game.match.started" else "game.match.started-single",
+            mapOf(
+                "round" to runtime.round.toString(),
+                "total" to runtime.settings.maxRounds.toString(),
+                "wins" to runtime.settings.roundsToWin.toString(),
+            ),
         )
         for (participant in runtime.participants.values.toList()) {
             val player = plugin.server.getPlayer(participant.playerId) ?: continue
@@ -976,15 +1010,16 @@ class CombatMatchCoordinator(
     /** FINISHING 期间把"还有几人待恢复 + 资金状态"如实告诉参与者，不让界面看起来已经结束。 */
     private fun announceRestoreProgress(runtime: MatchRuntime) {
         if (runtime.pendingRestore.isEmpty()) return
-        val reward = plugin.lang().label(
-            "labels.reward.${runtime.result?.rewardState?.name?.lowercase() ?: "pending"}",
-            runtime.result?.rewardState?.name?.lowercase() ?: "pending",
+        // 奖励状态按**接收者**的语言渲染（GameArg.key），不能先用服务器语言拼好再发：
+        // 2026-11-30 实服里英文玩家看到的是 "(reward: 无)"。
+        val args = mapOf(
+            "pending" to GameArg.literal(runtime.pendingRestore.size.toString()),
+            "reward" to GameArg.key("labels.reward.${runtime.result?.rewardState?.name?.lowercase() ?: "pending"}"),
         )
-        val args = mapOf("pending" to runtime.pendingRestore.size.toString(), "reward" to reward)
         for (participant in runtime.participants.values) {
             if (!runtime.pendingRestore.contains(participant.playerId)) continue
             val player = plugin.server.getPlayer(participant.playerId) ?: continue
-            plugin.sendGame(player, "game.match.finishing", args)
+            plugin.sendGameLocalized(player, "game.match.finishing", args)
         }
     }
 
@@ -995,6 +1030,9 @@ class CombatMatchCoordinator(
             val player = plugin.server.getPlayer(participant.playerId) ?: continue
             val key = when {
                 result.outcome == MatchOutcome.ABORTED -> "game.match.result.aborted"
+                // 弃权者自己不该收到"对手弃权"的失败提示。
+                participant.state == ParticipantState.LEFT && result.reasonKey == MatchRules.REASON_FORFEIT ->
+                    "game.match.result.forfeited"
                 result.outcome != MatchOutcome.NATURAL -> "game.match.result.draw"
                 result.winnerIds.contains(participant.playerId) -> "game.match.result.win"
                 result.winnerTeamId != null && result.winnerTeamId == participant.teamId -> "game.match.result.team-win"
@@ -1210,7 +1248,7 @@ class CombatMatchCoordinator(
                 runtime,
                 MatchResolution(
                     outcome = MatchOutcome.ABORTED,
-                    reasonKey = "game.match.reason.server-stop",
+                    reasonKey = if (shuttingDown) "game.match.reason.server-stop" else "game.match.reason.reload",
                     reasonArgs = reasonArgs(reason),
                 ),
                 null,
@@ -1457,7 +1495,8 @@ class CombatMatchCoordinator(
         val runtime = runtimeOf(playerId) ?: return false
         if (runtime.phase !in LIVE_PHASES) return false
         val participant = runtime.participants[playerId] ?: return false
-        return participant.state != ParticipantState.LEFT
+        // 弃权者在收尾前仍拿着比赛装备（原装备还在托管里），不能放开 /home、交易之类的指令。
+        return participant.state != ParticipantState.LEFT || gearStore.peek(playerId) != null
     }
 
     /**
@@ -1557,11 +1596,7 @@ class CombatMatchCoordinator(
     private fun assignSpawn(runtime: MatchRuntime): SpawnPoint? {
         val region = regionOf(runtime) ?: return null
         val points = MatchSpawns.parseList(region.mode?.values?.get("spawn-points"))
-        if (points.isEmpty()) return null
-        val used = runtime.spawnAssignments.values
-            .mapTo(HashSet()) { "${it.world.lowercase()}:${it.x}:${it.y}:${it.z}" }
-        val free = points.filterNot { "${it.world.lowercase()}:${it.x}:${it.y}:${it.z}" in used }
-        return (free.ifEmpty { points })[runtime.spawnAssignments.size % points.size]
+        return MatchSpawns.nextFree(points, runtime.spawnAssignments.values, runtime.spawnAssignments.size)
     }
 
     private fun SpawnPoint.toLocation(): Location? =
@@ -1591,7 +1626,7 @@ class CombatMatchCoordinator(
             .mapNotNull { raw ->
                 val parts = raw.trim().split(':')
                 val material = Material.matchMaterial(parts[0].trim().uppercase()) ?: return@mapNotNull null
-                val amount = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 64) ?: 1
+                val amount = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceIn(1, 64) ?: 1
                 ItemStack(material, amount)
             }
     }
@@ -1723,6 +1758,7 @@ class CombatMatchCoordinator(
         const val OPTION_TEAM_B = "team-b"
         const val REASON_QUIT = "quit"
         const val REASON_KICK = "kick"
+        const val REASON_LEAVE_COMMAND = "leave-command"
         const val LEAVE_GRACE_MILLIS = 5_000L
         const val DEFAULT_PROMPT_COOLDOWN = 60L
 

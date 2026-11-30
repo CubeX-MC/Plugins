@@ -1,4 +1,4 @@
-lang-version: 11
+lang-version: 12
 
 prefix: "<#69DB7C>[Regions] "
 help: |
@@ -6,7 +6,7 @@ help: |
   <#69DB7C>/regions list <#CFD8DC>- 查看区域
   <#69DB7C>/regions create \<id> \<名称> --land \<领地> [area] <#CFD8DC>- 在自己的 Lands 区域创建场地
   <#69DB7C>/regions bind \<id> cuboid|lands ... <#CFD8DC>- 绑定区域来源
-  <#69DB7C>/regions mode set \<id> dual_pvp|union_war|run_race|boat_race|horse_race|hide_and_seek ... <#CFD8DC>- 设置玩法
+  <#69DB7C>/regions mode set \<id> free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek ... <#CFD8DC>- 设置玩法
   <#69DB7C>/regions game [id] join|leave|ready|unready|spectate|status|result <#CFD8DC>- 报名、退出、准备、观战或查看（人在场地里时可不写 id）
   <#69DB7C>/regions game \<id> teams [编号|名字|me] [编号|名字] <#CFD8DC>- 指定工会战双方（不带参数列候选；me = 你当前编辑领地的国家；只写对手则甲方默认是你）
   <#69DB7C>/regions game \<id> start|end <#CFD8DC>- 裁判发令或强制结束比赛
@@ -154,7 +154,7 @@ game:
     ready:
       not-a-match: "<red>这个玩法没有准备流程。"
       not-joined: "<yellow>你还没有报名这场比赛。输入 <green>/regions game <id> join <yellow>报名。"
-    unready: "<yellow><player> 取消了准备 (<current> 人已准备)。"
+    unready-notice: "<yellow><player> 取消了准备 (<current> 人已准备)。"
     unready.not-possible: "<yellow>当前不能取消准备。"
     leave.not-joined: "<yellow>你不在 <id> 的比赛名单里。"
     start.not-supported: "<yellow>这个玩法在全员准备后自动开赛，没有单独的发令步骤。"
@@ -173,15 +173,18 @@ game:
     preparing: "<yellow>正在暂存装备并传送到出生点…"
     gear-ready: "<green>你的装备已暂存，等待其他玩家就绪。"
     countdown: "<red>战斗将在 <seconds> 秒后开始！"
-    started: "<red>第 <round>/<total> 回合开始！"
+    started: "<red>第 <round> 回合开始！<gray>（先赢 <wins> 回合者胜，最多 <total> 回合）"
+    started-single: "<red>战斗开始！"
     round.won: "<gold>第 <round> 回合结束，胜者：<yellow><winner> <gray>(<reason>)"
     round.draw: "<gold>第 <round> 回合平局 <gray>(<reason>)"
     intermission: "<yellow>回合间休整 <seconds> 秒，下一回合马上开始。"
-    eliminated: "<red>你已被淘汰（<reason>）。<killer>"
+    eliminated-notice: "<red>你已被淘汰（<reason>）。<killer>"
+    eliminated-by: "<gray>击败你的是 <killer>。"
     eliminated.broadcast: "<gray><player> 被淘汰，场上还剩 <alive> 人。"
     restored: "<green>你的入场前状态已恢复（奖励：<reward>）。"
     result:
-      win: "<gold>你赢下了这场比赛！对手/败者：<winner> <gray>(<reason>，奖励：<reward>)"
+      win: "<gold>你赢下了这场比赛！胜者：<winner> <gray>(<reason>，奖励：<reward>)"
+      forfeited: "<yellow>你已退出比赛，按弃权判负。胜者：<winner> <gray>(奖励：<reward>)"
       team-win: "<gold>你的国家赢下了这场比赛！<gray>(<reason>，奖励：<reward>)"
       lose: "<yellow>比赛结束。胜者：<winner> <gray>(<reason>，奖励：<reward>)"
       draw: "<yellow>比赛以平局结束 <gray>(<reason>，奖励：<reward>)"
@@ -207,6 +210,8 @@ game:
       start-aborted: "开赛准备失败"
       server-stop: "服务器停止"
       leave-command: "主动退出"
+      forfeit: "对手弃权"
+      reload: "插件重载"
       region-missing: "场地已不存在"
       prepare-failed: "装备或传送失败"
       roster-changed: "阵容变化"
@@ -257,6 +262,7 @@ game:
     hiders-win-timeout: "<gold>时间到，隐藏者获胜！"
     role-seeker: "<red>你的身份: 寻找者。等待倒计时结束后，攻击隐藏者即可找到对方。"
     role-hider: "<green>你的身份: 隐藏者。倒计时结束前赶快藏好，被寻找者攻击会出局。"
+    role-hider-convert: "<green>你的身份: 隐藏者。倒计时结束前赶快藏好，被寻找者攻击后你也会变成寻找者。"
     seek-start: "<red>寻找者已释放！"
     found-become-seeker: "<yellow>你被 <seeker> 找到了，现在加入寻找者。"
     found-eliminated: "<yellow>你被 <seeker> 找到了，已离开本局。"
@@ -308,7 +314,7 @@ gui:
       name: "<yellow><name>"
       lore:
         - "<gray>ID: <id>"
-        - "<gray>Source: <source>"
+        - "<gray>区域来源: <source>"
         - "<gray>Lifecycle: <lifecycle> · r<revision>"
         - "<gray>玩法: <mode>"
         - "<gray>场地规则: <flags>"
@@ -345,7 +351,7 @@ gui:
       blocked:
         name: "<red>还开不了 <gray>(<count> 项)"
         lore: ["<gray>下面是还缺的："]
-    title: "<dark_green>Region: <id>"
+    title: "<dark_green>场地: <id>"
     source:
       name: "<aqua>区域来源"
       lore:
@@ -412,8 +418,8 @@ gui:
       name: "<red>结束我的隔离试运行"
       lore:
         - "<gray>立即恢复你自己的状态。"
-    advanced: "<yellow>高级设置"
-    advanced.back: "<red>返回基础页"
+    advanced:
+      name: "<yellow>高级设置"
     publish.no-draft: "<gray>这个场地还没有草稿；先改一项设置或套用模板。"
     trial-no-draft: "<gray>先创建草稿才能隔离试运行。"
     preview-diff: "<yellow>查看完整 diff"
@@ -438,7 +444,7 @@ gui:
     exists: "<red>区域 <id> 已存在。"
     lands-unavailable: "<red>Lands 当前不可用，无法读取你拥有的 area。"
   source:
-    title: "<dark_green>Source: <id>"
+    title: "<dark_green>区域来源: <id>"
     lands:
       name: "<aqua>绑定 Lands 领地"
       lore:
@@ -1322,6 +1328,7 @@ errors:
   seekers-above-min-players: "搜索者人数必须低于最低人数。"
   item-list-too-many: "<field> 最多只能有 <max> 条物品。"
   item-entry-invalid: "<field> 的物品 <entry> 格式不对，应为 物品ID[:数量]，数量 1-64。"
+  item-unknown: "<field> 里的物品 <item> 在当前服务端不存在，请检查拼写（物品 ID 用英文，例如 IRON_SWORD）。"
   location-required: "缺少 <field> 的坐标。"
   location-invalid: "<field> 的坐标格式应为 世界,x,y,z[,yaw,pitch]。"
   world-unloaded: "<field> 指向的世界 <world> 尚未加载。"

@@ -4,6 +4,7 @@ import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.cubexmc.regions.model.ActionBlockConfig
+import org.cubexmc.regions.gui.GuiText.Ui
 import org.cubexmc.regions.model.ActionConfig
 import org.cubexmc.regions.model.EffectConfig
 import org.cubexmc.regions.model.EffectScope
@@ -171,7 +172,7 @@ internal class RegionRuleMenu(private val gui: RegionsGui) {
                         "gui.trigger.entry",
                         mapOf(
                             // 高级页：译名为主，稳定 ID 以括号形式保留，便于对照 YAML（PLAN.md §4.1）。
-                            "trigger" to "${text.label(player, "labels.trigger.${trigger.key}", trigger.key)} <dark_gray>(${trigger.key})",
+                            "trigger" to "${text.label(player, "labels.trigger.${trigger.key}", trigger.key)} ${Ui.DARK_GRAY}(${trigger.key})",
                             "count" to blocks.size.toString(),
                         ),
                     ),

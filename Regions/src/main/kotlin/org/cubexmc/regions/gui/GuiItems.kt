@@ -50,7 +50,7 @@ internal class GuiItems(private val text: GuiText, private val keys: GuiKeys) {
         val label = text.label(viewer, "labels.mode.$type", type)
         return text.named(
             modeMaterial(type),
-            "${if (active) Ui.GREEN else Ui.YELLOW}$label" + if (active) " <dark_gray>($type)" else "",
+            "${if (active) Ui.GREEN else Ui.YELLOW}$label" + if (active) " ${Ui.DARK_GRAY}($type)" else "",
             lore,
         )
     }
@@ -69,7 +69,7 @@ internal class GuiItems(private val text: GuiText, private val keys: GuiKeys) {
                 "gui.flag.entry.name",
                 mapOf(
                     // 高级页保留稳定 ID，但主名必须是译名（PLAN.md §4.1）。
-                    "flag" to "${text.label(viewer, "labels.flag.$flag", flag)} <dark_gray>($flag)",
+                    "flag" to "${text.label(viewer, "labels.flag.$flag", flag)} ${Ui.DARK_GRAY}($flag)",
                     "color" to statusColor(normalized),
                     "value" to text.label(viewer, "gui.flag.value.$normalized", normalized),
                 ),

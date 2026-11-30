@@ -90,6 +90,31 @@ class LanguageFileTest {
 
     private fun keys(resource: String): Set<String> = load(resource).getKeys(true).toSet()
 
+    /**
+     * Bukkit 把带点的键当路径：同一层里既有 `eliminated: "..."` 又有 `eliminated.broadcast: "..."`
+     * 时，后者把前者整段换成子节，字符串就没了——玩家看到 `MemorySection[...]`（2026-11-30 实服）。
+     * 用不拆路径的原始 YAML 检查：标量键不能同时是同层带点键的前缀。
+     */
+    @Test
+    fun `no scalar key is shadowed by a dotted sibling key`() {
+        for (path in listOf("/lang/zh_CN.yml", "/lang/en_US.yml", "/config.yml", "/templates.yml")) {
+            val raw = requireNotNull(javaClass.getResourceAsStream(path)).use {
+                org.yaml.snakeyaml.Yaml().load<Any?>(InputStreamReader(it, Charsets.UTF_8))
+            }
+            val clashes = ArrayList<String>()
+            fun walk(node: Any?, prefix: String) {
+                val map = node as? Map<*, *> ?: return
+                val keys = map.keys.map { it.toString() }
+                for (key in keys) {
+                    if (map[key] !is Map<*, *> && keys.any { it.startsWith("$key.") }) clashes += "$prefix$key"
+                    walk(map[key], "$prefix$key.")
+                }
+            }
+            walk(raw, "")
+            assertEquals(emptyList<String>(), clashes, "$path 里这些字符串会被同层带点键覆盖")
+        }
+    }
+
     private fun load(resource: String): YamlConfiguration {
         val stream = requireNotNull(javaClass.getResourceAsStream(resource)) { "missing resource $resource" }
         return InputStreamReader(stream, Charsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }

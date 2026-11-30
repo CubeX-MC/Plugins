@@ -34,6 +34,7 @@ import org.cubexmc.regions.mode.RaceModeService
 import org.cubexmc.regions.mode.RegionModeRegistry
 import org.cubexmc.regions.mode.RoundModeService
 import org.cubexmc.regions.model.RegionTrigger
+import org.cubexmc.regions.model.ValidationSeverity
 import org.cubexmc.regions.service.RegionActionRegistry
 import org.cubexmc.regions.service.RegionAuditService
 import org.cubexmc.regions.service.RegionAuthorityService
@@ -334,7 +335,15 @@ class RegionsPlugin : CubexPlugin() {
     private fun warnOnValidationIssues() {
         val issues = validation().validateAll(regions().all())
         if (issues.isNotEmpty()) {
-            log().warn("Regions reloaded with ${issues.size} validation issue(s).")
+            // 只给一个总数时服主无从下手：分出严重程度与涉及的场地，并指明查看详情的命令。
+            val errors = issues.count { it.severity == ValidationSeverity.ERROR }
+            val regionIds = issues.map { it.regionId }.distinct().sorted()
+            log().warn(
+                "Regions reloaded with ${issues.size} validation issue(s) " +
+                    "($errors error(s), ${issues.size - errors} warning(s)) in ${regionIds.size} region(s): " +
+                    "${regionIds.take(10).joinToString(", ")}${if (regionIds.size > 10) ", ..." else ""}. " +
+                    "Run /regions validate for details.",
+            )
         }
     }
 

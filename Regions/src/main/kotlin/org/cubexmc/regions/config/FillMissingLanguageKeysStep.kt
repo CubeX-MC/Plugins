@@ -32,7 +32,7 @@ internal abstract class FillMissingLanguageKeysStep(
     override fun description(): String =
         "Regions lang/$locale $from->$to: fill in every leaf key added after v$from from the bundled defaults"
 
-    final override fun migrate(context: MigrationContext) {
+    override fun migrate(context: MigrationContext) {
         val defaults = BuiltInLanguageDefaults.forLocale(locale)
         if (defaults == null) {
             context.warning(null, "No built-in defaults for locale '$locale'; no keys were added.")
@@ -86,3 +86,68 @@ internal class LangV8ToV9Step(locale: String) : FillMissingLanguageKeysStep(loca
 internal class LangV9ToV10Step(locale: String) : FillMissingLanguageKeysStep(locale, 9, 10)
 
 internal class LangV10ToV11Step(locale: String) : FillMissingLanguageKeysStep(locale, 10, 11)
+
+/**
+ * lang 11 → 12（2026-11-30 实服验收）：
+ * - `help` 里 `/regions mode set` 的玩法清单漏了 `free_event` 与 `free_for_all`；
+ * - `game.match.result.win` 把胜者写成"对手/败者"（英文 "Beaten:"）；
+ * - 三个键与同级的带点键冲突（`unready` / `unready.not-possible` 等），Bukkit 把后者当子路径，
+ *   字符串被整段覆盖：玩家看到 `MemorySection[...]`，详情页"高级设置"按钮显示键名。
+ *   新文案改用 `unready-notice` / `eliminated-notice` / `gui.detail.advanced.name`，由补缺键补进来。
+ *
+ * 语言文件归服主所有，补缺键碰不到已存在的值，所以这里**只替换旧的默认文本**：
+ * 服主改过（与旧默认不完全相同）就原样保留，其他文本一概不动。
+ */
+internal class LangV11ToV12Step(private val locale: String) : FillMissingLanguageKeysStep(locale, 11, 12) {
+
+    override fun migrate(context: MigrationContext) {
+        super.migrate(context)
+        val yaml = context.yaml()
+        val help = yaml.getString(HELP_KEY)
+        if (help != null && help.contains(OLD_MODE_LIST)) {
+            yaml.set(HELP_KEY, help.replace(OLD_MODE_LIST, NEW_MODE_LIST))
+            context.warning(null, "lang 11->12 updated the /regions mode set mode list in '$HELP_KEY'.")
+        }
+        for (replacement in OLD_DEFAULTS) {
+            if (replacement.locale != null && replacement.locale != locale) continue
+            if (yaml.getString(replacement.key) != replacement.oldText) continue
+            yaml.set(replacement.key, replacement.newText)
+            context.warning(null, "lang 11->12 replaced the old default text of '${replacement.key}'.")
+        }
+    }
+
+    /** 旧默认原文逐字相同才替换；[locale] 为 null 表示两种语言文件都检查。 */
+    internal data class DefaultReplacement(val key: String, val oldText: String, val newText: String, val locale: String? = null)
+
+    internal companion object {
+        const val HELP_KEY = "help"
+        const val OLD_MODE_LIST = "dual_pvp|union_war|run_race|boat_race|horse_race|hide_and_seek"
+        const val NEW_MODE_LIST = "free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek"
+
+        val OLD_DEFAULTS: List<DefaultReplacement> = listOf(
+            DefaultReplacement(
+                "game.match.result.win",
+                "<gold>你赢下了这场比赛！对手/败者：<winner> <gray>(<reason>，奖励：<reward>)",
+                "<gold>你赢下了这场比赛！胜者：<winner> <gray>(<reason>，奖励：<reward>)",
+            ),
+            DefaultReplacement(
+                "game.match.result.win",
+                "<gold>You won this match! Beaten: <winner> <gray>(<reason>, reward: <reward>)",
+                "<gold>You won this match! Winner: <winner> <gray>(<reason>, reward: <reward>)",
+            ),
+            DefaultReplacement(
+                "game.match.started",
+                "<red>第 <round>/<total> 回合开始！",
+                "<red>第 <round> 回合开始！<gray>（先赢 <wins> 回合者胜，最多 <total> 回合）",
+            ),
+            DefaultReplacement(
+                "game.match.started",
+                "<red>Round <round>/<total> begins!",
+                "<red>Round <round> begins! <gray>(first to <wins> round wins, at most <total> rounds)",
+            ),
+            // 中文文件里残留的英文标题（2026-11-30 机器人爬 GUI 发现）；英文文件里同样的值是正确文案。
+            DefaultReplacement("gui.detail.title", "<dark_green>Region: <id>", "<dark_green>场地: <id>", locale = "zh_CN"),
+            DefaultReplacement("gui.source.title", "<dark_green>Source: <id>", "<dark_green>区域来源: <id>", locale = "zh_CN"),
+        )
+    }
+}

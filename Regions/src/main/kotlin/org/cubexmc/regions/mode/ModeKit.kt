@@ -31,7 +31,7 @@ object ModeKit {
             .mapNotNull { raw ->
                 val parts = raw.trim().split(':')
                 val material = Material.matchMaterial(parts[0].trim().uppercase(Locale.ROOT)) ?: return@mapNotNull null
-                val amount = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(1, MAX_STACK) ?: 1
+                val amount = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceIn(1, MAX_STACK) ?: 1
                 ItemStack(material, amount)
             }
     }
