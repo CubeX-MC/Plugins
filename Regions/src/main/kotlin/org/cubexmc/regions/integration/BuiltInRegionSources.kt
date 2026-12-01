@@ -7,7 +7,6 @@ import org.cubexmc.regions.RegionsPlugin
 import org.cubexmc.regions.model.ExternalRegion
 import org.cubexmc.regions.model.RegionGeometry
 import org.cubexmc.regions.model.RegionSourceRef
-import java.lang.reflect.Method
 import java.util.UUID
 
 object BuiltInRegionSources {
@@ -183,48 +182,13 @@ class LandsRegionSource(private val plugin: RegionsPlugin) : RegionSource {
     }
 
     private fun invoke(target: Any, methodName: String, vararg args: Any?): Any? =
-        invokeMethod(target.javaClass.methods.asIterable(), target, methodName, *args)
+        OptionalApi.invoke(target, methodName, *args)
 
     private fun invokeStatic(type: Class<*>, methodName: String, vararg args: Any?): Any? =
-        invokeMethod(type.methods.asIterable(), null, methodName, *args)
-
-    private fun invokeMethod(methods: Iterable<Method>, target: Any?, methodName: String, vararg args: Any?): Any? {
-        for (method in methods) {
-            if (!method.name.equals(methodName, ignoreCase = true) || method.parameterCount != args.size) {
-                continue
-            }
-            if (!parametersMatch(method.parameterTypes, args)) {
-                continue
-            }
-            return try {
-                method.invoke(target, *args)
-            } catch (ex: ReflectiveOperationException) {
-                null
-            } catch (ex: IllegalArgumentException) {
-                null
-            }
-        }
-        return null
-    }
-
-    private fun parametersMatch(types: Array<Class<*>>, args: Array<out Any?>): Boolean {
-        for (index in types.indices) {
-            val arg = args[index] ?: continue
-            if (types[index].isPrimitive) {
-                continue
-            }
-            if (!types[index].isAssignableFrom(arg.javaClass)) {
-                if (types[index] == World::class.java && arg is World) {
-                    continue
-                }
-                return false
-            }
-        }
-        return true
-    }
+        OptionalApi.invokeStatic(type, methodName, *args)
 
     private fun stringValue(target: Any, methodName: String): String? =
-        invoke(target, methodName)?.toString()
+        OptionalApi.stringValue(target, methodName)
 
     private fun warnApi(message: String) {
         if (!warnedUnavailableApi) {
