@@ -864,7 +864,8 @@ class CombatMatchCoordinator(
             outcome.winnerIds.forEach { winner -> runtime.roundWins.merge(winner, 1, Int::plus) }
             outcome.winnerUnitId?.let { unit -> runtime.unitRoundWins.merge(unit, 1, Int::plus) }
         }
-        broadcastLocalized(
+        // 只打一局的玩法紧接着就有整场结果，再报"第 1 回合结束"是重复刷屏。
+        if (runtime.settings.maxRounds > 1) broadcastLocalized(
             runtime,
             if (outcome.draw) "game.match.round.draw" else "game.match.round.won",
             mapOf(

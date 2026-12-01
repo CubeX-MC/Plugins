@@ -121,12 +121,13 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
         for (region in regions.sortedWith(compareByDescending<RegionDefinition> { it.priority }.thenBy { it.id })) {
             plugin.lang().sendRaw(
                 sender,
-                plugin.lang().message(
+                plugin.lang().messageFor(
+                    sender,
                     "list-line",
                     mapOf(
                         "id" to region.id,
                         "name" to region.name,
-                        "enabled" to plugin.lang().message(if (region.enabled) "enabled" else "disabled"),
+                        "enabled" to plugin.lang().messageFor(sender, if (region.enabled) "enabled" else "disabled"),
                         "source" to region.source.describe(),
                         "mode" to (region.mode?.type ?: "none"),
                         "lifecycle" to region.lifecycle.name.lowercase(Locale.ROOT),
@@ -423,7 +424,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
         }
         if (!allow(sender, plugin.authority().canView(sender, region))) return true
         val report = plugin.publishing().previewReport(sender, regionId) ?: return true
-        val none = plugin.lang().message("gui.common.none")
+        val none = plugin.lang().messageFor(sender, "gui.common.none")
         plugin.lang().sendPlain(
             sender,
             "command.preview-header",
@@ -740,8 +741,8 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
                         "command.game-teams",
                         mapOf(
                             "id" to region.id,
-                            "a" to (currentA?.let { describeUnion(it, candidates) } ?: plugin.lang().message("gui.common.none")),
-                            "b" to (currentB?.let { describeUnion(it, candidates) } ?: plugin.lang().message("gui.common.none")),
+                            "a" to (currentA?.let { describeUnion(it, candidates) } ?: plugin.lang().messageFor(sender, "gui.common.none")),
+                            "b" to (currentB?.let { describeUnion(it, candidates) } ?: plugin.lang().messageFor(sender, "gui.common.none")),
                         ),
                     )
                     // 把候选列成带编号的一份清单：服主可以直接 `teams 1 2`，不必拄 ULID。
