@@ -501,4 +501,5 @@ stateDiagram-v2
 | 自动化 | `:Regions:test` **396 例**全绿；`:Regions:build`、`:Regions:shadowJar --rerun-tasks`、`:Regions:jarGate`（`mode=EMBEDDED unrelocatedKotlin=0`）通过。新增 `MessagePlaceholderCoverageTest`（占位符 + GUI 按钮键两类源码扫描）、带点键冲突检测、空物品托管、出生点分配、`item-unknown`、v12 迁移用例 |
 | 候选 jar | `regions-0.1.0.jar` SHA-256 `88C3FD80F138C897BF4CAA789E3D51A641DFFDC83F8AD8CE5EBBBEFBC01D150C`（机器人与实服跑的是 `86F58C32…`；之后只按代码审查把运行时装备解析的数量 `trim()` 与校验对齐，重建后 `88C3FD80…` 重新做了三版本链接扫描与全量自动化） |
 | 第二轮（同日） | Paper 与 **Folia 26.1.2** 上机器人跑通自由活动、跑步竞速、捉迷藏、决斗、大乱斗；划船竞速准备/开赛/退出；BO3、回合超时、中途退出、重载、停服重启恢复；真实 Lands 8.0.2 下工会战的无 Nation 拒绝路径；Contract WAGER 锁定→结算一次（`PARTY_A=190, sink 10`）。修复：整场弃权（`LEFT` + `MatchRules.afterForfeit`，收尾前保持指令封锁）、回到场上提示、重载原因、回合开始文案、捉迷藏身份提示、淘汰提示。最终 jar `C2FC64E6…`，399 例全绿，26.3/Folia/1.21.11 链接扫描 0 失败 |
-| **未覆盖** | 真人客户端；26.3 上的机器人对局（工具链只到 26.1 协议）；真实两个 Nation 的工会战（机器人建不出 Nation）；船/马实际驾驶完赛；16 人容量；Purpur；崩溃注入。§10.2 的 RG-V01–V10 继续按原完成条件执行 |
+| Lands 9.4.0（2026-12-01） | 用户提供最新版 Lands。反射 API 逐项核对；Paper 26.1.2 上真实两国 2 对 2 工会战、`enemy-only`、Lands 领地场地所有权与进出效果通过；26.3 与 Folia 启动正常。按用户决定改为**活动中 Regions 主导参赛者伤害**（HIGHEST、覆盖领地保护的取消），保护领地内决斗与捉迷藏实测通过，局外人仍受 Lands 保护 |
+| **未覆盖** | 真人客户端；26.3 上的机器人对局（工具链只到 26.1 协议）；船/马实际驾驶完赛；16 人容量；Purpur；崩溃注入；Lands 在 Folia/26.3 上的实际对局。§10.2 的 RG-V01–V10 继续按原完成条件执行 |

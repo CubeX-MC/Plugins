@@ -39,7 +39,10 @@ Regions 是 CubeX-MC 的可发布场地与小游戏框架。它将 Lands/Cuboid 
 
 - Paper 1.21.11 – 26.3（同一个 jar）；1.21.11 用 Java 21，Paper 26.x 服务端本身需要 Java 25
 - Folia：支持（Folia 26.1.2 已用机器人实测）
-- 可选：Lands（区域和工会来源）、RuleGems（治理侧集成）、Contract（WAGER 奖励托管）
+- 可选：Lands（区域和工会来源，9.4.0 已实测）、RuleGems（治理侧集成）、Contract（WAGER 奖励托管）
+
+活动进行中，参赛者之间的伤害由 Regions 按比赛规则判定，即使场地在 Lands 等领地插件的保护范围内也照常结算；
+与活动无关的伤害仍由领地插件保护。
 
 Lands 被配置为可选集成；插件不存在或未启用时，Lands Source 不会被宣告为可用。是否要求它在启动时存在由 `integrations.lands.required-for-startup` 控制。
 

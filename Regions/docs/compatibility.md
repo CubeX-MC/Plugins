@@ -1,5 +1,21 @@
 # 兼容性
 
+## 2026-12-01：Lands 9.4.0 与"活动中由 Regions 主导伤害"
+
+- **Lands 9.4.0（2026-11-24 构建）实测兼容**：Regions 通过反射调用的 Lands API 已逐个核对 9.4.0 签名；
+  在 Paper 26.1.2 上用机器人跑通真实两国 2 对 2 工会战（同国不同领地归队、队友伤害拒绝、全灭判胜、装备归还）、
+  `diplomacy: enemy-only`（非敌对时拒绝报名，Lands 中设为敌对后可开赛）、绑定 Lands 领地的场地
+  （主人可建、非主人被拒、进出领地效果生效/撤销）。Lands 9.4.0 在 Paper 26.3 与 Folia 26.1.2 上与 Regions 同时启动正常。
+- **行为变化：活动进行中 Regions 主导参赛者之间的伤害。** 比赛开始后，同局对手之间的伤害只按 Regions 规则判定，
+  领地保护（例如 Lands 访客没有 `ATTACK_PLAYER`）先取消的伤害会被放行；捉迷藏的"抓到"同理。
+  Regions 的隔离（队友、候场、观战、局外人）和场地自己的 `pvp` Flag 仍然生效；与活动无关的伤害继续尊重 Lands 等插件的保护。
+  只覆盖领地保护这一层：Regions 在 LOW 优先级记下已被取消的伤害（反作弊的距离/角度检查一般在 LOWEST），这类伤害保持取消，
+  捉迷藏也不算抓到；Lands 9.4.0 的 PvP 保护在 NORMAL/HIGH（已从字节码核对），Regions 的判定在 HIGHEST，与插件加载顺序无关。
+  Lands 仍会给攻击者发它自己的"这里不能攻击"提示（Lands 没有可拦截的 API 事件），但伤害照常结算；
+  不想看到这条提示，可在场地所在领地给访客打开 `ATTACK_PLAYER`。
+- Lands 9.x 的国家设置移到 `Lands/Modules/Nations/nations.yml`，建国等级用名字（如 `town`）；
+  `/nations create <首都领地> <国名>` 一次给全参数即可（只给首都会弹出输入框）。Lands 8.0.2 的同一写法会误报"名字不能有空格"。
+
 ## 2026-11-30：Minecraft 26.x
 
 - **一个 jar 覆盖 Paper 1.21.11 – 26.3**。仍按 1.21.11 API 编译（`api-version: '1.21.11'`，Java 17 字节码）；
@@ -34,7 +50,7 @@
 | Paper 1.21.11 | 支持 | 编译 API 基线与最低运行版本 |
 | Paper 26.1.2 / 26.3 | 支持，需真人回归 | 2026-11-30 隔离加载、迁移、命令、链接扫描；26.1.2 机器人对局与 GUI |
 | Folia | 支持，需真人回归 | `folia-supported: true`，实体操作使用统一调度器；Folia 26.1.2 已有机器人对局证据 |
-| Lands | 可选 | 仅在插件已启用且配置允许时提供 Source/工会能力 |
+| Lands | 可选，9.4.0 已实测 | 仅在插件已启用且配置允许时提供 Source/工会能力；活动中参赛者伤害由 Regions 主导 |
 | RuleGems | 可选治理集成 | 日常管理仍由 Regions 权限与来源所有权共同判定 |
 | Contract | 可选 WAGER 托管 | 仅 `dual_pvp`/`union_war`；缺席时无奖励场地仍可运行 |
 
