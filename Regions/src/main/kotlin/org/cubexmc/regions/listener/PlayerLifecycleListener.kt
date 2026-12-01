@@ -1,6 +1,7 @@
 package org.cubexmc.regions.listener
 
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
@@ -32,9 +33,18 @@ import org.cubexmc.regions.match.MatchCommandPolicy
 import org.cubexmc.regions.mode.ModeDamagePolicy
 import org.cubexmc.regions.model.RegionTrigger
 import java.util.Locale
+import java.util.Collections
 import java.util.UUID
+import java.util.WeakHashMap
 
 class PlayerLifecycleListener(private val plugin: RegionsPlugin) : Listener {
+    /**
+     * 在 LOW 阶段就已被取消的伤害事件（见 [recordEarlyCancellation]）。弱引用、按对象身份比较
+     * （事件类不重写 equals），Folia 上多个区域线程并发派发，所以加同步。
+     */
+    private val earlyCancelled: MutableSet<EntityDamageByEntityEvent> =
+        Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {
         plugin.effects().restoreIfPending(event.player, "join-recovery")
@@ -71,38 +81,69 @@ class PlayerLifecycleListener(private val plugin: RegionsPlugin) : Listener {
     }
 
     /**
+     * LOW 阶段的快照：此时已经被取消的伤害来自更早的检查（反作弊的距离/角度判定一般在 LOWEST），
+     * 不是领地保护——[onDamage] 不能把它改回来。
+     * Lands 9.4.0 的 PvP 保护在 NORMAL（`EntityDamageByEntityEvent`）与 HIGH（`EntityDamageEvent`），
+     * 都在这个快照之后（2026-12-01 从 Lands 字节码核对）。
+     */
+    @EventHandler(priority = EventPriority.LOW)
+    fun recordEarlyCancellation(event: EntityDamageByEntityEvent) {
+        if (event.isCancelled && event.entity is Player) earlyCancelled.add(event)
+    }
+
+    /**
      * 伤害与成员隔离（PLAN.md §6.3）。
      *
-     * 判定顺序：先问比赛（同局敌对才放行、候场/观战/局外人/阶段保护一律拒绝），
-     * 与比赛无关时才落回场地 PVP 规则。**已经取消的事件不再改回来**——
-     * 其他插件取消的伤害要尊重，通用监听器不抢这个决定权。
+     * **活动进行中由 Regions 主导伤害**（2026-12-01 用户决定）：参赛者之间的伤害只按 Regions 的规则判，
+     * 领地保护（Lands 等，在 NORMAL/HIGH 取消）先取消的同局敌对伤害会被改回放行；Regions 拒绝的照样拒绝。
+     * 所以监听器跑在 HIGHEST 且不忽略已取消事件，必然排在领地插件之后，与加载顺序无关。
+     * 早于领地保护就被取消的伤害（反作弊等，见 [recordEarlyCancellation]）与活动无关的伤害一样保持取消，
+     * 捉迷藏也不把这种被驳回的一下算成"抓到"。
+     *
+     * 判定顺序：先问战斗比赛（同局敌对才放行、候场/观战/局外人/阶段保护一律拒绝），
+     * 再问捉迷藏"抓到"与竞速/捉迷藏的成员隔离，最后才落回场地 PVP 规则。
      */
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST)
     fun onDamage(event: EntityDamageByEntityEvent) {
+        if (earlyCancelled.remove(event)) return
         val victim = event.entity as? Player ?: return
         val attacker = attackingPlayer(event)
-        when (plugin.combatModes().damageDecision(attacker?.uniqueId, victim.uniqueId, isPlayerSourced(event.damager))) {
+        val playerSourced = isPlayerSourced(event.damager)
+        when (plugin.combatModes().damageDecision(attacker?.uniqueId, victim.uniqueId, playerSourced)) {
             DamageDecision.DENY -> {
                 event.isCancelled = true
                 return
             }
 
-            DamageDecision.UNRELATED, DamageDecision.ALLOW -> Unit
+            DamageDecision.ALLOW -> {
+                // 同局敌对：忽略领地保护的取消，只看 Regions 自己的场地 PVP 规则。
+                event.isCancelled = pvpFlagDenies(victim, attacker)
+                return
+            }
+
+            DamageDecision.UNRELATED -> Unit
         }
-        // 搜寻者抓躲藏者要先于隔离判定：那一下会被取消并记成“抓到”，不是普通伤害。
+        // 搜寻者抓躲藏者要先于隔离判定：那一下会被取消并记成"抓到"，不是普通伤害；
+        // 领地保护先取消了也照样算抓到（反作弊等更早的取消已在开头排除）。
         if (plugin.roundModes().onDamage(event)) {
             return
         }
         // 竞速与捉迷藏的成员隔离。只对**可归因于玩家**的伤害生效——
         // 僵尸咬一口、掉进岩浆仍然照常结算，环境死亡同样计入淘汰。
-        if (isPlayerSourced(event.damager) && modeDamageDenied(attacker?.uniqueId, victim.uniqueId)) {
+        if (playerSourced && modeDamageDenied(attacker?.uniqueId, victim.uniqueId)) {
             event.isCancelled = true
             return
         }
-        val responsible = attacker ?: return
-        if (plugin.flagRules().isDenied(victim, "pvp") || plugin.flagRules().isDenied(responsible, "pvp")) {
+        // 与活动无关：其他插件已经取消的伤害保持取消。
+        if (event.isCancelled) return
+        if (pvpFlagDenies(victim, attacker)) {
             event.isCancelled = true
         }
+    }
+
+    private fun pvpFlagDenies(victim: Player, attacker: Player?): Boolean {
+        val responsible = attacker ?: return false
+        return plugin.flagRules().isDenied(victim, "pvp") || plugin.flagRules().isDenied(responsible, "pvp")
     }
 
     /**
@@ -260,7 +301,7 @@ class PlayerLifecycleListener(private val plugin: RegionsPlugin) : Listener {
         }
         if (plugin.flagRules().isCommandBlocked(event.player, label)) {
             event.isCancelled = true
-            plugin.lang().sendRaw(event.player, plugin.lang().message("command.flag-denied", mapOf("command" to label)))
+            plugin.lang().sendRaw(event.player, plugin.lang().messageFor(event.player, "command.flag-denied", mapOf("command" to label)))
         }
     }
 
