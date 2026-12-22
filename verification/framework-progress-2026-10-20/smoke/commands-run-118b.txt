@@ -1,0 +1,28 @@
+=== CMD: plugins ===
+Plugins (8): §aBookLite§f, §aContract§f, §aCubeXFrameworkProbe§f, §aEssentials§f, §aMountLicense§f, §aRailway§f, §aReputations§f, §aVault
+=== CMD: rw help ===
+§a===== Railway 管理员命令帮助 =====
+§a命令: §6/rw gui §f- 打开图形管理界面
+§a命令: §6/rw reload §f- 重新加载配置
+§a命令: §6/rw line §f- 管理地铁线路 (使用/rw line 查看子命令)
+§a命令: §6/rw stop §f- 管理停靠区 (使用/rw stop 查看子命令)
+§a命令: §6/rw portal §f- 管理矿车传送门 (使用/rw portal 查看子命令)
+§a命令: §6/rw board §f- 登上最近的停靠列车（跨区域点击的兜底方式）
+=== CMD: rw reload ===
+§a配置重新加载完成。
+=== CMD: ml admin reload ===
+§8[§6牌照§8] §a配置已重新加载。
+=== CMD: booklite reload ===
+§8[§bBookLite§8] §a配置与语言已重新加载。
+=== CMD: reputation reload ===
+§x§6§9§D§B§7§CReputations 配置已重载。
+=== CMD: reputation fields ===
+§x§F§4§D§0§3§F已注册的信誉字段 (4):
+§x§F§F§E§0§6§6Contract:cancelled §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts cancelled §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:completed §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts completed §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:disputed §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContract disputes §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:expired §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts expired §x§9§A§A§5§B§1(默认 0)
+=== CMD: contract admin reload ===
+§x§f§4§d§0§3§f[Contract]§x§f§1§f§5§f§9 §x§6§9§d§b§7§c配置已重新加载，旧 GUI 会话已关闭。
+=== CMD: plugins ===
+Plugins (8): §aBookLite§f, §aContract§f, §aCubeXFrameworkProbe§f, §aEssentials§f, §aMountLicense§f, §aRailway§f, §aReputations§f, §aVault

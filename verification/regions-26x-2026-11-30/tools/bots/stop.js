@@ -1,0 +1,1 @@
+const {Rcon}=require('./lib');(async()=>{const r=new Rcon(+process.argv[2],'RegionsSmoke263');await r.connect();r.sock.write(r.pkt(77,2,'stop'));setTimeout(()=>process.exit(0),2000);})().catch(()=>process.exit(1));

@@ -1,0 +1,39 @@
+  [RunRia] RunRia joined the game
+  [RunRia] RunRoy joined the game
+  [RunRoy] RunRoy joined the game
+  [RunRia] This is the venue for race track. Run /regions game race join to sign up; walking in does not enter you.
+  [RunRoy] 这里是 race track 的比赛场地。输入 /regions game race join 报名；走进场地本身不算报名。
+before RunRia items=[lapis_lazulix1] armor/off=[-,-,-,-,-]
+before RunRoy items=[lapis_lazulix2] armor/off=[-,-,-,-,-]
+  [RunRia] You signed up for race track. Once you are there run /regions game race ready.
+  [RunRia] RunRia signed up (1/2)
+  [RunRoy] 已报名 race track。到场后输入 /regions game race ready 准备。
+  [RunRoy] RunRoy 已报名 (2/2)
+  [RunRia] RunRoy signed up (2/2)
+RCON> regions game race status
+race: 等待准备 0/2
+  [RunRia] RunRia is ready (1/2)
+  [RunRoy] RunRia 已准备 (1/2)
+  [RunRoy] RunRoy 已准备 (2/2)
+  [RunRia] RunRoy is ready (2/2)
+  [RunRoy] race track 比赛开始！
+  [RunRia] race track — go!
+in race RunRia items=[breadx2] armor/off=[-,-,-,-,-] Vec3 { x: 4, y: -60, z: 105 }
+in race RunRoy items=[breadx2] armor/off=[-,-,-,-,-] Vec3 { x: 5, y: -60, z: 106 }
+  [RunRia] Checkpoint 1/1 cleared.
+  [RunRoy] 通过检查点 1/1。
+  [RunRia] Finished! Position: #1 time: 14.24s
+  [RunRia] RunRia finished in position #1.
+  [RunRoy] RunRia 完成比赛，当前名次 #1。
+  [RunRoy] 完成比赛！名次: #2 用时: 16.99s
+  [RunRoy] RunRoy 完成比赛，当前名次 #2。
+  [RunRoy] 比赛结束。
+  [RunRia] RunRoy finished in position #2.
+  [RunRia] The race has ended.
+  [RunRoy] 这里是 boat track 的比赛场地。输入 /regions game boat join 报名；走进场地本身不算报名。
+RCON> regions game race status
+race: 空闲
+RCON> regions game race result
+race 结果: 分出胜负 (全员完赛) 胜者: RunRia 奖励: 无
+after RunRia items=[lapis_lazulix1] armor/off=[-,-,-,-,-] Vec3 { x: 50, y: -60, z: 130 }
+after RunRoy items=[lapis_lazulix2] armor/off=[-,-,-,-,-] Vec3 { x: 50, y: -60, z: 285 }

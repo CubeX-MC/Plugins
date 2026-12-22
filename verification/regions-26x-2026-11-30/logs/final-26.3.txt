@@ -1,0 +1,17 @@
+# excerpt: Paper 26.3-270 final boot (jar 86F58C32...) — Regions lines
+[01:41:36 INFO]: This server is running Paper version 26.3-270-main@98df9e0 (2026-11-29T15:27:09Z) (Implementing API version 26.3.build.270-stable)
+[01:41:36 INFO]: [Regions] Loading server plugin Regions v0.1.0
+[01:41:37 INFO]: [Regions] Enabling Regions v0.1.0
+[01:41:37 INFO]: [Regions] Migrated lang/zh_CN.yml from v11 to v12 (backup: plugins\Regions\backups\migrations\20261130-014137\lang\zh_CN.yml).
+[01:41:37 WARN]: [Regions] lang/zh_CN.yml:null: lang/zh_CN 11->12 added 4 missing key(s) from the built-in defaults; existing values and unknown keys were left untouched.
+[01:41:37 WARN]: [Regions] lang/zh_CN.yml:null: lang 11->12 updated the /regions mode set mode list in 'help'.
+[01:41:37 WARN]: [Regions] lang/zh_CN.yml:null: lang 11->12 replaced the old default text of 'game.match.result.win'.
+[01:41:37 WARN]: [Regions] lang/zh_CN.yml:null: lang 11->12 replaced the old default text of 'gui.detail.title'.
+[01:41:37 WARN]: [Regions] lang/zh_CN.yml:null: lang 11->12 replaced the old default text of 'gui.source.title'.
+[01:41:37 INFO]: [Regions] Migrated lang/en_US.yml from v11 to v12 (backup: plugins\Regions\backups\migrations\20261130-014137\lang\en_US.yml).
+[01:41:37 WARN]: [Regions] lang/en_US.yml:null: lang/en_US 11->12 added 4 missing key(s) from the built-in defaults; existing values and unknown keys were left untouched.
+[01:41:37 WARN]: [Regions] lang/en_US.yml:null: lang 11->12 updated the /regions mode set mode list in 'help'.
+[01:41:37 WARN]: [Regions] lang/en_US.yml:null: lang 11->12 replaced the old default text of 'game.match.result.win'.
+[01:41:37 INFO]: [Regions] Regions enabled with 4 configured regions.
+[01:41:45 WARN]: [Regions] Regions reloaded with 5 validation issue(s) (5 error(s), 0 warning(s)) in 2 region(s): fx, typo. Run /regions validate for details.
+[01:41:46 INFO]: [Regions] Disabling Regions v0.1.0

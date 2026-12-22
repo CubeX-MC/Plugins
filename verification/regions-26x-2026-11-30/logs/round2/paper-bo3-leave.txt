@@ -1,0 +1,39 @@
+  [EdgeAda] EdgeAda joined the game
+  [EdgeAda] EdgeBen joined the game
+  [EdgeBen] EdgeBen joined the game
+  [EdgeAda] You signed up for duel arena. Once you are there run /regions game duel ready.
+  [EdgeAda] EdgeAda signed up (1/2)
+  [EdgeAda] Waiting for more sign-ups (1/2).
+  [EdgeBen] 已报名 duel arena。到场后输入 /regions game duel ready 准备。
+  [EdgeBen] EdgeBen 已报名 (2/2)
+  [EdgeBen] 等待这些玩家准备：EdgeAda, EdgeBen
+  [EdgeAda] EdgeBen signed up (2/2)
+  [EdgeAda] Waiting for these players to ready up: EdgeAda, EdgeBen
+  [EdgeAda] Waiting for these players to ready up: EdgeBen
+  [EdgeAda] EdgeAda is ready (1/2)
+  [EdgeBen] EdgeAda 已准备 (1/2)
+  [EdgeAda] EdgeBen is ready (2/2)
+  [EdgeAda] Storing your gear and teleporting you to a spawn point…
+  [EdgeBen] EdgeBen 已准备 (2/2)
+  [EdgeBen] 正在暂存装备并传送到出生点…
+  [EdgeBen] 你的装备已暂存，等待其他玩家就绪。
+  [EdgeAda] Your gear is stored; waiting for the other players.
+  [EdgeBen] 战斗将在 5 秒后开始！
+  [EdgeAda] The fight starts in 5 seconds!
+  [EdgeAda] Round 1 begins! (first to 2 round wins, at most 5 rounds)
+  [EdgeBen] 第 1 回合开始！（先赢 2 回合者胜，最多 5 回合）
+round1 started; Ben leaves
+  [EdgeBen] 你已被淘汰（主动退出）。
+  [EdgeBen] EdgeBen 被淘汰，场上还剩 1 人。
+  [EdgeAda] EdgeBen is out; 1 still standing.
+  [EdgeAda] You won this match! Winner: EdgeAda (opponent forfeited, reward: none)
+  [EdgeAda] Settling up: 2 player(s) still need their gear restored (reward: none).
+  [EdgeAda] Round 1 over. Winner: EdgeAda (opponent eliminated)
+  [EdgeBen] 你已退出比赛，按弃权判负。胜者：EdgeAda (奖励：无)
+  [EdgeBen] 结算中：还有 2 名玩家等待恢复装备（奖励：无）。
+  [EdgeBen] 第 1 回合结束，胜者：EdgeAda (对手被淘汰)
+  [EdgeBen] 结算中：还有 1 名玩家等待恢复装备（奖励：无）。
+  [EdgeBen] 你的入场前状态已恢复（奖励：无）。
+  [EdgeAda] Your pre-match state has been restored (reward: none).
+duel 结果: 分出胜负 (对手弃权) 胜者: EdgeAda 奖励: 无
+after A items=[diamondx2] armor/off=[-,-,-,-,-] | B items=[gold_ingotx3] armor/off=[-,-,-,-,-]

@@ -1,0 +1,36 @@
+=== GuiAdminE en_us /regions gui
+PAGE root "Regions" items=9
+PAGE 2 "Region: fx" items=9
+PAGE 2>20 "Mode · Basics: fx" items=11
+PAGE 2>21 "Source: fx" items=6
+PAGE 2>40 "Advanced settings: fx" items=11
+PAGE 3 "Region: typo" items=9
+PAGE 3>20 "Mode · Basics: typo" items=22
+PAGE 3>21 "Source: typo" items=6
+PAGE 3>40 "Advanced settings: typo" items=11
+PAGE 45 "Create a venue: pick a game mode" items=9
+pages visited: 25, distinct: 10
+FINDINGS:
+[2>20] slot 48 :: Advanced parameters | Click to enter key=value. | Enter clear <key> to remove a parameter.
+[3>20] slot 48 :: Advanced parameters | Click to enter key=value. | Enter clear <key> to remove a parameter.
+=== GuiAdminZ zh_cn /regions gui
+PAGE root "Regions" items=9
+PAGE 2 "场地: fx" items=9
+PAGE 2>20 "玩法 · 基础: fx" items=11
+PAGE 2>21 "区域来源: fx" items=6
+PAGE 2>40 "高级设置: fx" items=11
+PAGE 3 "场地: typo" items=9
+PAGE 3>20 "玩法 · 基础: typo" items=22
+PAGE 3>21 "区域来源: typo" items=6
+PAGE 3>40 "高级设置: typo" items=11
+PAGE 45 "创建场地：选择玩法" items=9
+pages visited: 24, distinct: 10
+FINDINGS:
+[2>20] slot 48 :: 高级参数 | 点击输入 key=value。 | 输入 clear <key> 可移除参数。
+[3>20] slot 48 :: 高级参数 | 点击输入 key=value。 | 输入 clear <key> 可移除参数。
+=== GuiPlayerZ zh_cn /regions
+PAGE root "活动大厅 1/1" items=4
+PAGE 47 "活动大厅 1/1" items=5
+PAGE 51 "Activity lobby 1/1" items=4
+pages visited: 11, distinct: 3
+FINDINGS: none

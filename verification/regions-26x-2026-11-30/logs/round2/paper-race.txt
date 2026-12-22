@@ -1,0 +1,23 @@
+  [RunRia] RunRia joined the game
+  [RunRia] RunRoy joined the game
+  [RunRoy] RunRoy joined the game
+before RunRia items=[lapis_lazulix1] armor/off=[-,-,-,-,-]
+before RunRoy items=[lapis_lazulix2] armor/off=[-,-,-,-,-]
+  [RunRia] You signed up for race track. Once you are there run /regions game race ready.
+  [RunRia] RunRia signed up (1/2)
+  [RunRoy] 已报名 race track。到场后输入 /regions game race ready 准备。
+  [RunRia] RunRoy signed up (2/2)
+  [RunRoy] RunRoy 已报名 (2/2)
+RCON> regions game race status
+race: 等待准备 0/2
+  [RunRia] Move to the start line before readying up.
+  [RunRoy] 请先到起点附近再准备。
+in race RunRia items=[lapis_lazulix1] armor/off=[-,-,-,-,-] Vec3 { x: 50, y: -60, z: 130 }
+in race RunRoy items=[lapis_lazulix2] armor/off=[-,-,-,-,-] Vec3 { x: 50, y: -60, z: 286 }
+  [RunRoy] 这里是 boat track 的比赛场地。输入 /regions game boat join 报名；走进场地本身不算报名。
+RCON> regions game race status
+race: 等待准备 0/2
+RCON> regions game race result
+race 结果: 分出胜负 (全员完赛) 胜者: RunRia 奖励: 无
+after RunRia items=[lapis_lazulix1] armor/off=[-,-,-,-,-] Vec3 { x: 80, y: -60, z: 106 }
+after RunRoy items=[lapis_lazulix2] armor/off=[-,-,-,-,-] Vec3 { x: 80, y: -60, z: 105 }

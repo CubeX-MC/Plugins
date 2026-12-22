@@ -1,0 +1,72 @@
+  [HidHal] HidHal joined the game
+  [HidHal] HidHua joined the game
+  [HidHua] HidHua joined the game
+  [HidHua] 这里是 ffa arena 的比赛场地。输入 /regions game ffa join 报名；走进场地本身不算报名。
+  [HidHal] HidHex joined the game
+  [HidHua] HidHex joined the game
+  [HidHex] HidHex joined the game
+  [HidHal] This is the venue for hide park. Run /regions game hide join to sign up; walking in does not enter you.
+  [HidHua] 这里是 hide park 的比赛场地。输入 /regions game hide join 报名；走进场地本身不算报名。
+before HidHal items=[amethyst_shardx1] armor/off=[-,-,-,-,-]
+before HidHua items=[amethyst_shardx2] armor/off=[-,-,-,-,-]
+before HidHex items=[amethyst_shardx3] armor/off=[-,-,-,-,-]
+  [HidHal] You signed up for hide park. Once you are there run /regions game hide ready.
+  [HidHal] HidHal signed up (1/3)
+  [HidHua] 已报名 hide park。到场后输入 /regions game hide ready 准备。
+  [HidHua] HidHua 已报名 (2/3)
+  [HidHal] HidHua signed up (2/3)
+  [HidHex] You signed up for hide park. Once you are there run /regions game hide ready.
+  [HidHex] HidHex signed up (3/3)
+  [HidHua] HidHex 已报名 (3/3)
+  [HidHal] HidHex signed up (3/3)
+  [HidHal] HidHal is ready (1/3)
+  [HidHua] HidHal 已准备 (1/3)
+  [HidHex] HidHal is ready (1/3)
+  [HidHua] HidHua 已准备 (2/3)
+  [HidHal] HidHua is ready (2/3)
+  [HidHex] HidHua is ready (2/3)
+  [HidHex] HidHex is ready (3/3)
+  [HidHex] You are a hider. Hide before the countdown ends; if a seeker hits you, you join the seekers.
+  [HidHua] HidHex 已准备 (3/3)
+  [HidHal] HidHex is ready (3/3)
+  [HidHua] 你的身份: 隐藏者。倒计时结束前赶快藏好，被寻找者攻击后你也会变成寻找者。
+  [HidHal] You are a seeker. Once the countdown ends, attack a hider to tag them.
+  [HidHex] hide park begins! Seekers are released in 5s.
+  [HidHal] hide park begins! Seekers are released in 5s.
+  [HidHua] hide park 开始！寻找者将在 5 秒后释放。
+in round HidHal items=[wooden_swordx1] armor/off=[-,-,-,-,-]
+in round HidHua items=[breadx1] armor/off=[-,-,-,-,-]
+in round HidHex items=[breadx1] armor/off=[-,-,-,-,-]
+RCON> regions game hide status
+hide: 进行中，玩家 3 人 (搜索者 1 躲藏者 2 已找到 0 已释放 0)
+RCON> damage HidHua 1 minecraft:player_attack by HidHal
+
+hide phase hit (should not count yet?)
+  [HidHua] 寻找者已释放！
+  [HidHex] The seekers are released!
+  [HidHal] The seekers are released!
+RCON> damage HidHua 1 minecraft:player_attack by HidHal
+
+  [HidHua] 你被 HidHal 找到了，现在加入寻找者。
+  [HidHua] HidHua 被 HidHal 找到了。
+  [HidHex] HidHua was found by HidHal.
+  [HidHal] HidHua was found by HidHal.
+RCON> damage HidHex 1 minecraft:player_attack by HidHal
+
+  [HidHex] HidHal found you — you are now a seeker.
+  [HidHex] HidHex was found by HidHal.
+  [HidHex] Every hider was found — seekers win!
+  [HidHex] The mini-game ended and your temporary state was restored.
+  [HidHua] HidHex 被 HidHal 找到了。
+  [HidHua] 所有隐藏者都被找到了，寻找者获胜！
+  [HidHua] 小游戏结束，你的临时状态已恢复。
+  [HidHal] HidHex was found by HidHal.
+  [HidHal] Every hider was found — seekers win!
+  [HidHal] The mini-game ended and your temporary state was restored.
+RCON> regions game hide status
+hide: 空闲
+RCON> regions game hide result
+hide 结果: 分出胜负 (隐藏者全部被找到) 胜者: HidHua, HidHex, HidHal 奖励: 无
+after HidHal items=[amethyst_shardx1] armor/off=[-,-,-,-,-]
+after HidHua items=[amethyst_shardx2] armor/off=[-,-,-,-,-]
+after HidHex items=[amethyst_shardx3] armor/off=[-,-,-,-,-]

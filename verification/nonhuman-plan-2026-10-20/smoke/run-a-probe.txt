@@ -1,0 +1,40 @@
+[16:25:57 INFO]: [CubeXFrameworkProbe] Loading server plugin CubeXFrameworkProbe v2.0
+[16:26:09 INFO]: [CubeXFrameworkProbe] Enabling CubeXFrameworkProbe v2.0
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE participant has no duplicate physical payload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE participant has no duplicate physical payload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE reward amount/name/lore/PDC/damage round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE delivery metadata round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE participant and legacy view agree
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE reward entitlement retains metadata
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE delivery entitlement retains metadata
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE drained pools survive storage reload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE drained participant cannot supply another stack
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-success source metadata round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-success recipient entitlement metadata round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-success consumed payload stays empty after storage reload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-refund source metadata round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-refund recipient entitlement metadata round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-refund consumed payload stays empty after storage reload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS legacy consumed SERVICE does not resurrect stale participant payload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS legacy consumed SERVICE stays empty after another storage reload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS review commits with a synthetic actor and no optional mirror
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS review survives a new storage instance
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS review duplicate is rejected after the committed write
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS review points are distinct from legacy completion counts
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS bounded publishing policy uses local review points
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS future review format refuses reload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS future review failure retains memory and disk
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS loan offers distinguish reserved principal
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS disbursed loan stays out of escrow after a real server YAML round-trip
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS loan due time survives persistence
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS active loan cannot be cancelled as an escrow refund
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS v1 prepaid data is ignored without inventing accrued time
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS first v2 save retains the original v1 backup
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS v2 state and accrued seconds persist on the real server
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS dirty StateCharge reload refuses a future schema
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS future primary and good backup are unchanged after dirty reload
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS failed reload retains dirty live state
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS future StateCharge load cannot fall back to v1 backup
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS EcoBalancer owns exactly one file log handler
+[16:26:10 INFO]: [CubeXFrameworkProbe] PROBE PASS ALL CHECKS PASSED (36 assertions)
+[16:26:30 INFO]: [CubeXFrameworkProbe] Disabling CubeXFrameworkProbe v2.0

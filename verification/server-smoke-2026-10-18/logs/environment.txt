@@ -1,0 +1,61 @@
+CubeX isolated real-server smoke - environment record (2026-10-18)
+====================================================================
+host: Windows 11 10.0 (amd64), 24 logical cores, 31.1 GB RAM, repo C:\Users\Angus\Desktop\MC server\plugins
+snapshot frozen at: 2026-10-18 09:41:56 (America/New_York); server runs 09:47-10:01
+
+Isolation (hard requirement):
+  - source test servers were only READ from (copied out); nothing under
+    "test server 1.18", "test server 1.21.11", "test server 26.1.2", "folia test server" was modified.
+  - all servers for this smoke ran under %TEMP%\cubex-server-smoke-2026-10-18\servers\<run>
+  - repo writes limited to verification/server-smoke-2026-10-18/
+
+Paper 26.1.2 platform:
+  paper jar: paper-26.1.2-53.jar sha256=6934188878FC351E1BE5BFBA5F2B8C4591224886E4B34E3DE09DBEC68A351CAF
+  boot string: Paper 26.1.2-53-main@39a1aa5 (2026-05-01T07:50:35Z), Implementing API version 26.1.2.build.53-stable
+  JDK: C:\Users\Angus\Desktop\MC server\test server 26.1.2\jdk-25.0.2\bin\java.exe -> openjdk 25.0.2+10-69
+  java args: -Xms512M -Xmx2048M -Dfile.encoding=UTF-8 --add-modules=jdk.incubator.vector -jar <paper> --nogui
+  server: offline mode, enable-rcon=true (127.0.0.1 only used by harness), flat... level-type=minecraft:normal,
+          view-distance=4, simulation-distance=4, allow-end=false, restart-on-crash=false, fresh world per run
+
+Paper 1.18.2 platform (appendix):
+  paper jar: paper-1.18.2-388.jar sha256=0578F18F4D632B494B468EC56B3B414B5B56FEA087EE7D39CF6DCDF4C9D01F05
+  JDK: C:\Users\Angus\.jdks\azul-17.0.16\bin\java.exe -> openjdk (Zulu) 17.0.16+8-LTS
+
+Third-party stack copied read-only from the 26.1.2 test server (plus WorldEdit):
+  - Vault_cmi.jar  E31F192D330D86584AFD53EEDC99765D2232EAB8C7A250ECACE4CF7185BFC463
+  - CMI-9.8.7.5.jar  D1B1F223E430B62D63A58AF21995F67BA89C3922C358F3F367FA4EFE6E2B76C1
+  - CMILib1.5.9.6.jar  E7FC2613353EB4691DDC9FBCD63018BA6CDDCF4D2A2219EDE02EE20C1D74B8C5
+  - Lands-8.0.2.jar  AD3E215D387A436E27E9B83863BAC5376B8E87BB8C6764F8C7277E891AAEC133
+  - LuckPerms-Bukkit-5.5.11.jar  EFA0EC96681997C40C4A69933596FB54C5E8E4E73DBEA422102086275B06C01B
+  - worldedit-bukkit-7.4.2.jar  0EE152B1BE5DFB51500505E2BF5A8C9D66F09C7FA484BF9AEA384D7E7B459B06  (copied read-only from C:\Users\Angus\Desktop\cubex_community\plugins)
+  - Vault.jar (1.18)  A6B5ED97F43A5CF5BBAF00A7C8CD23C5AFC9BD003F849875AF8B36E6CF77D01D
+  - EssentialsX-2.20.1-dev+27-1022f7a.jar  19342F98F1187CC284B327180A09998A08D1BF2BC8AE76A1CDBE005ACB1B1D49
+
+Old per-plugin data (migration evidence) was copied read-only from:
+  C:\Users\Angus\Desktop\MC server\test server 26.1.2\plugins\<Plugin> -> isolated server plugins\<Plugin> before the new jar booted
+  (BookLite Clarity Contract EcoBalancer Metro MountLicense Railway Regions RuleGems StateCharge;
+   Reputations and FAWEReplacer had no data dir on that server)
+  Railway copy: only edit was service.enabled true->false in the ISOLATED lines.yml (fresh flat world has no rails),
+  documented in report.md.
+
+Runs:
+  preflight     Paper 26.1.2, third-party only (Vault/CMI/CMILib/Lands/LuckPerms/WorldEdit) + /plugins + /worldedit version + stop
+  run-a         11 candidates incl Metro (not Railway - same package/main class, cannot coexist)
+  run-b         11 candidates incl Railway (not Metro)
+  run-118a      Paper 1.18.2: Vault + EssentialsX + BookLite/MountLicense/Contract/Reputations/Metro
+  run-118b      Paper 1.18.2: Vault + EssentialsX + BookLite/MountLicense/Contract/Reputations/Railway
+  alias-with-cmi / alias-no-cmi  minimal 26.1.2 boots isolating the /sc alias and StateCharge no-provider defect
+
+Shutdown: every run stopped via RCON "stop", java pid confirmed gone before the next run;
+after the last run no java process with cubex-server-smoke-2026-10-18 on its command line remained.
+
+Second pass (Lead final candidate v2, 2026-10-18 10:09-10:15):
+  run-a2 / run-b2 (Paper 26.1.2) with Contract 061BBE29..., EcoBalancer 35156781..., Metro 571D766A..., Railway 6CE4C8F6..., Regions A884272A..., StateCharge BE907C32...; other 6 jars unchanged.
+  run-118a2 / run-118b2 (Paper 1.18.2) with the same final Contract/Metro/Railway jars (118b2 boot was skipped in favour of the third-pass 118b3 run with the fixed Railway jar).
+  Findings: old-language-file branding boundary (F2) and Bukkit fallback console type-mismatch (F6.1), both fixed by Lead.
+
+Third pass (Metro/Railway fix jars, 2026-10-18 10:23-10:33):
+  run-a3 / run-b3 (Paper 26.1.2) with Metro F7EC3118..., Railway 70699FDF... and the same other 10 jars.
+  run-118a3 / run-118b3 (Paper 1.18.2) with final Metro/Railway + BookLite/MountLicense/Contract/Reputations + Vault/EssentialsX.
+  Final candidate hash ledger: logs/candidate-jar-sha256-final.csv (build/libs re-checked at 10:35, still identical).
+  Final report: report.md sections 13 (second pass) and 14 (third pass / fix verification).

@@ -1,0 +1,22 @@
+[11:12:42 INFO]: [CubeXFrameworkProbe] Loading server plugin CubeXFrameworkProbe v1.0
+[11:12:52 INFO]: [CubeXFrameworkProbe] Enabling CubeXFrameworkProbe v1.0
+[11:12:52 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE participant has no duplicate physical payload
+[11:12:52 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE participant has no duplicate physical payload
+[11:12:52 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE reward amount/name/lore/PDC/damage round-trip
+[11:12:52 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE delivery metadata round-trip
+[11:12:52 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE participant and legacy view agree
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE reward entitlement retains metadata
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE delivery entitlement retains metadata
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE drained pools survive restart
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS SERVICE drained participant cannot supply another stack
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-success source metadata round-trip
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-success recipient entitlement metadata round-trip
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-success consumed payload stays empty after restart
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-refund source metadata round-trip
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-refund recipient entitlement metadata round-trip
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS sale-refund consumed payload stays empty after restart
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS legacy consumed SERVICE does not resurrect stale participant payload
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS legacy consumed SERVICE stays empty after another restart
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS Railway native API reads the real server tick (including Integer return)
+[11:12:53 INFO]: [CubeXFrameworkProbe] PROBE PASS ALL CHECKS PASSED (18 assertions)
+[11:13:13 INFO]: [CubeXFrameworkProbe] Disabling CubeXFrameworkProbe v1.0

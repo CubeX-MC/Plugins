@@ -1,0 +1,6 @@
+name: CubeXFrameworkProbe
+version: 2.0
+main: org.cubexmc.verification.FrameworkProbe
+api-version: '1.18'
+depend: [Contract]
+softdepend: [Metro, Railway, EcoBalancer, StateCharge]

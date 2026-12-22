@@ -1,0 +1,80 @@
+  [DuelAlice] DuelAlice joined the game
+  [DuelAlice] DuelBob joined the game
+  [DuelBob] DuelBob joined the game
+RCON> gamemode survival DuelAlice
+
+RCON> gamemode survival DuelBob
+
+RCON> clear DuelAlice
+
+RCON> clear DuelBob
+
+RCON> give DuelAlice diamond 3
+
+RCON> give DuelBob gold_ingot 2
+
+RCON> effect give DuelAlice minecraft:haste 600 0
+
+RCON> tp DuelAlice 112 -60 12
+
+RCON> tp DuelBob 128 -60 28
+
+before: A items=[diamondx3] armor/off=[-,-,-,-,-] | B items=[gold_ingotx2] armor/off=[-,-,-,-,-]
+  [DuelAlice] You signed up for duel arena. Once you are there run /regions game duel ready.
+  [DuelAlice] DuelAlice signed up (1/2)
+  [DuelAlice] Waiting for more sign-ups (1/2).
+  [DuelBob] 已报名 duel arena。到场后输入 /regions game duel ready 准备。
+  [DuelAlice] DuelBob signed up (2/2)
+  [DuelAlice] Waiting for these players to ready up: DuelAlice, DuelBob
+  [DuelBob] DuelBob 已报名 (2/2)
+  [DuelBob] 等待这些玩家准备：DuelAlice, DuelBob
+RCON> regions game duel status
+duel: 等待准备 0/2 (观战 0)
+  [DuelAlice] Waiting for these players to ready up: DuelBob
+  [DuelBob] DuelAlice 已准备 (1/2)
+  [DuelAlice] DuelAlice is ready (1/2)
+  [DuelAlice] DuelBob is ready (2/2)
+  [DuelAlice] Storing your gear and teleporting you to a spawn point…
+  [DuelBob] DuelBob 已准备 (2/2)
+  [DuelBob] 正在暂存装备并传送到出生点…
+  [DuelBob] 你的装备已暂存，等待其他玩家就绪。
+  [DuelAlice] Your gear is stored; waiting for the other players.
+  [DuelBob] 战斗将在 5 秒后开始！
+  [DuelBob] 你已回到 duel arena（进行中，玩家 2 人 (存活 2 回合 1 观战 0)）。
+  [DuelAlice] The fight starts in 5 seconds!
+  [DuelAlice] You are back at duel arena (Running, 2 player(s) (alive 2 round 1 spectators 0)).
+  [DuelAlice] Fight!
+  [DuelBob] 战斗开始！
+STATUS when started: duel: 进行中，玩家 2 人 (存活 2 回合 1 观战 0)
+in match: A items=[iron_swordx1,bowx1,arrowx16] armor/off=[-,-,-,-,-] | B items=[iron_swordx1,bowx1,arrowx16] armor/off=[-,-,-,-,-] A pos Vec3 { x: 110, y: -60, z: 10 } B pos Vec3 { x: 130, y: -60, z: 30 }
+RCON> damage DuelAlice 4 minecraft:player_attack by DuelBob
+Applied 4.0 damage to DuelAlice
+RCON> damage DuelBob 15 minecraft:player_attack by DuelAlice
+Applied 15.0 damage to DuelBob
+  [DuelBob] 你已被淘汰（被击败）。击败你的是 DuelAlice。
+  [DuelAlice] DuelBob was slain by DuelAlice
+  [DuelBob] DuelBob was slain by DuelAlice
+RCON> damage DuelBob 15 minecraft:player_attack by DuelAlice
+Applied 15.0 damage to DuelBob
+  [DuelBob] DuelBob 被淘汰，场上还剩 1 人。
+  [DuelAlice] DuelBob is out; 1 still standing.
+  [DuelBob] 比赛结束。胜者：DuelAlice (先赢下规定回合数，奖励：已发放)
+  [DuelBob] 结算中：还有 2 名玩家等待恢复装备（奖励：已发放）。
+  [DuelBob] 第 1 回合结束，胜者：DuelAlice (对手被淘汰)
+  [DuelBob] 结算中：还有 1 名玩家等待恢复装备（奖励：已发放）。
+  [DuelAlice] You won this match! Winner: DuelAlice (won the required rounds, reward: paid out)
+  [DuelAlice] Settling up: 2 player(s) still need their gear restored (reward: paid out).
+  [DuelAlice] Round 1 over. Winner: DuelAlice (opponent eliminated)
+  [DuelAlice] Your pre-match state has been restored (reward: paid out).
+  [DuelBob] 你的入场前状态已恢复（奖励：已发放）。
+RCON> damage DuelAlice 4 minecraft:player_attack by Outsider
+No entity was found
+RCON> regions game duel status
+duel: 空闲
+RCON> regions game duel result
+duel 结果: 分出胜负 (先赢下规定回合数) 胜者: DuelAlice 奖励: 已发放
+after: A items=[diamondx3] armor/off=[-,-,-,-,-] | B items=[gold_ingotx2] armor/off=[-,-,-,-,-] A pos Vec3 { x: 150, y: -60, z: 50 } B pos Vec3 { x: 150, y: -60, z: 50 }
+RCON> effect clear DuelAlice
+
+  [DuelAlice] You don't have permission!
+  [DuelBob] You don't have permission!

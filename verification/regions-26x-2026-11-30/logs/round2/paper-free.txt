@@ -1,0 +1,30 @@
+  [FunAmy] FunAmy joined the game
+  [FunAmy] FunBo joined the game
+  [FunBo] FunBo joined the game
+RCON> effect clear FunAmy
+
+RCON> attribute FunAmy minecraft:scale get
+The value of attribute Scale for entity FunAmy is 1.0
+RCON> tp FunAmy 320 -60 120
+
+RCON> tp FunBo 321 -60 120
+
+RCON> attribute FunAmy minecraft:scale get
+The value of attribute Scale for entity FunAmy is 1.0
+RCON> data get entity FunAmy active_effects
+Found no elements matching active_effects
+RCON> damage FunAmy 2 minecraft:player_attack by FunBo
+Target is invulnerable to the given damage type
+A health in zone after PvP attempt: 20
+RCON> regions inspect FunAmy
+[Regions] FunAmy 的 Regions 状态:
+[Regions] 当前没有活动区域 session。
+RCON> tp FunAmy 380 -60 120
+
+RCON> attribute FunAmy minecraft:scale get
+The value of attribute Scale for entity FunAmy is 1.0
+RCON> data get entity FunAmy active_effects
+Found no elements matching active_effects
+RCON> regions inspect FunAmy
+[Regions] FunAmy 的 Regions 状态:
+[Regions] 当前没有活动区域 session。

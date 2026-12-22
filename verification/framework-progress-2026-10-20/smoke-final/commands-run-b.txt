@@ -1,0 +1,108 @@
+=== CMD: /plugins ===
+§x§3§4§9§f§d§aℹ §fServer Plugins (18):
+§x§0§2§8§8§d§1Paper Plugins (1):
+ §8- §aFAWEReplace
+§x§e§d§8§1§0§6Bukkit Plugins (17):
+ §8- §aBookLite§r, §aClarity§r, §aCMI§r, §aCMILib§r, §aContract§r, §aCubeXFrameworkProbe§r, §aEcoBalancer§r, §aLands§r, §aLuckPerms§r, §aMountLicense
+ §aRailway§r, §aRegions§r, §aReputations§r, §aRuleGems§r, §aStateCharge§r, §aVault§r, §aWorldEdit
+=== CMD: /rw help ===
+§a===== Railway 管理员命令帮助 =====
+§a命令: §6/rw gui §f- 打开图形管理界面
+§a命令: §6/rw reload §f- 重新加载配置
+§a命令: §6/rw line §f- 管理地铁线路 (使用/rw line 查看子命令)
+§a命令: §6/rw stop §f- 管理停靠区 (使用/rw stop 查看子命令)
+§a命令: §6/rw portal §f- 管理矿车传送门 (使用/rw portal 查看子命令)
+§a命令: §6/rw board §f- 登上最近的停靠列车（跨区域点击的兜底方式）
+=== CMD: /rw reload ===
+§a配置重新加载完成。
+=== CMD: /contract admin reload ===
+§x§f§4§d§0§3§f[Contract]§x§f§1§f§5§f§9 §x§6§9§d§b§7§c配置已重新加载，旧 GUI 会话已关闭。
+=== CMD: /eb reload ===
+§7[§6EcoBalancer§7]§r §aConfiguration file has been successfully reloaded.
+=== CMD: /eb migrate check ===
+§eMigration Status Check:
+§7Config: §aUp to date (v6)
+§7Language (en_US): §aUp to date (v8)
+=== CMD: /rg help ===
+§8━━━━━━━━ §6§lRuleGems 帮助§6 §8━━━━━━━━
+§7寻找宝石、兑换权力，并通过统治者与委任构建权力体系。
+§8提示：玩家直接输入 §e/rg §8即可打开主菜单。
+ 
+§x§f§4§d§0§3§f玩家常用：
+§8  • §x§f§f§e§0§6§6/rulegems gems §f- 查看所有宝石信息
+§8  • §x§f§f§e§0§6§6/rulegems rulers §f- 查看当前的权力持有者
+§8  • §x§f§f§e§0§6§6/rulegems redeem §f- 主手持宝石时兑换
+§8  • §x§f§f§e§0§6§6下蹲+长按右键 §f- 不输入指令也能兑换宝石
+§8  • §x§f§f§e§0§6§6/rg cabinet §f- 打开你的委任内阁，直接任命或撤职
+§8  • §x§f§f§e§0§6§6/rulegems appoint <权限集> <玩家> §f- 任命玩家获得权限集
+§8  • §x§f§f§e§0§6§6/rulegems dismiss <权限集> <玩家> §f- 撤销玩家的权限集
+ 
+§x§e§6§3§9§4§6管理常用：
+§8  • §x§f§f§e§0§6§6/rulegems place <gemId> <x|~> <y|~> <z|~> §f- 将指定宝石放到坐标
+§8  • §x§f§f§e§0§6§6/rg tp <gemId|key> §f- 传送到持有中或已放置的宝石
+§8  • §x§f§f§e§0§6§6/rulegems revoke <playerName> §f- 收回该玩家的权限
+§8  • §x§f§f§e§0§6§6/rulegems scatter §f- 散落宝石
+§8  • §x§f§f§e§0§6§6/rulegems setaltar <宝石key> §f- 在当前位置设置宝石祭坛
+§8  • §x§f§f§e§0§6§6/rulegems removealtar <宝石key> §f- 移除宝石祭坛
+§8  • §x§f§f§e§0§6§6/rulegems appointees [权限集] §f- 查看被任命者列表
+§8  • §x§f§f§e§0§6§6/rg doctor §f- 检查当前配置与功能状态
+§8  • §x§f§f§e§0§6§6/rulegems reload §f- 重新加载配置
+ 
+§8  • §e/rg transfer-review list [page] §8— §7查看待核账转账
+§8  • §e/rg transfer-review resolve [UUID] [note] §8— §7记录人工核账并解除重试保护
+§b§l帮助与社区§b §8━━━━━━━━━━
+§8  • §x§f§f§e§0§6§6/rulegems history [页码] [玩家名] §f- 分页查看权限更迭历史
+§8  • §x§f§f§e§0§6§6/rulegems help §f- 显示帮助信息
+§8  • §7文档 §8› §b§nhttps://github.com/CubeX-MC/RuleGems
+§8  • §7Discord §8› §b§nhttps://discord.com/invite/7tJeSZPZgv
+§8  • §7QQ 频道 §8› §b§nhttps://pd.qq.com/s/1n3hpe4e7?b=9
+§x§6§9§d§b§7§c======================
+=== CMD: /rg reload ===
+§x§f§1§f§5§f§9[§x§e§6§3§9§4§6权力宝石§x§f§1§f§5§f§9]§r 配置已重新加载！
+=== CMD: /rg doctor ===
+§6===== RuleGems 诊断报告 =====
+§a[OK] §f已加载宝石定义数量: 8
+§a[OK] §f宝石实例数量匹配: 8
+§a[OK] §f当前权限后端: LuckPerms
+§a[OK] §f可委任职位数量: 8
+§7警告: §e0 §7错误: §c0
+=== CMD: /booklite reload ===
+§8[§bBookLite§8] §a配置与语言已重新加载。
+=== CMD: /ml admin reload ===
+§8[§6牌照§8] §a配置已重新加载。
+=== CMD: /clarity reload ===
+§aClarity config reloaded. auto-clean-on-join=false dry-run=true
+=== CMD: /reputation reload ===
+§x§6§9§D§B§7§CReputations 配置已重载。
+=== CMD: /reputation fields ===
+§x§F§4§D§0§3§F已注册的信誉字段 (4):
+§x§F§F§E§0§6§6Contract:cancelled §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts cancelled §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:completed §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts completed §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:disputed §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContract disputes §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:expired §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts expired §x§9§A§A§5§B§1(默认 0)
+=== CMD: /regions validate ===
+§x§6§9§d§b§7§c[Regions] §x§6§9§d§b§7§c区域配置校验通过。
+=== CMD: /regions reload ===
+§x§6§9§d§b§7§c[Regions] §x§6§9§d§b§7§cRegions 已重载。
+=== CMD: /statecharge admin reload ===
+§x§f§f§c§2§4§bS§x§f§f§b§c§4§4t§x§f§f§b§7§3§ca§x§f§f§b§1§3§5t§x§f§f§a§c§2§de§x§f§f§a§6§2§6C§x§f§f§a§0§1§eh§x§f§f§9§b§1§7a§x§f§f§9§5§0§fr§x§f§f§9§0§0§8g§x§f§f§8§a§0§0e§r §8»§r §a重载完成。
+=== CMD: /statecharge list ===
+§x§f§f§c§2§4§bS§x§f§f§b§c§4§4t§x§f§f§b§7§3§ca§x§f§f§b§1§3§5t§x§f§f§a§c§2§de§x§f§f§a§6§2§6C§x§f§f§a§0§1§eh§x§f§f§9§b§1§7a§x§f§f§9§5§0§fr§x§f§f§9§0§0§8g§x§f§f§8§a§0§0e§r §8»§r §6可用的状态:
+§x§f§f§c§2§4§bS§x§f§f§b§c§4§4t§x§f§f§b§7§3§ca§x§f§f§b§1§3§5t§x§f§f§a§c§2§de§x§f§f§a§6§2§6C§x§f§f§a§0§1§eh§x§f§f§9§b§1§7a§x§f§f§9§5§0§fr§x§f§f§9§0§0§8g§x§f§f§8§a§0§0e§r §8»§r §8 - §esmall§r §f变小§8: §6100.00€§8 / §730分0秒
+§x§f§f§c§2§4§bS§x§f§f§b§c§4§4t§x§f§f§b§7§3§ca§x§f§f§b§1§3§5t§x§f§f§a§c§2§de§x§f§f§a§6§2§6C§x§f§f§a§0§1§eh§x§f§f§9§b§1§7a§x§f§f§9§5§0§fr§x§f§f§9§0§0§8g§x§f§f§8§a§0§0e§r §8»§r §8 - §egiant§r §f变大§8: §6100.00€§8 / §730分0秒
+§x§f§f§c§2§4§bS§x§f§f§b§c§4§4t§x§f§f§b§7§3§ca§x§f§f§b§1§3§5t§x§f§f§a§c§2§de§x§f§f§a§6§2§6C§x§f§f§a§0§1§eh§x§f§f§9§b§1§7a§x§f§f§9§5§0§fr§x§f§f§9§0§0§8g§x§f§f§8§a§0§0e§r §8»§r §8 - §efly§r §f飞行§8: §6200.00€§8 / §71小时0秒
+=== CMD: /fawereplace status ===
+§e当前没有正在进行的清理任务。
+=== CMD: /fawereplace reload ===
+§e正在重新加载配置...
+§a配置已成功重新加载！
+§7世界: §aworld §7(已找到)
+§7语言: §azh_CN
+§7新配置将在下次启动任务时生效。
+=== CMD: /plugins ===
+§x§3§4§9§f§d§aℹ §fServer Plugins (18):
+§x§0§2§8§8§d§1Paper Plugins (1):
+ §8- §aFAWEReplace
+§x§e§d§8§1§0§6Bukkit Plugins (17):
+ §8- §aBookLite§r, §aClarity§r, §aCMI§r, §aCMILib§r, §aContract§r, §aCubeXFrameworkProbe§r, §aEcoBalancer§r, §aLands§r, §aLuckPerms§r, §aMountLicense
+ §aRailway§r, §aRegions§r, §aReputations§r, §aRuleGems§r, §aStateCharge§r, §aVault§r, §aWorldEdit

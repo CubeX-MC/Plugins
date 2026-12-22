@@ -1,0 +1,93 @@
+﻿[
+    {
+        "Plugin":  "BookLite",
+        "Jar":  "booklite-0.1.0.jar",
+        "Sha256":  "049DBE167AB0B3245F65F641638B805317A441ED6DAB1E25E14E743CA4D867E0",
+        "MTime":  "10-18 09:39:44",
+        "Bytes":  6272587
+    },
+    {
+        "Plugin":  "FAWEReplacer",
+        "Jar":  "FAWEReplace-1.0.4.jar",
+        "Sha256":  "5BAE168CA3DE8B370657A2DE825E6E8DDCCD670676DC0193418276A396B0B824",
+        "MTime":  "10-18 09:39:41",
+        "Bytes":  2924527
+    },
+    {
+        "Plugin":  "MountLicense",
+        "Jar":  "mountlicense-0.1.0.jar",
+        "Sha256":  "D5E53AE5B91B909678CC02CD48B2913CC572F7D822D66B2EFCC4A55984571E1A",
+        "MTime":  "10-18 09:39:44",
+        "Bytes":  2993300
+    },
+    {
+        "Plugin":  "Contract",
+        "Jar":  "contract-0.1.0.jar",
+        "Sha256":  "061BBE29EB3DCEDDF7FCC7AEFD14A99838299289F2F977698AE3DE64D75AC869",
+        "MTime":  "10-18 10:05:40",
+        "Bytes":  2732275
+    },
+    {
+        "Plugin":  "EcoBalancer",
+        "Jar":  "EcoBalancer-1.2.1.jar",
+        "Sha256":  "351567814D162446AD1A9CFBE887C2A79B21C62A87725B4BA188847E6B2F6A44",
+        "MTime":  "10-18 09:58:36",
+        "Bytes":  6496597
+    },
+    {
+        "Plugin":  "RuleGems",
+        "Jar":  "RuleGems-1.1.1.jar",
+        "Sha256":  "FCCB57E6DDBE6C546ADA15D60D559A6F90FAE0278DCC74F999BEF89715D7A0CE",
+        "MTime":  "10-12 11:50:56",
+        "Bytes":  8290561
+    },
+    {
+        "Plugin":  "Metro",
+        "Jar":  "metro-1.1.9.jar",
+        "Sha256":  "F7EC3118B5F3BA8529619693CE19CEE301FAF1AED5E48D838AB3785B8FC97462",
+        "MTime":  "10-18 10:18:08",
+        "Bytes":  5780256
+    },
+    {
+        "Plugin":  "Railway",
+        "Jar":  "railway-0.4.0.jar",
+        "Sha256":  "70699FDF8155A6B3BFF14D5501CCE2C22658FAE69378CA3FB0994332CFE3DDA2",
+        "MTime":  "10-18 10:18:09",
+        "Bytes":  6266809
+    },
+    {
+        "Plugin":  "Regions",
+        "Jar":  "regions-0.1.0.jar",
+        "Sha256":  "A884272A6AA835D5D4844856A89CB2B697FD9D2F7EB591497EB61C6228B4DB86",
+        "MTime":  "10-18 09:46:41",
+        "Bytes":  3241759
+    },
+    {
+        "Plugin":  "StateCharge",
+        "Jar":  "statecharge-0.1.0.jar",
+        "Sha256":  "BE907C32ABD1D9DBAD27DFCC66D26D52EC399D99BEC6B72E18F2A3D18955FE48",
+        "MTime":  "10-18 10:03:18",
+        "Bytes":  2284493
+    },
+    {
+        "Plugin":  "Clarity",
+        "Jar":  "Clarity-1.0.0.jar",
+        "Sha256":  "27ED5C891A181029710DE30EA3056D8F0B70D73EC84429DC69F90C12C473A4F7",
+        "MTime":  "09-27 16:55:28",
+        "Bytes":  1999712
+    },
+    {
+        "Plugin":  "Reputations",
+        "Jar":  "Reputations-1.0.0.jar",
+        "Sha256":  "9366127AA63758998B56D0FE2A69C2BA4BCE81B36BE51286FE63494DE84D790A",
+        "MTime":  "09-27 16:55:23",
+        "Bytes":  2017447
+    },
+    {
+        "Plugin":  "CubeXLib",
+        "Jar":  "CubeXLib-0.1.0.jar",
+        "Sha256":  "9DCE9EBEE3417F0A01A8ED04009C6EA2F265A6F1C98EB2561663ECB6548FD8A2",
+        "MTime":  "10-18 09:39:42",
+        "Bytes":  5203009
+    }
+]

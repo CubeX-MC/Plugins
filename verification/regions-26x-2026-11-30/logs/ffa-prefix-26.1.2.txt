@@ -1,0 +1,2 @@
+# excerpt: Paper 26.1.2, 3-player free_for_all on the jar before the spawn fix
+[01:17:29 ERROR]: [Regions] Failed to prepare FfaCara for ffa: Index 2 out of bounds for length 1

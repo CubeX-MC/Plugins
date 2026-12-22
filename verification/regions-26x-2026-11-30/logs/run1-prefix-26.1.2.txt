@@ -1,0 +1,8 @@
+# excerpt: Paper 26.1.2 run 1 (pre-fix jar) — Regions lines
+[00:50:34 INFO]: This server is running Paper version 26.1.2-53-main@39a1aa5 (2026-05-01T07:50:35Z) (Implementing API version 26.1.2.build.53-stable)
+[00:50:34 INFO]: [Regions] Loading server plugin Regions v0.1.0
+[00:50:35 INFO]: [Regions] Enabling Regions v0.1.0
+[00:50:35 INFO]: [Regions] Regions enabled with 4 configured regions.
+[00:50:51 ERROR]: [Regions] Failed to prepare DuelAlice for duel: Empty itemstack cannot be serialized
+[00:50:51 ERROR]: [Regions] Failed to prepare DuelBob for duel: Empty itemstack cannot be serialized
+[00:59:29 INFO]: [Regions] Disabling Regions v0.1.0

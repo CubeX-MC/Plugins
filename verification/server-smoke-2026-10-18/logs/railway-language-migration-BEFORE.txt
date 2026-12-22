@@ -1,0 +1,33 @@
+# Railway language migration fixture - BEFORE (run-b3, isolated copy of user test-server data + one custom title)
+# jar under test: railway-0.4.0.jar sha256 70699FDF8155A6B3BFF14D5501CCE2C22658FAE69378CA3FB0994332CFE3DDA2 (lang-version 4 defaults)
+# fixture edits: zh_CN gui.main_menu.title -> "服主自定义主菜单XYZ" (custom); everything else is the old server data
+# note: old data already has a players_only key: "该命令仅限玩家使用。"
+
+=== zh_CN ===
+  lang-version: 3
+  help_header: <green>===== Metro 管理员命令帮助 =====
+  gui.main_menu.title: title: 服主自定义主菜单XYZ
+=== en_US ===
+  lang-version: 3
+  help_header: <green>===== Railway Admin Command Help =====
+  gui.main_menu.title: title: Metro Management
+=== de_DE ===
+  lang-version: 3
+  help_header: <green>===== Metro Administrator Befehl Hilfe =====
+  gui.main_menu.title: title: Metro Verwaltung
+=== es_ES ===
+  lang-version: 3
+  help_header: <green>===== Ayuda de Comandos de Administrador Metro =====
+  gui.main_menu.title: title: Gestión Metro
+=== nl_NL ===
+  lang-version: 3
+  help_header: <green>===== Metro Beheerder Commando Hulp =====
+  gui.main_menu.title: title: Metro Beheer
+=== tr_TR ===
+  lang-version: 3
+  help_header: <green>===== Metro Admin Komut Yardımı =====
+  gui.main_menu.title: title: Metro Yönetimi
+=== zh_TW ===
+  lang-version: 3
+  help_header: <green>===== Metro 管理員指令幫助 =====
+  gui.main_menu.title: title: Metro 管理

@@ -1,0 +1,99 @@
+  [FfaAnna] FfaAnna joined the game
+  [FfaAnna] FfaBen joined the game
+  [FfaBen] FfaBen joined the game
+  [FfaAnna] FfaCara joined the game
+  [FfaCara] FfaCara joined the game
+  [FfaBen] FfaCara joined the game
+STAGE setup done
+  [FfaAnna] This is the venue for ffa arena. Run /regions game ffa join to sign up; walking in does not enter you.
+  [FfaCara] This is the venue for ffa arena. Run /regions game ffa join to sign up; walking in does not enter you.
+  [FfaBen] 这里是 ffa arena 的比赛场地。输入 /regions game ffa join 报名；走进场地本身不算报名。
+before FfaAnna items=[emeraldx1] armor/off=[-,-,-,-,-]
+before FfaBen items=[emeraldx2] armor/off=[-,-,-,-,-]
+before FfaCara items=[emeraldx3] armor/off=[-,-,-,-,-]
+  [FfaAnna] You signed up for ffa arena. Once you are there run /regions game ffa ready.
+  [FfaAnna] FfaAnna signed up (1/3)
+  [FfaAnna] Waiting for more sign-ups (1/3).
+  [FfaBen] 已报名 ffa arena。到场后输入 /regions game ffa ready 准备。
+  [FfaAnna] FfaBen signed up (2/3)
+  [FfaAnna] Waiting for more sign-ups (2/3).
+  [FfaBen] FfaBen 已报名 (2/3)
+  [FfaBen] 等待更多报名者 (2/3)。
+  [FfaCara] You signed up for ffa arena. Once you are there run /regions game ffa ready.
+  [FfaAnna] FfaCara signed up (3/3)
+  [FfaAnna] Waiting for these players to ready up: FfaAnna, FfaBen, FfaCara
+  [FfaCara] FfaCara signed up (3/3)
+  [FfaCara] Waiting for these players to ready up: FfaAnna, FfaBen, FfaCara
+  [FfaBen] FfaCara 已报名 (3/3)
+  [FfaBen] 等待这些玩家准备：FfaAnna, FfaBen, FfaCara
+  [FfaAnna] Waiting for these players to ready up: FfaBen, FfaCara
+  [FfaBen] FfaAnna 已准备 (1/3)
+  [FfaAnna] FfaAnna is ready (1/3)
+  [FfaCara] FfaAnna is ready (1/3)
+  [FfaBen] 等待这些玩家准备：FfaCara
+  [FfaBen] FfaBen 已准备 (2/3)
+  [FfaAnna] FfaBen is ready (2/3)
+  [FfaCara] FfaBen is ready (2/3)
+  [FfaCara] FfaCara is ready (3/3)
+  [FfaCara] Storing your gear and teleporting you to a spawn point…
+  [FfaAnna] FfaCara is ready (3/3)
+  [FfaAnna] Storing your gear and teleporting you to a spawn point…
+  [FfaAnna] Your gear is stored; waiting for the other players.
+  [FfaCara] Your gear is stored; waiting for the other players.
+  [FfaBen] FfaCara 已准备 (3/3)
+  [FfaBen] 正在暂存装备并传送到出生点…
+  [FfaBen] 你的装备已暂存，等待其他玩家就绪。
+  [FfaAnna] The fight starts in 5 seconds!
+  [FfaBen] 战斗将在 5 秒后开始！
+  [FfaCara] The fight starts in 5 seconds!
+  [FfaCara] Round 1/1 begins!
+  [FfaBen] 第 1/1 回合开始！
+  [FfaAnna] Round 1/1 begins!
+in match FfaAnna items=[stone_swordx1,cooked_beefx4] armor/off=[-,-,-,-,-]
+in match FfaBen items=[stone_swordx1,cooked_beefx4] armor/off=[-,-,-,-,-]
+in match FfaCara items=[stone_swordx1,cooked_beefx4] armor/off=[-,-,-,-,-]
+RCON> regions game ffa status
+ffa: 进行中，玩家 3 人 (存活 3 回合 1 观战 0)
+  [FfaBen] 你已被淘汰（被击败）。FfaCara
+  [FfaBen] FfaBen was slain by FfaCara
+  [FfaAnna] FfaBen was slain by FfaCara
+RCON> damage FfaBen 30 minecraft:player_attack by FfaCara
+Applied 30.0 damage to FfaBen
+  [FfaCara] FfaBen was slain by FfaCara
+  [FfaBen] FfaBen 被淘汰，场上还剩 2 人。
+  [FfaAnna] FfaBen is out; 2 still standing.
+  [FfaCara] FfaBen is out; 2 still standing.
+  [FfaBen] [Regions] 比赛已经开始，请等待下一场或使用观战。
+  [FfaAnna] You are out (killed). 
+  [FfaCara] FfaAnna tried to swim in lava
+  [FfaBen] FfaAnna tried to swim in lava
+  [FfaAnna] FfaAnna tried to swim in lava
+RCON> damage FfaAnna 30 minecraft:lava
+Applied 30.0 damage to FfaAnna
+  [FfaCara] FfaAnna is out; 1 still standing.
+  [FfaBen] FfaAnna 被淘汰，场上还剩 1 人。
+  [FfaAnna] FfaAnna is out; 1 still standing.
+  [FfaBen] 比赛结束。胜者：FfaCara (最后存活，奖励：无)
+  [FfaBen] 结算中：还有 3 名玩家等待恢复装备（奖励：无）。
+  [FfaBen] 第 1 回合结束，胜者：FfaCara (最后存活)
+  [FfaBen] 结算中：还有 2 名玩家等待恢复装备（奖励：无）。
+  [FfaCara] You won this match! Winner: FfaCara (last player standing, reward: none)
+  [FfaCara] Settling up: 3 player(s) still need their gear restored (reward: none).
+  [FfaCara] Round 1 over. Winner: FfaCara (last player standing)
+  [FfaCara] Settling up: 2 player(s) still need their gear restored (reward: none).
+  [FfaCara] Settling up: 1 player(s) still need their gear restored (reward: none).
+  [FfaCara] Your pre-match state has been restored (reward: none).
+  [FfaAnna] The match is over. Winner: FfaCara (last player standing, reward: none)
+  [FfaAnna] Settling up: 3 player(s) still need their gear restored (reward: none).
+  [FfaAnna] Round 1 over. Winner: FfaCara (last player standing)
+  [FfaAnna] Your pre-match state has been restored (reward: none).
+  [FfaBen] 你的入场前状态已恢复（奖励：无）。
+RCON> regions game ffa status
+ffa: 空闲
+RCON> regions game ffa result
+ffa 结果: 分出胜负 (最后存活) 胜者: FfaCara 奖励: 无
+after FfaAnna items=[emeraldx1] armor/off=[-,-,-,-,-]
+after FfaBen items=[emeraldx2] armor/off=[-,-,-,-,-]
+after FfaCara items=[emeraldx3] armor/off=[-,-,-,-,-]
+RCON> execute positioned 20 -60 20 run kill @e[type=minecraft:item,distance=..40]
+No entity was found

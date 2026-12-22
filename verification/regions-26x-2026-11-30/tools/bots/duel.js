@@ -1,0 +1,25 @@
+const { Rcon, bot, inv, sleep, waitFor } = require('./lib');
+(async () => {
+  const r = new Rcon(+(process.env.RCON||25882), 'RegionsSmoke263'); await r.connect(); const say = async c => { const o = await r.cmd(c); console.log(`RCON> ${c}\n${o.trim()}`); return o; };
+  const A = bot('DuelAlice', 'en_us', +(process.env.GAME||25881)), B = bot('DuelBob', 'zh_cn', +(process.env.GAME||25881)); await Promise.all([A.ready, B.ready]); await sleep(1500);
+  await say('gamemode survival DuelAlice'); await say('gamemode survival DuelBob');
+  await say('clear DuelAlice'); await say('clear DuelBob');
+  await say('give DuelAlice diamond 3'); await say('give DuelBob gold_ingot 2'); await say('effect give DuelAlice minecraft:haste 600 0');
+  await say('tp DuelAlice 112 -60 12'); await say('tp DuelBob 128 -60 28'); await sleep(1500);
+  console.log('before: A', inv(A), '| B', inv(B));
+  A.chat('/regions game duel join'); await sleep(600); B.chat('/regions game duel join'); await sleep(600);
+  await say('regions game duel status');
+  A.chat('/regions game duel ready'); await sleep(600); B.chat('/regions game duel ready'); await sleep(600);
+  const fighting = await waitFor(async () => A.log.some(m => /Round 1 begins|Round 1\/1 begins|Fight!/.test(m)) ? await r.cmd('regions game duel status') : null, 40000, 250);
+  console.log('STATUS when started:', fighting && fighting.trim()); await sleep(1500);
+  console.log('in match: A', inv(A), '| B', inv(B), 'A pos', A.entity.position.floored(), 'B pos', B.entity.position.floored());
+  await say('damage DuelAlice 4 minecraft:player_attack by DuelBob'); await sleep(700);
+  await say('damage DuelBob 15 minecraft:player_attack by DuelAlice'); await sleep(700);
+  await say('damage DuelBob 15 minecraft:player_attack by DuelAlice'); await sleep(3000);
+  await say('damage DuelAlice 4 minecraft:player_attack by Outsider'); 
+  await say('regions game duel status'); await say('regions game duel result');
+  await waitFor(async () => B.health > 0 && B.entity, 10000); await sleep(4000);
+  console.log('after: A', inv(A), '| B', inv(B), 'A pos', A.entity.position.floored(), 'B pos', B.entity.position.floored());
+  await say('effect clear DuelAlice'); A.chat('/cmi money'); B.chat('/cmi money'); await sleep(2500);
+  A.quit(); B.quit(); await sleep(1000); process.exit(0);
+})().catch(e => { console.error('FAIL', e); process.exit(1); });

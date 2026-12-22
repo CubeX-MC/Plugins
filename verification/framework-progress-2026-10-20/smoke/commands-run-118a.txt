@@ -1,0 +1,27 @@
+=== CMD: plugins ===
+Plugins (8): §aBookLite§f, §aContract§f, §aCubeXFrameworkProbe§f, §aEssentials§f, §aMetro§f, §aMountLicense§f, §aReputations§f, §aVault
+=== CMD: m help ===
+§a===== Metro Admin Command Help =====
+§aCommand: §6/m gui §f- Open GUI management panel
+§aCommand: §6/m reload §f- Reload configuration
+§aCommand: §6/m line §f- Manage metro lines (use /m line for subcommands)
+§aCommand: §6/m stop §f- Manage stops (use /m stop for subcommands)
+§aCommand: §6/m portal §f- Manage minecart portals (use /m portal for subcommands)
+=== CMD: m reload ===
+§aConfiguration reloaded successfully.
+=== CMD: ml admin reload ===
+§8[§6牌照§8] §a配置已重新加载。
+=== CMD: booklite reload ===
+§8[§bBookLite§8] §a配置与语言已重新加载。
+=== CMD: reputation reload ===
+§x§6§9§D§B§7§CReputations 配置已重载。
+=== CMD: reputation fields ===
+§x§F§4§D§0§3§F已注册的信誉字段 (4):
+§x§F§F§E§0§6§6Contract:cancelled §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts cancelled §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:completed §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts completed §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:disputed §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContract disputes §x§9§A§A§5§B§1(默认 0)
+§x§F§F§E§0§6§6Contract:expired §x§C§F§D§8§D§C- §x§F§F§F§F§F§FContracts expired §x§9§A§A§5§B§1(默认 0)
+=== CMD: contract admin reload ===
+§x§f§4§d§0§3§f[Contract]§x§f§1§f§5§f§9 §x§6§9§d§b§7§c配置已重新加载，旧 GUI 会话已关闭。
+=== CMD: plugins ===
+Plugins (8): §aBookLite§f, §aContract§f, §aCubeXFrameworkProbe§f, §aEssentials§f, §aMetro§f, §aMountLicense§f, §aReputations§f, §aVault

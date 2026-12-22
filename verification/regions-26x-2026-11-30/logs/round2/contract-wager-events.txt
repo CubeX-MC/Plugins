@@ -1,0 +1,4 @@
+2026-11-30 02:24:55 | 1592a7fa-493f-4aa7-9f3c-6b21446969fd | CREATED | DuelAlice opened wager vs DuelBob, stake 100.00
+2026-11-30 02:25:10 | 1592a7fa-493f-4aa7-9f3c-6b21446969fd | WAGER_ACCEPTED | DuelBob matched the wager with stake 100.00
+2026-11-30 02:25:35 | 1592a7fa-493f-4aa7-9f3c-6b21446969fd | REGION_FUNDING_LOCKED | Region duel locked WAGER funding with operation 330b0402-1d7e-4a51-baac-678f942dc9c8
+2026-11-30 02:25:44 | 1592a7fa-493f-4aa7-9f3c-6b21446969fd | REGION_FUNDING_SETTLED | Region duel settled WAGER funding for bd64f428-a33a-3cac-8b76-aeef1f8f3006 with operation 330b0402-1d7e-4a51-baac-678f942dc9c8; payouts {PARTY_A=190.00}; sink 10.00

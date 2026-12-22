@@ -1,0 +1,31 @@
+# Railway language migration fixture - AFTER (run-b3 first boot with railway-0.4.0.jar sha256 70699FDF... ; lang-version 4)
+# live runtime language at boot: zh_CN (old config default_language), /rw help zh is verified separately below
+
+=== zh_CN ===
+  lang-version: 4
+  help_header: <green>===== Railway 管理员命令帮助 =====
+  gui.main_menu.title: title: 服主自定义主菜单XYZ
+=== en_US ===
+  lang-version: 4
+  help_header: <green>===== Railway Admin Command Help =====
+  gui.main_menu.title: title: Railway Management
+=== de_DE ===
+  lang-version: 4
+  help_header: <green>===== Railway Administrator Befehl Hilfe =====
+  gui.main_menu.title: title: Railway Verwaltung
+=== es_ES ===
+  lang-version: 4
+  help_header: <green>===== Ayuda de Comandos de Administrador Railway =====
+  gui.main_menu.title: title: Gestión Railway
+=== nl_NL ===
+  lang-version: 4
+  help_header: <green>===== Railway Beheerder Commando Hulp =====
+  gui.main_menu.title: title: Railway Beheer
+=== tr_TR ===
+  lang-version: 4
+  help_header: <green>===== Railway Admin Komut Yardımı =====
+  gui.main_menu.title: title: Railway Yönetimi
+=== zh_TW ===
+  lang-version: 4
+  help_header: <green>===== Railway 管理員指令幫助 =====
+  gui.main_menu.title: title: Railway 管理
