@@ -1,0 +1,44 @@
+Folia physics/consist/leash/model matrix (RW-R01 F3/F6/F7 partial, 2026-10-17)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+Probe: build-only Railway/tools/folia-lifecycle-probe, launched with -Drwprobe.matrix=true.
+
+Patched candidate (release descriptor untouched; copy has main=FoliaMetro and folia-supported=true):
+  sha256=23A283C0081C85742A3F232581A0C93FECA7506213C510EA4BDC316C5489AAE4
+Companion probe:
+  sha256=265FA1DB93E053EEF975C12D48F8026488CE4FBCA16E9F60E588E29086E979A8
+Release jar built from the same source right after the run:
+  sha256=E150BD8E55839D191EA2916A2CA16B19329DA4BEE99D0BECA1D61D42A864B919
+  (Gradle jars are not deterministic; candidate and release jar are the same source.)
+
+Scenario: probe builds a 73-block straight rail in loaded spawn chunks (y=100, z=16), creates two real
+stops/line (A x=24, B x=68, 0.4 blocks/tick, 10-tick dwell, 3600 s headway so only one train per case),
+then drives seven cases sequentially through the public LineManager/LineService API. Each case starts a
+real global-mode service, waits for a real physical train, samples region-thread cart positions 25 ticks
+apart, then stops the service and re-samples after cleanup:
+
+  KINEMATIC 1 car   KINEMATIC 4 cars
+  REACTIVE 2 cars   REACTIVE 4 cars
+  LEASHED 2 cars    LEASHED 4 cars
+  REACTIVE 2 cars + entity-model (line entity type ALLAY, entity-model.enabled=true)
+
+Results: 64 probe checks, acceptance-failures=0. Every case: exact cart count spawned, max displacement
+10.0 blocks / 25 ticks, zero forbidden ownership/thread log matches, cleanup left 0 tagged carts,
+0 visual models and 0 leash dummies. LEASHED cases saw 1 (2 cars) / 3 (4 cars) leash dummy entities;
+the model case had 2 visual-model ALLAY entities attached to the 2 carts and both were removed with the
+train. Entity/leash cleanup is therefore region-safe for these paths.
+
+Real bug found and fixed by this round: the chunk-load remnant reclaim could remove a freshly spawned
+visual model/leash dummy before the EntityModelController registered its UUID mapping (the model was
+spawned during/just after a chunk load in an unloaded area). The listener now gives young (ticksLived<100)
+model/leash entities a 40-tick recheck grace window instead of reclaiming them, while genuine remnants
+still get removed. Paper path: unchanged except the delayed reclaim for young tagged visual remnants.
+
+F14 events note: MetroTrainDepartureEvent/MetroTrainArrivalEvent are fired per passenger; this isolated
+server has no player client, so 0 departure/arrival events are expected and the probe records them as
+informational rows only (not asserted).
+
+Scope limits: no passengers/fares (no Vault/CMI), no 32-car or low-TPS runs, no portal cross-region test,
+no chunk-ticket count assertion, one straight track, model only ALLAY. Release remains
+`folia-supported: false`.

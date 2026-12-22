@@ -1,0 +1,44 @@
+Folia passenger/boarding + Vault fare slice (RW-R01 F5 partial, 2026-10-17)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false, no players except the probe.
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=7718E0607DF8EC31700928676CFE55357BE9B9B485A59F23FA880D046ACCB166
+  build-only lifecycle/player probe (Railway/tools/folia-lifecycle-probe, -Drwprobe.player=true):
+    sha256=E7FC5D9A5746F63957D47A7F62275F228EE1343D51DF17F7E53FEDE5DA16ED4E
+  build-only Vault economy provider (Railway/tools/folia-player-probe):
+    sha256=1DAD1CC477B8239718056D8935DDC6973FB520D462D3DED157F1B58D1787DB86
+  Vault 1.7.3-CMI (already folia-supported: true; from the user Paper test server):
+    sha256=E31F192D330D86584AFD53EEDC99765D2232EAB8C7A250ECACE4CF7185BFC463
+
+Scenario:
+- The probe builds the 73-block real track/two stops, creates a global service line with ticket price
+  5.0 and a 600-tick dwell, and registers a real Vault Economy provider (in-memory proxy, initial
+  balance 100.0) through the Bukkit services manager; Railway picks it up via its ServiceRegisterEvent
+  hook.
+- A headless minecraft-protocol 26.1 offline client (RWFoliac9bf7e) connects to the isolated Folia
+  server. The probe teleports the real ServerPlayer next to the real lead minecart and asks the client
+  to interact.
+- Observed limitation: the raw serverbound `use_entity` packet (encoded against the 26.1 protocol
+  schema, hand=main_hand, location (0,0.5,0), sneaking=false) did not produce a server-side
+  PlayerInteractEntityEvent on this Folia build, even after a position handoff delay and a repeat. The
+  probe therefore escalated to `cart.addPassenger(player)` executed on the cart's owning region; this
+  is the real production VehicleEnterEvent path, not a synthetic fare call.
+- Result (CSV 13 lines, acceptance-failures=0):
+  player joined; VehicleEnterEvent fired (MINECART entered=PLAYER); player boarded the real service
+  cart; the in-memory Vault balance went 100.0 -> 95.0 exactly once (ticket price 5.0); the client
+  received Railway's "Successfully boarded. 5.00 coin has been deducted." and the departure countdown;
+  `stopService` ejected the player (vehicle=null); the balance stayed at 95.0 (no second charge);
+  zero forbidden ownership/thread log matches.
+
+Evidence: folia-player-26.1.2.csv, folia-player-selected.log, folia-player-client.log,
+folia-player-manifest.txt.
+
+Scope limits: one straight track, one two-car physical service train, one real protocol player and one
+in-memory Vault provider; only the base fare was observed (no interval/distance increment, frozen price,
+failure/refund or CMI account routing); no graphical right-click interaction (the raw protocol interact
+packet did not surface as a Bukkit event on this Folia build, so the harness mount supplied the
+VehicleEnterEvent); no multi-passenger/multi-world/portal/reload-during-ride case. Still an F5 slice,
+not F1-F14; release remains `folia-supported: false`.

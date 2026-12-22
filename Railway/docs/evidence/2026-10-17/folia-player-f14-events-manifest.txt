@@ -1,0 +1,38 @@
+Folia third-party event threads: boarding + departure + arrival (RW-R01 F14 slice, 2026-10-17,
+round 22)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=AEFDFF47C3DA5286912F50CEDDD58B1C2F00E32283A26EC6E19B3DF5297B973D
+  build-only lifecycle/player probe (-Drwprobe.player=true):
+    sha256=511BC09D2D0C3BA59E85A9E89E564D87E629943B081CD1C8FF11D63ADD1866D4
+  build-only in-memory Vault economy provider:
+    sha256=CA80178489D7D786CDE023BBFB27D8942224B268F0A9E243AD379746D412B5D3
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot): real protocol 26.1 player, Vault 1.7.3-CMI + in-memory provider (100), 3 centred
+stops + recorded route, INTERVAL rule (base 5 + 2/stop), natural dwell 400. The probe registers
+third-party listeners for VehicleEnterEvent, MetroTrainDepartureEvent and MetroTrainArrivalEvent and
+records the thread that invokes each listener.
+- Boarding: real `use_entity` produced PlayerInteractEntityEvent/VehicleEnterEvent; the third-party
+  VehicleEnterEvent listener ran on `Folia Region Scheduler Thread #1` (not "Server thread");
+  base 5.0 charged once (100 -> 95).
+- Departure: third-party MetroTrainDepartureEvent listener ran on `Folia Region Scheduler Thread #1`.
+- Arrivals: 5 MetroTrainArrivalEvent deliveries (ENTERING/DOCKED around B and C) all on
+  `Folia Region Scheduler Thread #1`.
+- Same run re-confirmed the fare chain: interval +2.0 at B (93), mid-ride flat-100 ignored at the
+  terminal, +2.0 (91, total 9.0), `stopService` ejected without a second charge; declined-withdrawal
+  scenario blocked the second boarding (balance 100.0).
+- 41 CSV rows, `acceptance-failures=0`, 0 forbidden ownership/thread log matches.
+
+Evidence: folia-player-f14-events-26.1.2.csv, folia-player-f14-events-client.log,
+folia-player-f14-events-selected.log, folia-player-f14-events-manifest.txt.
+
+Limits (do not over-claim): only three event types (vehicle-enter, train departure, train arrival) on
+one straight-track scenario are observed; no portal/entity-model/custom event thread assertions, no
+listener-side-effect stress, no multi-listener ordering guarantees. F14 stays partial. Release remains
+`folia-supported: false`.

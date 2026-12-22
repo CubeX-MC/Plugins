@@ -1,0 +1,58 @@
+C4DA matrix candidate runtime slices (before loop fix), 2026-10-07
+Candidate SHA256: C4DAD42F6597A7E3109E2937BCCF927214F14A78ECD6EE4B56D81588B4DD61A9
+Build: Railway build/jarGate PASS, 110 suites / 702 tests / 0 failures/errors/skipped.
+Workspace base HEAD: 5b7893c; uncommitted Railway + cubex-scheduler changes.
+Server: Paper 26.1.2-53-main@39a1aa5; Java 25.0.2+10-69
+Directory: C:\Users\Angus\Desktop\MC server\test server 26.1.2
+Vault 1.7.3-CMI; CMI 9.8.7.5 CMIEconomy; existing other plugins retained.
+No Metro enabled, no CubeXLib/TrainCarts/Bedrock gateway/map provider.
+Original online-mode=false / localhost test connections; no authentication changes.
+Pre-current backup: railway-validation-backups\20261007-speed-fix (prior jar + full Railway data).
+
+Probe hashes and scope:
+9FEDAA6572D89FC96EA709D7C50AA64602C90ACFCDAEBE0072C3D6767AE1B6C9
+  17:13:54 server startup; 7 injected CMI fare faults/provider refresh at 17:14:53;
+  speed and shape matrix 17:14:56-17:18:56; normal stop 17:31:00.
+  speed-paper-before-loop-fix.csv: 48 PASS; stop error 0, remaining owned entities 0;
+  maximum arc-gap error 0.230029805655037. Three modes x .2/.4/1.2/3/8 caps x safe on/off,
+  period 2/5 at cap8, plus six 1000-block approaches actually reaching 8 blocks/tick.
+  shapes-paper-before-loop-fix.csv: 10 Rail.Shape x 2 directions x 3 modes = 60 PASS,
+  single low-speed cart/one update, independent expected geometry; not continuous-track stress.
+  fare-faults-paper-26.1.2.csv: explicit wrapper declines/throws around actual CMI changes,
+  2 new UUID accounts, verified balances/phases/no duplicate calls; accounts zeroed/removed.
+  Log: speed-shapes-fares-paper-selected.log.
+
+C5B21013BD9A757F0420541E581682FDC2EF06A9C111F0948404D12A1DDB7EDF
+  Startup 17:31:12, bends/cleanup/portals at 17:31:32-17:32:37,
+  three-player shared Happy Ghast journey ending 17:34:00, normal stop 17:36:40.
+  bends-cleanup-portals-paper-current.csv: 3 four-car bend/slope modes at 300 ticks,
+  native lead straight/bends, 100 leash/model cleanup cycles, CMI routing,
+  1/4/32-car Minecart/Happy Ghast portals; acceptance-failures=0.
+  multi-player-paper-26.1.2.csv: real connected ServerPlayers, independent 5/8/5 fares,
+  middle exit/boarding, frozen pricing despite live mutation, cross-world two-rider remount,
+  funds/permissions/game modes/locations restored and owned entities 0.
+  Model click is a fixture Bukkit event; no graphical renderer/Bedrock client.
+  Log: bends-multiplayer-paper-selected.log.
+
+1531D64B09B1B7984CAE675DE3FC8F9FC8DC48CAE035703A9A5AE23D3FD47D15
+  Startup 17:36:58; dispatch 17:37:29-17:39:49; real 10 TPS journeys 17:40:34-17:42:34.
+  dispatch-paper-26.1.2.csv: LOCAL/GLOBAL x 3 modes x 1/4 cars, real production heartbeat,
+  local virtual pool, actual spawner, mount listener, navigation/fare/cleanup; each 231 ticks,
+  one spawn / 231 updates / total fare8, max gap0.19552772434539767, remaining entities0.
+  Also two Railway ticket owners, incorrect/first/final release with another plugin ticket
+  and admin force-load preserved. This is not an actual two-line collision stress test.
+  journey-low-tps-paper-26.1.2.csv: 3 modes x 1/4 cars at target10 TPS, each187 ticks,
+  total fare8; monotonic section posterior about9.37s (observed about7.5s), distance reload10/fare7.
+  Original target20 TPS confirmed before test and restored 17:43:25; normal stop17:43:28.
+  Logs: dispatch-paper-selected.log, dispatch-low-tps-paper-selected.log.
+
+Separate ETA candidate SHA256:
+A5AD417BE17674C3FC746C3C69AD18088D145DA3A32CC303276BD634785F5126
+  eta-paper-26.1.2.csv and eta-paper-selected.log: 32 real rides/64 sections,
+  8 at .2 then24 at .8, posterior ~8.15->2.64, measured fast mean1.95324448958s;
+  save/new estimator load after every ride, including pending changed regime; acceptance0.
+  Later candidate preserves this estimator implementation; no relabelling as a C4DA runtime run.
+
+process-recovery.csv: C4DA, actual Microsoft Java17 child JVM halt(73) at 11 completed
+checkpoint/journal phases, then a new JVM recovers and second recovery makes no additional write.
+No Minecraft process, live provider or real balances used. No power-loss/partial-write claim.

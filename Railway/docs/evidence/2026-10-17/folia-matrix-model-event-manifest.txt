@@ -1,0 +1,30 @@
+Folia entity-model third-party spawn listener thread (RW-R01 F14 slice, 2026-10-17, round 40)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=67E509494E21706F501FD92BF3633B25BE0E97A5D9A0D554F011EEECE142A164
+  build-only lifecycle/matrix probe (-Drwprobe.matrix=true) with a third-party EntitySpawnEvent
+  listener added for this assertion:
+    sha256=8A497589A988D2F1DDC73DA754FAE7FDBE8FA58BE97C0C712B5D8C14FFF97134
+  Final release jar (no production change this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+
+Scenario (one boot, existing 7-case matrix):
+- The matrix runs KINEMATIC 1/4, REACTIVE 2/4, LEASHED 2/4 and REACTIVE_MODEL 2; the last case
+  spawns visual model entities (ALLAY) through `EntityModelController`.
+- A third-party `EntitySpawnEvent` listener counts ALLAY spawns and records the calling thread:
+  **6 ALLAY spawn events, all on `Folia Region Scheduler Thread #0`** (never the Server thread).
+- 68 CSV rows; `matrix-model-spawn-events` PASS, `matrix-model-spawn-thread-ok` PASS, all existing
+  matrix checks and cleanup still PASS, `acceptance-failures=0`, 0 forbidden ownership/thread log
+  matches.
+
+Evidence: folia-matrix-model-event-26.1.2.csv, folia-matrix-model-event-selected.log,
+folia-matrix-model-event-manifest.txt.
+
+Limits (do not over-claim): one listener type (EntitySpawnEvent) for the model case; no custom
+Railway model event exists to assert, no leash-dummy spawn event assertion in this round, and the
+removal path is covered by the existing matrix cleanup but not by a third-party remove listener.
+Release remains `folia-supported: false`.

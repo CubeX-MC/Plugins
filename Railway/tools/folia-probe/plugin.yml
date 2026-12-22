@@ -1,0 +1,6 @@
+name: RailwayFoliaTransportProbe
+version: 1.0.0
+main: org.cubexmc.railwayprobe.FoliaTransportProbe
+api-version: '1.18'
+folia-supported: true
+description: Test-only regional transport fixture; does not enable Railway services

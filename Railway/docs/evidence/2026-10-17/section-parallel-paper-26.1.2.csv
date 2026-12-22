@@ -1,0 +1,18 @@
+case,ticks,section-keys,wildcard-keys,moving-both-ticks,a-displacement,b-displacement,conflict-ticks,spawns,occupancy-after,entities-after,result,detail
+direct-recorded-route-A,0,82,0,0,0.0,0.0,0,0,0,0,PASS,blocks x=-41..40 z=0 y=64; stops exactly on route endpoints
+direct-recorded-route-B,0,82,0,0,0.0,0.0,0,0,0,0,PASS,blocks x=-41..40 z=40 y=64
+direct-disjoint-recorded-lines,0,164,0,0,0.0,0.0,0,0,0,0,PASS,A/B intersection=0; same world different physical track
+direct-shared-track-overlap-C-D,0,72,0,0,0.0,0.0,0,0,0,0,PASS,C/D keys=72/72 overlap=42 (blocks x=-21..20 on shared middle track)
+direct-no-route-wildcard-N1,0,1,1,0,0.0,0.0,0,0,0,0,PASS,exact fallback track:railway_probe_ror7_20261017:*
+direct-tolerance-1.5-blocks,0,43,0,0,0.0,0.0,0,0,0,0,PASS,distanceSquared=2.25 <= 4.0 stays fine-grained: 41 recorded-track + 2 stop blocks
+direct-tolerance-2.0-blocks-boundary,0,43,0,0,0.0,0.0,0,0,0,0,PASS,distanceSquared=4.0 inclusive boundary stays fine-grained
+direct-tolerance-3.0-blocks-fallback,0,1,1,0,0.0,0.0,0,0,0,0,PASS,distanceSquared=9.0 > 4.0 falls back to world wildcard
+direct-single-route-point-fallback,0,1,1,0,0.0,0.0,0,0,0,0,PASS,route points size < 2 -> world wildcard
+direct-section-ownership,0,164,0,0,0.0,0.0,0,0,0,0,PASS,two disjoint owners parallel; overlap rejected; wrong-owner leave ignored; own leave frees
+direct-wildcard-serialisation,0,1,1,0,0.0,0.0,0,0,0,0,PASS,track:world:* serialises the whole world in both directions; other worlds stay free
+direct-live-manager-clean-before-heartbeat,0,0,0,0,0.0,0.0,0,0,0,0,PASS,live manager probe-world occupancy=0 before service heartbeat scenarios
+heartbeat-parallel-4car,305,174,0,264,105.2,105.2,0,2,0,0,PASS,two disjoint recorded tracks; both four-car consists moved in the same ticks; max probe-world reservations=4
+heartbeat-shared-conflict-4car,675,72,0,0,115.5,114.5,314,2,0,0,PASS,winner=D; overlapping C/D keys=42; loser stayed WAITING until winner finished; then completed its own terminal journey
+heartbeat-fallback-serialize-4car,610,1,1,0,105.2,105.2,303,2,0,0,PASS,no-route lines use track:railway_probe_ror7_20261017:*; only one physical train existed at a time; winner=n1; loser spawned manually after release=true
+final-cleanup,1590,0,0,0,0.0,0.0,0,0,0,0,PASS,temp lines/stops removed from memory; probe chunk tickets released
+acceptance-failures,0,0,0,0,0,0,0,0,0,0,PASS,section-parallel-paper-26.1.2

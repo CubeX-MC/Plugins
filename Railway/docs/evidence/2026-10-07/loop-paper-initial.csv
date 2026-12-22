@@ -1,0 +1,3 @@
+case,ticks,cars,spawns,heartbeat-updates,total-fare,max-spacing-error,remaining-owned-entities,result
+shared-plugin-ticket-force-load,0,0,0,0,0,0,0,PASS
+acceptance-failures,1,0,0,0,0,0,0,FAIL

@@ -1,0 +1,12 @@
+stage,expected-debt,unresolved,recovered,result
+BEFORE_INTENT,15.0,true,true,PASS
+WITHDRAW_PENDING,5.0,true,true,PASS
+WITHDRAWN,5.0,true,true,PASS
+DEPOSIT_PENDING,5.0,true,true,PASS
+PAID,0.0,false,true,PASS
+DESTROYED,0.0,false,true,PASS
+SYSTEM_ROUTING_FAILED,5.0,true,true,PASS
+REFUND_PENDING,5.0,true,true,PASS
+REVIEW_REQUIRED,5.0,true,true,PASS
+DECLINED,15.0,true,true,PASS
+REFUNDED,15.0,true,true,PASS

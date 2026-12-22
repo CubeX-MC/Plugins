@@ -1,0 +1,45 @@
+Latest cardinal-initialization candidate, 2026-10-07
+Railway SHA256: AD188CF7C1F958B52E18FFEA62472C1C930B2FC9B064082FFAF937CB0C415A76
+Build/jarGate PASS: 110 suites / 706 tests / zero failures/errors/skipped; embedded Java17.
+New regression: unlaunched four-car cardinal headings with discarded yaw; westbound constructor.
+Fix: infer stationary consist orientation from connected lead/follower geometry before navigator
+has a departure direction. Single-car yaw fallback; existing live motion/departure direction retained.
+No TrainCarts bridge/dependency. Folia main remains disabled.
+
+Supplied Paper26.1.2-53-main@39a1aa5 / Java25.0.2+10-69 / Vault1.7.3-CMI / CMI9.8.7.5:
+C:\Users\Angus\Desktop\MC server\test server 26.1.2
+Backup of previous8E717 jar + full Railway data: railway-validation-backups\20261007-cardinal-fix.
+RuntimeProbe SHA256: 1996D4ADFBE9C3C7855721CC8FB9F5B30EECEB45C5F2A827C75C4773D392E446.
+Startup18:25:47; actual loop rides18:26:55-18:29:08; loop-paper-26.1.2.csv / loop-paper-selected.log.
+Three modes x four cars x two closed rectangular loops, production global heartbeat/spawner,
+6 arrivals/total fare20; exactly2 samples for each of3 sections; save/new estimator load agree.
+KINEMATIC855ticks; REACTIVE/LEASHED904ticks; max gap0.2195556513058725; owned entities0; failures0.
+Real connected random ServerPlayer; funds/temporary permissions/mode/location restored by fixture.
+No graphical rendering; no Bedrock gateway/map provider. User confirms these are unavailable and unaccepted.
+Final target20TPS confirmed18:30:08; normal stop18:30:12; RuntimeProbe jar removed after stop.
+Installed railway-0.4.0.jar hash verified; lines/stops have no __rw_ IDs; active journeys empty.
+Final cleanup log: final-paper-cleanup-selected.log. Existing ViaVersion startup and
+EcoBalancer/RuleGems shutdown errors do not originate in Railway.
+
+Isolated Paper1.21.10/Java21 actual opposite-line test, same candidate:
+ServiceResourceProbe SHA256: D966D320BED8C1455AB9028276964128F180B04F971A18C04A92B69BE068B3AC.
+Void world, two unrecorded lines on the same track, opposite direction, four cars per line.
+Each of3 modes:380ticks,1spawn per line,189 denied opposite spawn attempts while occupied,
+both complete terminal trips, all minecarts0 after cleanup. Uses real service heartbeat/spawner.
+This verifies conservative world-network serialization, not fine recorded-section concurrency.
+Final single-jar run: startup18:33:30, KinematicPASS18:34:03, ReactivePASS18:34:22, LeashedPASS18:34:41, normal stop18:34:42.
+Files: service-resources-paper-1.21.10.csv / service-resources-paper-selected.log.
+Initial westbound failure: service-resources-initial.csv/.log and service-resources-before-fix.log.
+Yaw-only intermediate fix failed (596A304B4F7869AE621D52C31A7A2ADF2ABD6BE2A933EEA5ADE752A6E62753B8), never installed on supplied server.
+Initial ordinary world contained two naturally generated mineshaft minecarts at y15/y16;
+service-resources-natural-minecarts.log retains their locations; final void world disables structures.
+Earlier resource traces/duplicate-name jar attempts are diagnostics, not final candidate acceptance; duplicates retained as *duplicate-jar* files. Final runs install
+only railway-0.4.0.jar and the fixture, with duplicate original/remapped Railway.jar removed.
+
+Latest older-Paper standard transport reruns: compatibility-manifest.txt (scope/versions/hashes).
+8E717/704 loop-fix evidence: loop-fix-paper-manifest.txt, compatibility-loop-fix-manifest.txt;
+its48speed/60shape cases and full isolated Minecraft11-phase startup recovery remain bound to8E717.
+C4DA/702 dispatch/co-riders/fare faults/10TPS/Folia transport: current-paper-manifest.txt.
+A5AD ETA32rides/64sections retain that estimator candidate's hash. No historical relabelling.
+No release/push. Full Folia services, provider-call crashes, continuous mode transitions,
+complex high-speed long consists/experimental worlds/performance and stated client checks remain open.

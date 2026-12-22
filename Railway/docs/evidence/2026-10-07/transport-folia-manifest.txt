@@ -1,0 +1,6 @@
+Folia transport fixture, 2026-10-07
+Candidate SHA256: BE5479E115F3B34D6808F3441DD82427A74D6D623948302DB217993D24C23724
+Combined test-only probe SHA256: C75059D74FE8FABFFFBDE4CA316691C863C15256DCA238F848D5B98A98A96251
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2
+JDK: 25.0.2+10-69
+Scope: EntityMotionDriver, RegionalRailCapture, shared scheduler ownership and retirement; service lifecycle NOT enabled.

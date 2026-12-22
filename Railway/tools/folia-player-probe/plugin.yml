@@ -1,0 +1,7 @@
+name: RailwayFoliaEconomyProbe
+version: '1.0'
+main: org.cubexmc.railwayprobe.FoliaEconomyProbe
+api-version: '1.18'
+folia-supported: true
+depend: [Vault]
+description: Build-only in-memory Vault economy provider for the Folia passenger/fare probe. Never release.

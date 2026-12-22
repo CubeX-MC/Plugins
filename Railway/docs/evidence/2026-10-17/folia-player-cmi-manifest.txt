@@ -1,0 +1,47 @@
+Folia + real CMI economy provider on Railway boarding (RW-R01 F5/CMI slice, 2026-10-17, round 24)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=B83A0E46F5D2BDE652B11955907D7BF756389778A032038104A5B318DDD0F528
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.realeconomy=true):
+    sha256=320FFF9A77F57D1B265C7871F1B3C975D7B22F76D006FCB0611FB273D167AE1D
+  Real economy stack copied from the Paper test server:
+    CMI 9.8.7.5 sha256=D1B1F223E430B62D63A58AF21995F67BA89C3922C358F3F367FA4EFE6E2B76C1
+    CMILib 1.5.9.6 sha256=E7FC2613353EB4691DDC9FBCD63018BA6CDDCF4D2A2219EDE02EE20C1D74B8C5
+    Vault 1.7.3-CMI sha256=E31F192D330D86584AFD53EEDC99765D2232EAB8C7A250ECACE4CF7185BFC463
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Setup:
+- Fresh isolated Folia server gets CMI + CMILib + Vault 1.7.3-CMI instead of the build-only in-memory
+  economy probe. CMI's own `plugins/CMI/config.yml` (generated on first boot) is edited to
+  `Economy.Enabled: true`; on this boot the log shows `[Vault] [Economy] CMI Economy found`,
+  `[Vault][Economy] CMI Economy hooked.`
+- Railway enables before CMI, so the probe dispatches a real `/rw reload` after the player joins to
+  re-resolve Vault; the log then shows `[Railway] Vault economy integration enabled.` (and
+  `Economy account is not configured; charged money will be destroyed.` — the line has no owner, so
+  the CMI-withdrawn fare is destroyed by design until `economy.account` is configured).
+- The probe grants 100 via the real command `cmi money give <player> 100` before boarding.
+
+Scenario: real protocol 26.1 player connects; real service train (2 cars, 3 centred stops, interval
+rule, natural dwell); serverbound `use_entity` right-click produces real
+PlayerInteractEntityEvent/VehicleEnterEvent; the player boards. Railway's production ticket path
+charges through Vault -> CMI: balance before=200.0 (CMI default 100 + grant 100), after=195.0,
+delta 5.0. `stopService` ejects the player; final balance 195.0 (no second charge). 0 forbidden
+ownership/thread log matches; shutdown leaves "Dropping 0" references.
+
+Result: 19 checks, `acceptance-failures=0`.
+Evidence: folia-player-cmi-26.1.2.csv, folia-player-cmi-client.log,
+folia-player-cmi-selected.log, folia-player-cmi-manifest.txt.
+
+Limits (do not over-claim):
+- This is CMI's **provider integration** on Folia (Vault->CMI withdrawal path), not CMI account/bank
+  routing: `economy.account` is empty, so the charged money is destroyed (logged by Railway).
+  Owner payout/bank routing via `economy.account: name:/bank:` is NOT covered.
+- CMI mode exercises base fare only (the probe skips interval/frozen/declined-withdrawal phases when
+  the real economy is used); CMI's economy must be enabled manually in its config on a fresh server.
+- No CMI message/translation assertions, no CMI async/DB failure injection; release remains
+  `folia-supported: false`.

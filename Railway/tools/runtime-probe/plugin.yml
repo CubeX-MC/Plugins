@@ -1,0 +1,40 @@
+name: RailwayRuntimeProbe
+version: '1.1'
+main: org.cubexmc.railwayprobe.RuntimeProbe
+api-version: '1.21'
+depend: [Railway]
+softdepend: [Vault, CMI]
+commands:
+  rwprobesections:
+    description: Check fine-grained recorded-route section keys and real heartbeat parallel/conflict behaviour
+    permission: railwayprobe.admin
+  rwprobemodes:
+    description: Check continuous local/global and control-mode switching across real reloads
+    permission: railwayprobe.admin
+  rwprobeloop:
+    description: Check two real four-car loops, cumulative fares and section samples
+    permission: railwayprobe.admin
+  rwprobedispatch:
+    description: Check production local/global heartbeat journeys with a dedicated player
+    permission: railwayprobe.admin
+  rwprobemulti:
+    description: Check three dedicated connected players on one visual train
+    permission: railwayprobe.admin
+  rwprobefares:
+    description: Check isolated CMI fare faults and durable recovery
+    permission: railwayprobe.admin
+  rwprobeeta:
+    description: Check repeated real journeys and ETA speed-regime learning
+    permission: railwayprobe.admin
+  rwprobejourney:
+    description: Run real three-stop journeys with a dedicated RWProbe player
+    permission: railwayprobe.admin
+  rwprobeplayer:
+    description: Check a dedicated connected RWProbe player
+    permission: railwayprobe.admin
+  rwprobe:
+    description: Run Railway checks in a dedicated disposable world
+    permission: railwayprobe.admin
+permissions:
+  railwayprobe.admin:
+    default: op

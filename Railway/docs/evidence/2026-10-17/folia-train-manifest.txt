@@ -1,0 +1,11 @@
+﻿Folia real-train smoke (RW-R01 S7, partial)
+Date: 2026-10-17
+Patched candidate (plugin.yml main=FoliaMetro, folia-supported=true): sha256=7A22D8060EA71095FBF5DC330C2B3F726D3329A1061293DEE05E49630536C3B2
+Companion probe plugin: sha256=B00BE1CD0F748666F9BDA28A689650D129ADDFEF5E92786FEBC60707549AB80E
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B, isolated dir Railway/build/folia-validation, port 25566
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Scenario: probe sets service.mode=global and debug settings, builds a 61-block straight rail at y=100 near spawn (loaded chunks), creates two real stops/line (2 cars, 0.4 b/t, 5 s headway), starts the real service heartbeat; the real TrainSpawner builds and registers a physical two-car train; region-thread samples record 2 tagged carts and a 12.0-block displacement over 30 ticks (matches 0.4 b/t); stopService then leaves 0 tagged carts; 3 real /rw reload round-trips (global/local alternation) rebuild the service; final log scan finds 0 forbidden ownership/thread lines; normal shutdown.
+Result: acceptance-failures=0. This is the first physical-train Folia slice for RW-R01.
+Probe CSV: folia-train-26.1.2.csv. Selected log: folia-train-selected.log.
+Scope limits: one straight 2-car global-mode train; no passengers/fares/Vault, no models/leashes, no portal, no 1/4/32-car matrix, no low TPS, no B4 disable-while-running/restart orphan check; service/line fixture is disposable; isolated Folia server has no CMI/Vault.
+Build-only artifacts: Railway/tools/folia-lifecycle-probe. Release descriptor remains folia-supported: false.

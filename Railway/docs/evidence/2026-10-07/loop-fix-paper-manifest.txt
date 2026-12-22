@@ -1,0 +1,47 @@
+Loop-fix candidate (before cardinal initialization fix), 2026-10-07
+Railway SHA256: 8E7172938C2963366936A9D1B82569061E5F51A4BA4FABB2BD6A92BF461E9293
+Build/jarGate: 110 suites / 704 tests / 0 failures/errors/skipped; embedded Java17.
+Runtime probe SHA256: 1996D4ADFBE9C3C7855721CC8FB9F5B30EECEB45C5F2A827C75C4773D392E446
+Paper 26.1.2-53-main@39a1aa5 / Java25.0.2+10-69 / Vault1.7.3-CMI / CMI9.8.7.5.
+User test directory: C:\Users\Angus\Desktop\MC server\test server 26.1.2
+Previous candidate/full Railway data backup: railway-validation-backups\20261007-loop-fix.
+
+Startup 17:56:40; loop fixture 17:57:19-17:59:32:
+loop-paper-before-cardinal-fix.csv and loop-paper-before-cardinal-fix-selected.log: global production heartbeat/spawner,
+3 physical modes x four cars x two complete rectangular loops (all four corners).
+6 arrivals/total fare20, exact 2 samples per each of 3 sections, estimator save/new load,
+maximum gap error0.2195556513, owned entities0, failures0.
+Historical C4DA failures: loop-paper-initial.csv/.log, loop-paper-before-fix.log;
+old probe diagnostic reads a cleared lead after retirement and throws its own NPE.
+Production fixes: orient connected-gap walk from follower toward lead; do not flip
+integrated current direction toward an old departure heading at zero native velocity.
+
+Speed/shape fixture 18:00:32-18:04:33:
+speed-paper-26.1.2.csv: 48 PASS, max arc-gap0.2300298056550374, stop error0, entities0.
+Includes safe on/off, caps .2/.4/1.2/3/8, elapsed periods2/5, six 1000-block approaches
+actually reaching8 blocks/tick. shapes-paper-26.1.2.csv: 60 PASS, all10 shapes x2 dirs x3 modes,
+one low-speed cart/one update per shape, not a continuous high-speed S-bend test.
+Log: speed-shapes-paper-latest-selected.log.
+C4DA speed/shapes preserved as speed-paper-before-loop-fix.csv and shapes-paper-before-loop-fix.csv.
+
+Final user server cleanup: target20TPS confirmed18:06:15; normal stop18:07:26;
+RuntimeProbe jar removed after stop; installed railway-0.4.0.jar hash matches above.
+lines.yml/stops.yml contain no __rw_ fixture IDs; data/journeys.yml is empty.
+Candidate jar, backup, fixture worlds/data retained; no push/release.
+Log: loop-fix-cleanup-selected.log. Existing EcoBalancer/RuleGems shutdown errors
+are unrelated to Railway. No graphical client, Bedrock gateway or map provider.
+
+Separate isolated startup recovery, same candidate:
+Paper26.1.2 / Java25, Railway + test-only ServerRecoveryProbe, localhost25569,
+Railway/build/paper-crash-recovery-validation (fresh worlds/data; no Vault).
+Probe SHA256: B3CFE35250B5B19F3B3971967375937DF8906F86E27869C37032550BEB974CAD
+18:08:11 writes11 synthetic phase checkpoints then Runtime.halt(73), no onDisable;
+18:09:03 Railway main onEnable reports11 recovered journeys and probe verifies all11;
+18:09:27 second main startup has no recovery warning and unchanged journal; normal stops.
+CSV: server-recovery-paper-26.1.2.csv; second-startup.txt and server-recovery-paper-selected.log.
+This is actual Minecraft process recovery of completed writes, without real provider transactions.
+It does not establish crash safety inside a Vault call or during partial writes/power loss.
+
+Older Paper latest-package reruns are bound by compatibility-manifest.txt.
+C4DA dispatch/multiplayer/fare-faults/10TPS/Folia transport retain their own manifests/hashes.
+Folia main remains disabled; full service/financial/model regional lifecycle is not implemented.

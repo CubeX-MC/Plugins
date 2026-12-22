@@ -1,0 +1,11 @@
+﻿Folia rejection check (RW-R01 gate)
+Date: 2026-10-17
+Candidate: Railway 0.4.0, SHA256 F01D736FF18C0C8C909F4D7B77B228E42C9D18FE29B8B5D5F1DDC91EC1EF6232, plugin.yml folia-supported: false
+Server: Folia 26.1.2-8-62dc0f2 (jar SHA256 607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B), isolated directory Railway/build/folia-validation, port 25566
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2)
+Setup: probe jars moved to plugins/probe-hold; only railway-0.4.0.jar in plugins; eula accepted; worlds existing validation world
+Observed: [PluginInitializerManager] Error loading plugin: Could not load plugin 'Railway v0.4.0' as it is not marked as supporting Folia!
+Observed: [PluginInitializerManager] Initialized 0 plugins
+Result: PASS - Folia refuses to load the candidate before any Railway lifecycle code runs; this verifies the plugin.yml half of the gate, not Folia support.
+Limit: the piped console "stop" hit a Folia console-command NPE and the isolated process was force-stopped; no world state was needed for this check. The in-code FoliaStartupGate is unit-tested separately (FoliaStartupGateTest).
+Files: folia-rejection-selected.log

@@ -1,0 +1,12 @@
+﻿Folia lifecycle smoke (RW-R01 S7, partial)
+Date: 2026-10-17
+Release candidate source tree jar: Railway/build/libs/railway-0.4.0.jar sha256=49B71424FAEE9E0FCA504BD00914A7BF468907A6CED96ED0469DA59C85C77AA6 (built after S6; -- do not confuse with patched probe jar)
+Patched candidate (plugin.yml main=FoliaMetro, folia-supported=true): sha256=273CAC2904FFDB309A759FBAB62DB0F9D9344D89E26B444D0633FE4E2C77C683
+Companion probe plugin: sha256=C9709DF73F5F4700F967841AC08923F20E6F26A28ADE61D91F032F4C9B1D47EE
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B, isolated dir Railway/build/folia-validation, port 25566
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Run: probe waits 80 ticks after Railway enable, creates a disposable line/stops WITHOUT rails (spawn fails gracefully), lets the real global heartbeat run 150 ticks, then performs 3 console `/rw reload` round-trips alternating service.mode global/local with a service-enabled fixture line, scanning the server log for Folia ownership violations, then Bukkit.shutdown().
+Result: acceptance-failures=0; plugin enabled on Folia (real Metro lifecycle, gate overridden only in the build-only patched jar); `/rw help` dispatch OK; service registered; heartbeat/spawn-attempt phase and 3 async reload round-trips produced 0 forbidden thread/ownership log matches; service was rebuilt after every reload; server shut down normally.
+Probe CSV: folia-lifecycle-26.1.2.csv (15 rows incl. acceptance-failures). Selected log: folia-lifecycle-selected.log.
+Scope limits (do not over-claim): no rails, so no real train tick/passenger/fare/model/portal/chunk-ticket cleanup; no Vault/CMI installed on this isolated Folia server; no 1/4/32 car or low-TPS runs; no disable-while-running/B4 restart test; F1-F14 not passed. This is a Folia lifecycle smoke only, and the release descriptor remains folia-supported: false.
+Build-only artifacts: Railway/tools/folia-lifecycle-probe (FoliaMetro subclass + companion plugin + build.ps1); never packaged into the release jar.

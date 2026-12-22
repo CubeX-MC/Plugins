@@ -1,0 +1,37 @@
+Folia 12-car global service (RW-R01 F3/F12 partial, 2026-10-17, round 19)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=97B09D067FB3D7AF7D782A946A09C07F6F1CA99C69826F0C8AB7C76189C0C336
+  build-only lifecycle/large probe (-Drwprobe.large=true):
+    sha256=66C9D14D34BA9C82CDAA95BB4A3D75549E7F95712121587F1CF495AF53395389
+  Final release jar (same source):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot):
+- Probe configures global service mode + chunk loading, builds a 180-block straight rail
+  (-40..140 y=100), force-loads every chunk covering it on its own region thread and holds them
+  with probe plugin tickets (without this the spawner's connected-rail walk only sees loaded chunks
+  and rejects 8/12/32-car consists with "Not enough connected rail behind the platform").
+- Then starts a real 12-car global service (dwell 400, headway 3600, max speed 0.4).
+- Samples: 12 tagged carts spawn and 1 active train; during the run 12 tagged carts remain alive
+  (train departs, reaches the terminal, waits); `stopService` leaves 0 tagged carts; 0 forbidden
+  ownership/thread log matches; shutdown leaves "Dropping 0" references.
+
+Result: 13 checks, `acceptance-failures=0`.
+Evidence: folia-large-12car-26.1.2.csv, folia-large-12car-selected.log,
+folia-large-12car-manifest.txt.
+
+Limits (do not over-claim):
+- 12 cars, not 32; the same probe rejects 32 cars (and originally 8/12) because the synthetic
+  fixture/preload setup, not because of a production 32-car failure. The platform-behind walk
+  needs more preloaded rail than we currently hold for 32 cars; next round should extend the
+  preloaded band/platform length to reach 32 cars.
+- This Folia 26.1.2 build has no `/tick rate` command (`large-low-tps` records
+  `command accepted=false`), so the low-TPS half of F12 is NOT covered. No low-TPS conclusion.
+- Empty service train publishes no MetroTrain* events (events are per passenger); F14 event-thread
+  evidence is taken in the player probe instead.
+- One straight track band, one train, no portal/CMI routing. Release remains `folia-supported: false`.

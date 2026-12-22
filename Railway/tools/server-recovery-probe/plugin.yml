@@ -1,0 +1,5 @@
+name: RailwayServerRecoveryProbe
+version: '1.0'
+main: org.cubexmc.railwayprobe.ServerRecoveryProbe
+api-version: '1.18'
+depend: [Railway]

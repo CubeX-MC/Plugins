@@ -1,0 +1,5 @@
+name: RailwayServiceResourceProbe
+version: '1.0'
+main: org.cubexmc.railwayprobe.ServiceResourceProbe
+api-version: '1.18'
+depend: [Railway]

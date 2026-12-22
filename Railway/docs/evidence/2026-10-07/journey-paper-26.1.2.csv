@@ -1,0 +1,9 @@
+case,ticks,lead_distance,max_spacing_error,finished,remaining_owned_entities
+three-stop-KINEMATIC-1,187,60,0.0,false,0
+three-stop-KINEMATIC-4,187,60,0.12476077453416101,false,0
+three-stop-REACTIVE-1,187,60,0.0,false,0
+three-stop-REACTIVE-4,187,60,0.2402153242330356,false,0
+three-stop-LEASHED-1,187,60,0.0,false,0
+three-stop-LEASHED-4,187,60,0.2402153242330356,false,0
+connected-player-distance-reload,45,10.000000000000004,0,false,0
+acceptance-failures,0,0,0,false,0

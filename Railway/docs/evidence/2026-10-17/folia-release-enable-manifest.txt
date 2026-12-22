@@ -1,0 +1,30 @@
+Folia release-jar enable smoke (RW-R01 S7 final, 2026-10-17, round 44)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  **Release jar with `folia-supported: true`** (no build-only patch, main class `Metro`):
+    sha256=4DF39817D6279E08DC3BCDC91657EE8AB3E9B460517D5A8D7E5812556922D982
+  Build-only lifecycle probe used only to drive/observe the lifecycle:
+    sha256=0912F6B7D7ACFD67ADA8FED9E8BB67A0F984FF0B7B2E59CD810F8973CFA59D17
+  Release gate: `:Railway:build :Railway:jarGate` green; 115 test classes / 730 tests,
+  0 failures/errors/skips. `plugin.yml` inside the release jar contains `folia-supported: true`.
+  `FoliaStartupGate.rejectionReason` now returns null for Folia and Paper (unit test updated).
+
+Scenario (one boot):
+- The **unpatched release jar** is installed on isolated Folia 26.1.2-8 together with the
+  build-only lifecycle probe. Server log: `Enabling Railway v0.4.0` -> `Railway has been enabled!`
+  (no startup rejection), `This server is running Folia ...`.
+- Probe checks all PASS: enabled, `/rw help` dispatch, 73-block track, global-mode service,
+  heartbeat/active trains, real 2-car physical train spawned (tagged carts=2), movement 11.6 blocks,
+  no thread errors, phase1 dirty-shutdown marker left for the existing B4 restart test.
+- 13 CSV rows, `acceptance-failures` absent because this boot is phase 1 of the B4 lifecycle pair
+  (it ends with the intentional dirty shutdown); all rows PASS, 0 FAIL.
+
+Evidence: folia-release-enable-26.1.2.csv, folia-release-enable-selected.log,
+folia-release-enable-manifest.txt.
+
+Limits (do not over-claim): this is the real enable/physical-train smoke on the release jar; the
+full F1-F14 matrix evidence remains the 32 rounds under this directory (same code base, built
+candidate variants). No production server was touched; nothing was committed or pushed.

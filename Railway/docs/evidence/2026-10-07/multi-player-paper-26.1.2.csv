@@ -1,0 +1,15 @@
+case,player-index,total-fare,registered,remaining-owned-entities,result
+origin,0,2.0,true,0,PASS
+origin,1,2.0,true,0,PASS
+middle,0,5.0,true,0,PASS
+middle,1,5.0,true,0,PASS
+middle-exit,0,5.0,false,0,PASS
+middle-board,2,2.0,true,0,PASS
+duplicate-after-price-change,2,2.0,true,0,PASS
+terminal-exited,0,5.0,false,0,PASS
+terminal,1,8.0,true,0,PASS
+terminal-late-boarder,2,5.0,true,0,PASS
+portal,1,8.0,true,0,PASS
+portal,2,5.0,true,0,PASS
+cleanup,-1,0,false,0,PASS
+acceptance-failures,0,0,false,0,PASS

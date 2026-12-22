@@ -1,0 +1,4 @@
+case,ticks,lead_distance,max_spacing_error,finished,remaining_entities
+connected-player-MINECART,0,0,0,false,0
+connected-player-HAPPY_GHAST,0,0,0,false,0
+acceptance-failures,0,0,0,false,0

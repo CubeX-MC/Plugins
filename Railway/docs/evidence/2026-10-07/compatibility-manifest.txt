@@ -1,0 +1,32 @@
+Latest cardinal-initialization candidate transport compatibility, 2026-10-07
+Candidate SHA256: AD188CF7C1F958B52E18FFEA62472C1C930B2FC9B064082FFAF937CB0C415A76
+CompatibilityProbe SHA256: BEB63423703215185788F025D6DABD09D75A95274CB7B938112D6A2952E32923
+Final runs contain exactly railway-0.4.0.jar + RailwayCompatibilityProbe.jar;
+no other Railway original/remapped jar. No ambiguous-plugin ERROR in final logs.
+
+Paper1.18.2-388 (fc9ee65), Microsoft Java17.0.16+8-LTS, localhost25567:
+Railway/build/paper-1.18.2-validation; server SHA256:
+0578F18F4D632B494B468EC56B3B414B5B56FEA087EE7D39CF6DCDF4C9D01F05.
+Final startup18:33:30, probePASS18:34:16, normal Ctrl+C shutdown18:35:28.
+
+Paper1.21.10-76-main@81b7a57 (NOT1.21.11), Microsoft Java21.0.5+11-LTS, localhost25568:
+Railway/build/paper-1.21-validation; server SHA256:
+1E92A8F0B1B0C393B3F3A7AA7B73F4940F18C0CEA8730152217C6BCF409ABE04.
+Final startup18:35:42, probePASS18:36:30, normal console stop18:37:17.
+
+Both profiles: startup without Vault/CubeXLib/TrainCarts; 3 modes x1/4/32cars x80updates,
+distance32 at0.4blocks/tick, connected spacing/passenger and owned-entity cleanup PASS.
+1.18.2 initial position used checked Bukkit fallback;1.21.10 initial same-world NMS snap
+succeeded, with checked fallback also exercised (cross-world has no same-world NMS path).
+No GUI/economy/dispatch/experimental-world or graphical/Bedrock certification in these slices.
+CSV/logs: compatibility-paper-1.18.2.csv/-selected.log, compatibility-paper-1.21.10.csv/-selected.log.
+Local existing server binaries/libraries/versions/cache + accepted EULA copied for isolated
+world/player data; existing user worlds/player data were never copied into these servers.
+
+8E717/704 previous valid runs: compatibility-loop-fix-manifest.txt, *before-cardinal-fix* CSV/logs.
+C4DA earlier valid runs: *before-loop-fix* CSV/logs; old24A missing-Vault error: *before-fix* files.
+Intermediate updates mistakenly retained differently named copies of the same plugin;
+*duplicate-jar* logs/CSV are invalidated, not acceptance. Both original and remapped extra
+Railway.jar were removed after stop, the sole source jar hash verified, and tests rerun above.
+Final latest-package opposite-line services have their own service-resources-paper files,
+not merged into this standard transport matrix.

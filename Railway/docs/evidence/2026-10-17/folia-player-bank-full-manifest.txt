@@ -1,0 +1,33 @@
+Folia full-chain Vault bank fare routing (RW-R01 F5 slice, 2026-10-17, round 43)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=DD243C36FCD32D81FF99CC2C1506B3F9B0ED8ADBC873DB843B4EE545A2CBD040
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.bank=true):
+    sha256=0912F6B7D7ACFD67ADA8FED9E8BB67A0F984FF0B7B2E59CD810F8973CFA59D17
+  build-only bank-capable in-memory Vault economy provider:
+    sha256=4863C32EE2DEF29C775B7408966BFEE392F66DD768306E733D0B87894E878439
+  Final release jar (no production change this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+
+Scenario (one boot, full fare chain with bank routing):
+- Build-only provider supports Vault banks (this is the capability CMI 9.8.7.5 lacks); Railway is
+  configured with `economy.account: bank:railway_fares`, the probe creates that bank, then a real
+  `/rw reload` re-resolves the Vault economy/account.
+- Real protocol player boards a real 2-car global service and runs the **entire fare chain**:
+  base 5.0 (player 100 -> 95), B interval +2.0 (93), mid-ride flat-100 rule ignored by the frozen
+  snapshot, C terminal interval +2.0 (91; total paid 9.0), then the stopped train ejects the player.
+- **The configured Vault bank received the full 9.0** (`bankBalance("railway_fares") = 9.0`,
+  `player-bank-credited` PASS) — base and both interval charges are routed to the bank account.
+- Declined-withdrawal second boarding is blocked (player 100.0, unchanged).
+- 49 CSV rows, `acceptance-failures=0`, 0 forbidden ownership/thread log matches.
+
+Evidence: folia-player-bank-full-26.1.2.csv, folia-player-bank-full-client.log,
+folia-player-bank-full-selected.log, folia-player-bank-full-manifest.txt.
+
+Limits (do not over-claim): provider is build-only (real CMI cannot do Vault banks; the CMI side
+is documented as a provider limitation), one player/one 2-car train, no bank-withdraw path. Release
+remains `folia-supported: false`.

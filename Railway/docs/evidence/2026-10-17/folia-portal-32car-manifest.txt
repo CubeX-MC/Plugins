@@ -1,0 +1,44 @@
+Folia 32-car portal transfer (RW-R01 F9/F3 slice, 2026-10-17, round 28)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=116F5E3FCEB232D1B44114D8D3E26AFD87C2BD30F3AB759F66B24616D515AB8D
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.portal=true -Drwprobe.cars=32):
+    sha256=3C22D2CAD460A8401ADDA67A82E518D1540572D74D2CF45C6DA70B29BFE27612
+  build-only in-memory Vault economy provider:
+    sha256=CA80178489D7D786CDE023BBFB27D8942224B268F0A9E243AD379746D412B5D3
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot):
+- 32-car source fixture: one-region rail 0..120 at y=100,z=16, all covering chunks force-loaded and
+  held with probe plugin tickets; stops at x=100.5 (A) and x=120.5 (B); CRYING_OBSIDIAN trigger block
+  under x=110 and portal `__rw_folia_portal` (entrance 110,100,16 -> destination 1200.5,100,1200.5).
+- Destination fixture: separate region band rail 1140..1260 at y=100,z=1200 (chunks pre-loaded/held),
+  long enough for a 32-car consist behind the arrival point.
+- Real protocol 26.1 player (Vault 1.7.3-CMI + build-only provider, 100) boards via a real
+  `use_entity` right-click; base 5.0 charged once (100 -> 95).
+- The 32-car train departs A -> B, the lead crosses the trigger block, and the production
+  `VehicleListener.handleServiceTrainMove` path runs the Folia async portal handoff
+  (`ServicePortalTransfer`): destination geometry/reservation in the destination region, then
+  per-entity `teleportAsync` on each owner thread for the whole 32-car consist + passenger, then
+  completion on the train thread.
+- The player is still riding on the destination band (portal-state riding=true,
+  distanceSquared ~77.4 to the target point while the long consist keeps moving along the dest rail),
+  balance stays 95.0 (no duplicate fare). `stopService` ejects the player; the declined-withdrawal
+  scenario then blocks a second boarding with balance 100.0.
+- 0 forbidden ownership/thread log matches; shutdown leaves "Dropping 0" references.
+
+Result: 32 checks, `acceptance-failures=0`.
+Evidence: folia-portal-32car-26.1.2.csv, folia-portal-32car-client.log,
+folia-portal-32car-selected.log, folia-portal-32car-manifest.txt.
+
+Limits (do not over-claim): one same-world cross-region portal, one direction, one passenger; the
+32-car consist transfer is implied by the player riding at the destination band and the production
+handoff completing (all entity teleports succeeded), but the probe does not re-count 32 tagged carts
+at the destination. No cross-world portal, no portal chains, no 32-car + low-TPS combination; CMI
+routing/other F9 matrix rows remain as documented separately. Release remains
+`folia-supported: false`.

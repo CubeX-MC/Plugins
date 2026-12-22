@@ -1,0 +1,29 @@
+Folia 100 spawn/run/cleanup cycles (RW-R01 F13 slice, 2026-10-17, round 37)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=1A4976020331F880167D4E6D5BAC0D03ECA85AB3CA5D87215924DD9A088D3A91
+  build-only lifecycle/cycle probe (-Drwprobe.cycle=true -Drwprobe.cycles=100):
+    sha256=8DFF8D8554307213050B1B2431247FE211BEA385EE33093776C3CFBB9962D7F4
+  Final release jar (no production change this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+
+Scenario (one boot):
+- Real 2-car global service on the 73-block probe rail (dwell 40, max speed 0.4).
+- 100 full cycles: `startService` -> wait for 2 tagged carts -> let the train run -> `stopService`
+  -> 80 ticks -> sample tagged carts and Railway's chunk-ticket snapshot; repeat.
+- Every cycle reported `running tagged carts=2` and `cleanup tagged carts=0
+  tickets=owners=0 references=0 active=0 pending=0`; final `cycle-all-completed=100/100`,
+  `acceptance-failures=0`, 0 forbidden ownership/thread log matches, shutdown "Dropping 0".
+- 208 CSV rows (100 x running/cleanup + target/final checks).
+
+Evidence: folia-cycle-100-26.1.2.csv, folia-cycle-100-selected.log,
+folia-cycle-100-manifest.txt.
+
+Limits (do not over-claim): 100 cycles of start/run/stop with 2-car trains and no passengers; no
+entity-model/leash variants in this cycle loop, no injected late-callback revival beyond the normal
+stop path. F13's 100-cycle requirement is met for the base cycle; passenger/model cycles remain
+listed as a possible extra stress. Release remains `folia-supported: false`.

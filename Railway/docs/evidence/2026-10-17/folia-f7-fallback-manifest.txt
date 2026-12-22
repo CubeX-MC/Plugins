@@ -1,0 +1,40 @@
+Folia F7 region-boundary boarding fallback (RW-R01 F7 slice, 2026-10-17, round 35)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts (production change: /rw board fallback + shared ServiceBoarding + language keys):
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=E206B4BEA5166CAB68A0542318311E0EFD5341184EED79CE00BFA1693F900256
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.f7=true):
+    sha256=BCD479A3B13D267CF4A4C5E1D682D75044C59CD9DD7223F8BC1A8CC498325D0A
+  build-only in-memory Vault economy provider:
+    sha256=4863C32EE2DEF29C775B7408966BFEE392F66DD768306E733D0B87894E878439
+  Final release jar (production sources changed this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+  Release gate: :Railway:build :Railway:jarGate green, 115 test classes / 730 tests,
+  0 failures/errors/skips; descriptor remains folia-supported: false.
+
+Scenario (one boot; normal click intentionally NOT sent):
+- Folia may silently drop an entity interaction when the clicked cart is owned by another region
+  (design B5). The new `/rw board` fallback runs the player-side gate on the player's own region
+  thread, captures the ticket transaction there, and performs mount + fare + registry on the
+  train's thread (VehicleEnterEvent confirmation is suppressed for this path to avoid a second
+  transaction). Every failure sends an explicit message.
+- The real protocol player stands near the waiting 2-car service at stop A; the normal click path is
+  skipped to simulate the dropped platform interaction. `/rw board` is dispatched as the player.
+- Results: command accepted, **player is riding the service cart and balance is 95.0** (base fare
+  5.0 charged exactly once) — `player-f7-fallback-boarded` / `player-f7-fallback-fare` PASS.
+- After `stopService`, a second `/rw board` with no train nearby returns explicitly: the player
+  receives "No stopped service train is within 16 blocks..." in the client chat and is not riding
+  (`player-f7-no-train-explicit` PASS).
+- 18 CSV rows, `acceptance-failures=0`, 0 forbidden ownership/thread log matches.
+
+Evidence: folia-f7-fallback-26.1.2.csv, folia-f7-fallback-client.log,
+folia-f7-fallback-selected.log, folia-f7-fallback-manifest.txt.
+
+Limits (do not over-claim): the probe simulates the dropped click by not clicking (the platform-level
+drop itself cannot be intercepted); F7 is satisfied by the deterministic fallback + explicit
+failure messages. The fallback boards the nearest *stopped* train within 16 blocks; moving trains
+are rejected with the existing state message. Paper regression: 730 tests green; the same command
+also works on Paper but the Paper click path is unchanged. Release remains `folia-supported: false`.

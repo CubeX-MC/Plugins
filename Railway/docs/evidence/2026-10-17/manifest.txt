@@ -1,0 +1,122 @@
+Railway Paper runtime evidence, 2026-10-17
+Scope: RW-R07 remaining item (fine-grained recorded-route section parallelism) and
+       RW-R05 remaining item (continuous service.mode / line control-mode switching and repeated reload).
+Verdict: PASS - both CSVs end with acceptance-failures=0; no new Railway source defect was found in scope.
+
+CANDIDATE
+  Frozen copy: Railway/build/verification-2026-10-17/railway-0.4.0.jar
+  SHA-256: A75E631B48E9F6DDD1867C064532C1D9163B4A772597F4DA3D693BCB96BA0736
+  Size: 6195388 bytes; copied 2026-10-17 13:12 local from Railway/build/libs/railway-0.4.0.jar
+        (that artifact was written 2026-10-17 12:59:33 and represents the working-tree candidate at
+         task start: 110 test classes / 706 tests green, :Railway:build :Railway:jarGate passed per Lead).
+  IMPORTANT: this evidence is bound to A75E631B only. The Lead rebuilt the candidate afterwards
+  (Railway/build/libs/railway-0.4.0.jar is 869E314DBEAA63F9D2A7DDDDC515D027BE0672E8EFD4821C456ECE877E41AF16
+  at 13:28:42, and a separate Folia rejection manifest in this directory names F01D736F...).
+  Do not relabel this run as evidence for those later jars. No Gradle task was run by this verification.
+
+PROBE
+  Railway/tools/runtime-probe (RuntimeProbe 1.1; new FineSectionProbe + ModeReloadProbe + autorun support).
+  Probe jar: Railway/build/runtime-probe.jar SHA-256
+  26995CB1306EF55A23100FA17F94243DF36DDB0A753E11E334A7ABCE5BF323FC
+  Compiled with test-server jdk-25.0.2 javac -encoding UTF-8 against the frozen candidate jar.
+  Evidence-directory runner script SHA-256:
+    run-paper-probe.ps1     2C50ACD665F334E6CD21528018A09A9AE724F7A0DDEC68F98F168EE6294273C8
+    restore-paper-probe.ps1 64112D7FD702406B77526D50B63967B4A99B998543A4EA6B04F4DBEA7FAD432F
+  Autorun file: "rwprobesections" then "rwprobemodes auto"; autorun executor stops the server
+  normally after both probes finish (900 s watchdog would also stop it).
+
+PLATFORM
+  Supplied server directory: C:\Users\Angus\Desktop\MC server\test server 26.1.2
+  Paper 26.1.2-53-main@39a1aa5 (2026-05-01T07:50:35Z), Minecraft 26.1.2
+  Java 25.0.2+10-69 (OpenJDK 64-Bit Server VM 25.0.2+10-69, Oracle Corporation) on Windows 11 10.0 (amd64)
+  offline-mode, port 25565; no EULA/offline-mode/port/economy change made by this verification
+  Vault 1.7.3-CMI; CMI 9.8.7.5 (CMIEconomy); no Metro/TrainCarts; no map provider enabled
+  Other installed plugins unchanged (16 Bukkit plugins listed in paper-selected.log)
+  Run: 2026-10-17 13:37:55-13:39:53 local (Done 12.116 s); normal stop via Bukkit.shutdown().
+  Protocol client: minecraft-protocol 26.1, offline auth, random identity RWProbe018199,
+  no Microsoft credentials and no graphical/Bedrock client.
+
+BACKUP AND RESTORE
+  Pre-run full backup (old jar + complete Railway data dir + probe data dir):
+    test server 26.1.2\railway-validation-backups\20261017-rwr07-rwr05
+  Pre-run hashes: railway-0.4.0.jar AD188CF7C1F958B52E18FFEA62472C1C930B2FC9B064082FFAF937CB0C415A76 (old jar)
+                  config.yml 7C0E7B1D3C6F5581E3305AB2E247BCFD5451B28AD7B2E36DB7A1927C9EA6B27B
+                  lines.yml  D67B18CBA7A4A421F53D4C78E0A08F6903AB263FE346CF7204156305E3977746
+                  stops.yml  05BAAC78F2E65A07C3CDD214309A99600FDFC22429B5BD47ECB94B1B0312870C
+  Final state: installed candidate A75E631B...; Plugins/Railway data directory byte-identical to the
+  backup (recursive per-file SHA-256 comparison); probe jar removed; port 25565 closed; server stopped.
+  Probe void worlds remain under world/dimensions/minecraft/railway_probe_ror5_20261017 and
+  .../railway_probe_ror7_20261017 as test artifacts (auto-save disabled; no user world touched).
+
+SCENARIOS (all rows PASS unless noted; full columns in the CSVs)
+  section-parallel-paper-26.1.2.csv: 17 rows incl. direct API and real heartbeat cases; acceptance-failures=0
+    direct-recorded-route-A / B: recorded route -> per-block keys, 82 keys, 0 wildcard, z=0/40, x=-41..40
+    direct-disjoint-recorded-lines: A/B intersection 0 in the same world
+    direct-shared-track-overlap-C-D: 72/72 fine keys with 42 overlapping middle blocks
+    direct-no-route-wildcard-N1: exactly track:railway_probe_ror7_20261017:*
+    direct-tolerance-1.5/-2.0: squared 2.25/4.0 stays fine-grained (43 = 41 track + 2 stop-block keys)
+    direct-tolerance-3.0/single-point: squared 9.0 / <2 points falls back to wildcard
+    direct-section-ownership: disjoint owners hold in parallel; overlap rejected; wrong-owner leave is a
+      no-op; a second owner can only enter after the holder releases; isolated manager ends empty
+    direct-wildcard-serialisation: track:world:* conflicts with fine mapped keys in both directions and
+      stays free for other worlds
+    heartbeat-parallel-4car: 305 ticks, two 4-car consists moved in the same 264 ticks, actual lead
+      displacements 105.2 / 105.2 blocks, 2 spawns, up to 4 simultaneous probe-world reservations,
+      no wildcard keys, cleanup 0
+    heartbeat-shared-conflict-4car: 675 ticks; winner=D; loser stayed WAITING for 314 ticks; actual
+      displacements 115.5 / 114.5; never both moving on the shared track; both completed; 2 spawns; cleanup 0
+    heartbeat-fallback-serialize-4car: 610 ticks; both no-route lines fall back to track:world:*; only one
+      physical train existed at a time (303 blocked ticks, max concurrent 1); winner n1 ran first, loser n2
+      spawned manually after release and ran; actual displacements 105.2 / 105.2; cleanup 0
+    final-cleanup: temporary in-memory lines/stops removed, probe chunk tickets released, 0 occupancy/entities
+
+  mode-reload-paper-26.1.2.csv: 11 rows; acceptance-failures=0; 6 real Metro.reloadRailway() calls
+    switch-1-global-kinematic: reload report ok, old trains/carts cleaned, 0 occupancy/tickets/entities,
+      new global service dispatched a train whose engine was KinematicRailPhysics
+    switch-2-local-leashed: control mode switched with the real /rw line control command
+      ("rw line control __rw_probe_ror5 LEASHED") and materialised a LeashedRailPhysics train; before
+      reload: occupancy=2, tickets=30, physical chunk tickets=18, entities=7 (global train); after: all 0
+    switch-3-global-reactive: old local train cleaned (before: occupancy=1, entities=7; chunk tickets are
+      deliberately 0 in local mode without passengers per TrainRuntimeDecisions.shouldKeepChunksLoaded);
+      new global ReactiveRailPhysics train dispatched
+    switch-4-local-reactive-passenger: connected passenger rode a global Reactive train; mid-move reload to
+      local settled distance increment 6.2 for measured 12.4 blocks (expected 6.2, base fare 2 was charged at
+      boarding); before: occupancy=1, tickets=30, physical=18, entities=4; after: all 0; journey checkpoint
+      cleared; player ejected; no duplicate charge over the next 100 ticks
+    switch-5-global-kinematic-passenger2: repeated reload after the settled journey, old local train cleaned,
+      new global KinematicRailPhysics train dispatched
+    switch-6-local-kinematic-passenger2: second mid-move passenger reload settled 6.2 for 12.4 blocks;
+      all cleanup counters 0; next 100 ticks had no duplicate charge
+    restore-and-final-reload: temporary line/stops removed, original config.yml/lines.yml/stops.yml bytes
+      restored, final reload ok, probe-world occupancy/tickets/entities zero, service.mode restored to local
+
+LIMITS / NOT COVERED HERE
+  - No graphical Java or Bedrock client and no map provider (user confirmed unavailable); this is headless
+    protocol/ServerPlayer plus server-side observation, not visual smoothness, mouse interaction or Bedrock.
+  - Recorded routes were written through LineManager.setLineRoutePoints with 1-block sampled points on a
+    temporary straight void-world track (same format and sampling density as RouteRecorder output), not
+    produced by a player driving the in-game recorder. Endpoint tolerance, fallback and shared-track
+    overlap cases are covered; real curved-recorded-route parallelism is not.
+  - Vehicle display models were plain minecarts (line entity override MINECART), so Happy Ghast model paths
+    are not exercised by these two probes.
+  - Folia services/lifecycle are out of scope; the separate folia-rejection-* files in this directory belong
+    to the Lead's RW-R01 gate check on a later candidate and are not part of this verification.
+  - Real economic provider crashes inside the call and full Paper crash/power-loss windows are not covered.
+  - Only the frozen candidate A75E631B... is covered; later rebuilds (869E314D..., F01D736F...) are not.
+
+FILES
+  section-parallel-paper-26.1.2.csv  SHA-256 A7D850B2A474C98CE3680EE4361513D447B25F8420AEBAD31ADF6768DD33B9E7
+  mode-reload-paper-26.1.2.csv       SHA-256 E97C4428FA0B65ED1F6670443E9C47C10C2FD593067816559882E74E082F2D0F
+  paper-selected.log                 SHA-256 9BC060DF882619B2E1C3BA4314CA1978D3F023E4EFC6FCE7D4DC3F5493F73542 (87 lines)
+  paper-run4-full.log                SHA-256 48A721564F2F9765023890EE42D81086C2C07420E1F64C89AF00E7DA57934704 (complete log)
+  protocol-client-run4.log           SHA-256 5076E8864195D042255A50E55C6527CD20084500EDF98CD8B28CE7C52A2BAFD1
+  autorun.txt / autorun-complete.txt / sections-done.txt / modes-done.txt: probe self-stop markers
+  run-paper-probe.ps1 / restore-paper-probe.ps1: exact unattended run and restore scripts used here.
+
+REPRODUCE
+  .\Railway\tools\runtime-probe\build.ps1 -TestServer '<test server>'
+  copy Railway/build/runtime-probe.jar to <test server>/plugins/RailwayRuntimeProbe.jar
+  write the autorun lines above to plugins/RailwayRuntimeProbe/autorun.txt
+  start the frozen candidate server, wait for sections-done.txt, then run the minecraft-protocol client
+  with identity RWProbe[0-9a-f]{6}; server stops itself when both probes finish.
+  Stop-only markers and the 900-second watchdog are documented in Railway/tools/runtime-probe/README.md.

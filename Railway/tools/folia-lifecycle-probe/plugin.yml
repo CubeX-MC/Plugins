@@ -1,0 +1,8 @@
+name: RailwayFoliaLifecycleProbe
+version: '1.0'
+main: org.cubexmc.railwayprobe.FoliaLifecycleProbe
+api-version: '1.18'
+folia-supported: true
+depend: [Railway]
+authors: [CubeX-Plugins]
+description: Build-only Folia lifecycle probe for Railway RW-R01

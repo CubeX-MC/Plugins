@@ -1,0 +1,5 @@
+name: RailwayCompatibilityProbe
+version: '1.0'
+main: org.cubexmc.railwayprobe.CompatibilityProbe
+api-version: '1.18'
+depend: [Railway]

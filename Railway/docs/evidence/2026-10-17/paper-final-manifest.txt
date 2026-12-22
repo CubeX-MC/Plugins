@@ -1,0 +1,33 @@
+Paper 26.1.2 final-candidate re-verification (2026-10-17)
+Test server: C:\Users\Angus\Desktop\MC server\test server 26.1.2, port 25565, offline mode,
+Vault 1.7.3-CMI + CMI 9.8.7.5 + CMILib 1.5.9.6 loaded, Java 25.0.2, Paper 26.1.2-53
+  paper jar sha256=6934188878FC351E1BE5BFBA5F2B8C4591224886E4B34E3DE09DBEC68A351CAF
+  Railway final candidate installed for the run: sha256=E150BD8E55839D191EA2916A2CA16B19329DA4BEE99D0BECA1D61D42A864B919
+  Build-only runtime probe: sha256=FE2846E2AE35BF71CF5D8868DEC061D7047BB32BC78D54FC853C8A7D6D29E79C
+Replaces the earlier Paper evidence that was bound to candidate
+A75E631B48E9F6DDD1867C064532C1D9163B4A772597F4DA3D693BCB96BA0736.
+
+Scenario (unattended autorun): `rwprobesections` then `rwprobemodes auto`, with a headless
+minecraft-protocol client (offline username RWProbe4e8c64) connecting once the sections probe had
+finished, so the mode/reload probe ran with a real protocol player, real Vault/CMI balances and the
+production service heartbeat.
+
+Artefacts:
+  paper-final-section-parallel-26.1.2.csv  (RW-R07 fine sections + heartbeats + final cleanup)
+  paper-final-mode-reload-26.1.2.csv       (RW-R05/RW-R01 six real reloads, one mid-move passenger leg
+                                            with real charge 6.2 and no duplicate, restore reload)
+  paper-final-sections-done.txt / paper-final-modes-done.txt / paper-final-autorun-complete.txt
+  paper-final-selected.log / paper-final-manifest.txt
+
+Results: both CSVs end with acceptance-failures=0. Section probe: 16/16 PASS, including 82 per-block
+keys per 81-block recorded route (0 wildcard), two disjoint four-car consists moving in the same 264
+ticks with 105.2-block displacement, shared-track conflict resolved by section locking (314 conflict
+ticks), wildcard fallback serialisation, final cleanup zero. Mode/reload probe: 10/10 PASS over six real
+`/rw reload` rounds; the mid-move passenger leg charged 6.2 and a second reload did not recharge;
+final restore reload removed the temporary line/stops and restored original config/lines/stops bytes.
+No Folia-style ownership/thread exceptions; only expected probe warnings (serialised fallback spawn
+conflict/not-enough-rail fixture messages) and unrelated third-party plugin warnings.
+
+Test-server restore: plugins/Railway and plugins/RailwayRuntimeProbe restored from
+railway-validation-backups/20261017-final-candidate; probe jar removed; final candidate jar
+(E150BD8E...) left installed per the previous test-server convention.

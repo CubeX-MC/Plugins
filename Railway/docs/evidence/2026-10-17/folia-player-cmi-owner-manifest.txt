@@ -1,0 +1,45 @@
+Folia + real CMI economy: line-owner fare routing (RW-R01 F5/CMI slice, 2026-10-17, round 25)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=D7B3D4C2A2D4B97510E2603BEC08069722C0C4FCE4085DDCDC1E65A228BB7C0C
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.realeconomy=true
+  -Drwprobe.ownerrouting=true):
+    sha256=5B1BA617F3C35FC620A8CEBC50D971680CBB1E1A506B9E7B98A30B14638C09EE
+  Real economy stack from the Paper test server:
+    CMI 9.8.7.5 sha256=D1B1F223E430B62D63A58AF21995F67BA89C3922C358F3F367FA4EFE6E2B76C1
+    CMILib 1.5.9.6 sha256=E7FC2613353EB4691DDC9FBCD63018BA6CDDCF4D2A2219EDE02EE20C1D74B8C5
+    Vault 1.7.3-CMI sha256=E31F192D330D86584AFD53EEDC99765D2232EAB8C7A250ECACE4CF7185BFC463
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Setup:
+- Fresh CMI config generated once, then `Economy.Enabled: true`; on this boot
+  `[Vault][Economy] CMI Economy hooked.` and Railway logs `Vault economy integration enabled.`
+  after the probe's real `/rw reload` (Railway enables before CMI).
+- CMI's provider reports `hasBankSupport=false`, so the `economy.account: bank:` route cannot be used
+  with this CMI build; the probe therefore exercises the **line-owner payout route** instead:
+  the fixture sets the INTERVAL line owner to a fresh UUID before `startService`. The probe also
+  makes the headless player CREATIVE/invulnerable so survival zombies cannot kill it before boarding
+  (an earlier attempt timed out because of exactly that).
+
+Scenario: real protocol 26.1 player, real `use_entity` right-click boarding; Railway charges the 5.0
+base fare through Vault -> CMI: player balance 200.0 -> 195.0 (delta 5.0). Because the line has an
+owner, the same path pays the 5.0 into the owner account via CMI Vault deposit: the probe reads
+`economy.getBalance(offlinePlayer(ownerUuid))` = **5.0**. `stopService` ejects the player, player
+balance stays 195.0 (no second charge). 0 forbidden ownership/thread log matches; shutdown leaves
+"Dropping 0" references.
+
+Result: 22 checks, `acceptance-failures=0`.
+Evidence: folia-player-cmi-owner-26.1.2.csv, folia-player-cmi-owner-client.log,
+folia-player-cmi-owner-selected.log, folia-player-cmi-owner-manifest.txt.
+
+Limits (do not over-claim):
+- Covered: Vault->CMI withdrawal + **owner-account payout via a real CMI account** on Folia.
+- NOT covered: `economy.account` server-account routing and Vault **bank** routing (this CMI build
+  has no Vault bank support); fares for unowned lines are still destroyed by design. CMI mode runs
+  base fare only (interval/frozen/declined phases skipped); owner payout to a *different online
+  player* was simulated by an offline UUID account. Release remains `folia-supported: false`.

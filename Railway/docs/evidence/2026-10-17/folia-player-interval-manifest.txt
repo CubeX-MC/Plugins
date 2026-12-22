@@ -1,0 +1,47 @@
+Folia passenger fare chain: base + interval + frozen price + declined withdrawal (RW-R01 F5 slice,
+2026-10-17, round 16)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=539A8DE0C11845B90FA29933C9117BA10FFD0CB0B2900AE27C63FCC712985FDA
+  build-only lifecycle/player probe (-Drwprobe.player=true):
+    sha256=F9E21C810D2A7A67D6442FDE7539003938CF38DB3E3DEF0C7D27E08372747E68
+  build-only in-memory Vault economy provider:
+    sha256=CA80178489D7D786CDE023BBFB27D8942224B268F0A9E243AD379746D412B5D3
+  Final release jar (same source; Gradle jar nondeterministic):
+    sha256=24D875DBE14144D1576D56A98266850495538C7FDF95431917FA98DF96CF4F19
+
+Root cause of the previous interval/fare failures (probe fixture, not production code):
+- The synthetic probe set its stop points at block corners (e.g. x=48.0,z=16.0) while the kinematic
+  controller positions the cart at block centres (x=48.5,z=16.5). The resulting ~0.5-block lateral
+  offset is larger than ArrivalHeuristics' fixed 0.25-block radius, so `shouldArrive` never fired:
+  arrival-candidate logs showed a closest `distanceSquared≈0.2639`; the train ran past every stop to
+  the end of the line and finished via KinematicRailPhysics' zero-speed guard. Centering the fixture
+  stop points on the rail line fixed it; no Railway production code change was needed for fares.
+  (Real stop points selected on the rail centre line behave like the centred fixture.)
+
+Scenario (one boot):
+- Real protocol 26.1 player RWFoliaeb67fa connects; the probe waits for the player, then builds the
+  73-block track, three centred stops + 49-point recorded route, an INTERVAL price rule
+  (base 5.0 + 2.0/stop) and a global service with dwell 400.
+- The serverbound `use_entity` packet produced real `PlayerInteractEntityEvent`/`VehicleEnterEvent`;
+  the player boarded. Railway charged the 5.0 base fare once (100 -> 95).
+- The train departed naturally, arrived at B (arrival-decision distSq≈0.0176) and settled the first
+  interval: due 2.0 CHARGED (balance 93.0). Mid-ride the probe changed the live line rule to flat 100;
+  the frozen JourneyFare snapshot ignored it, and the terminal arrival charged the second interval
+  2.0 (balance 91.0, total paid 9.0).
+- `stopService` ejected the player; balance stayed 91.0 (no second charge).
+- Decline/rollback scenario: the provider rejected the next withdrawal; the second boarding attempt
+  was blocked, the player was ejected, and the balance stayed 100.0 with no charge.
+
+Result: 32 checks, `acceptance-failures=0`, zero forbidden ownership/thread log matches.
+Evidence: folia-player-interval-26.1.2.csv, folia-player-interval-selected.log,
+folia-player-interval-client.log, folia-player-interval-manifest.txt.
+
+Scope limits: one straight 73-block track, one two-car service train, one real protocol player,
+in-memory Vault provider (no CMI routing/banks), three centred stops, one interval/frozen/decline run.
+No CMI account routing, portal, ticket-count, 32-car/low-TPS or F14 third-party-thread evidence; the
+release remains `folia-supported: false`.

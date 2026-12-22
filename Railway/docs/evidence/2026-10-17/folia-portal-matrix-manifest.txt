@@ -1,0 +1,42 @@
+Folia portal transfer matrix: 1-car and 4-car (RW-R01 F9 partial, 2026-10-17, round 23)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=E5174B2BCDC150BD449D9733AFECE51529204C3F7AEB655EBA5B4C661F345005
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.portal=true -Drwprobe.cars=N):
+    sha256=F72614E634516B367DB12C9D4B30692C8192D8A43FDE7CCF6A69AA1395A0730E
+  build-only in-memory Vault economy provider:
+    sha256=CA80178489D7D786CDE023BBFB27D8942224B268F0A9E243AD379746D412B5D3
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (two boots, same fixture, line train cars = 1 then 4):
+- Source: 73-block rail (x4..76,z16), three centred stops + recorded route, interval rule, a
+  CRYING_OBSIDIAN trigger block under x=40 and portal `__rw_folia_portal` (entrance 40,100,16,
+  destination 1200.5,100,1200.5). Destination: separate region band rail 1180..1260,z1200, all
+  covering chunks pre-loaded and held with probe plugin tickets.
+- Real protocol 26.1 player (Vault 1.7.3-CMI + in-memory provider, 100) boarded a real service
+  train of 1 car (run A) or 4 cars (run B); base 5.0 charged once (100 -> 95).
+- The train departed naturally; the lead crossed the trigger and the production
+  `VehicleListener.handleServiceTrainMove` path ran the Folia async portal handoff
+  (`ServicePortalTransfer`): destination geometry/reservation in the destination region, per-entity
+  `teleportAsync` on each owner thread, completion on the train thread.
+- Both runs: client log shows the position jump 24.5,100.06,16.5 -> 1200.5,100.06,1200.5 with the
+  player still riding; server-side checks riding=true, distSq to target 36.0, balance stayed 95.0
+  (no duplicate fare); `stopService` ejected the player; declined-withdrawal rollback then blocked
+  the second boarding with balance 100.0.
+- Both runs: 0 forbidden ownership/thread log matches, shutdown leaves "Dropping 0" references.
+
+Results: run A (1 car) 31 checks, `acceptance-failures=0`; run B (4 cars) 31 checks,
+`acceptance-failures=0`. The round-20 evidence covers the 2-car case.
+Evidence: folia-portal-1car-26.1.2.csv / folia-portal-1car-client.log /
+folia-portal-1car-selected.log; folia-portal-4car-26.1.2.csv / folia-portal-4car-client.log /
+folia-portal-4car-selected.log; folia-portal-matrix-manifest.txt.
+
+Limits (do not over-claim): 1/2/4-car portal cases only; the 32-car portal case is NOT covered (the
+player fixture's source track only has room for a short consist; a 32-car source needs the
+one-region 0..120 rail plus a passenger setup). No cross-world portal, no bidirectional/portal
+chain, no CMI routing. F9 stays partial; release remains `folia-supported: false`.

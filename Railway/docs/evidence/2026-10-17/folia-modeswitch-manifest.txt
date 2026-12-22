@@ -1,0 +1,27 @@
+Folia local->global->local mode switch matrix (RW-R01 F11 slice, 2026-10-17, round 39)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=FD558A7C298BFDFD7CAEE6C53C3CA6967A5914444B8BC193CADCBA55A111DEFB
+  build-only lifecycle probe (-Drwprobe.modeswitch=true):
+    sha256=FB321EB8447EF3044C26C7150193F5DFABAD99E71F947E7EAD4DFB4317468E50
+  Final release jar (no production change this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+
+Scenario (one boot, real service + real /rw reload):
+- service.mode=local: service starts with no demand -> 0 tagged carts, 0 active trains, Railway
+  chunk-ticket snapshot all zero.
+- Real `/rw reload` switches to global: a real 2-car physical train spawns (tagged=2, active=1).
+- `stopService`: physical train retired; tagged=0 and ticket references/active/pending all 0.
+- Real `/rw reload` switches back to local: service starts again; 0 tagged carts, 0 active trains,
+  ticket snapshot all zero (no orphan virtual/physical trains), forbidden scan clean.
+- 18 CSV rows, `acceptance-failures=0`, 0 forbidden ownership/thread log matches; clean shutdown.
+
+Evidence: folia-modeswitch-26.1.2.csv, folia-modeswitch-selected.log, folia-modeswitch-manifest.txt.
+
+Limits (do not over-claim): local phase has no player demand (virtual pool only); one line/2-car
+train; mode switch is performed through a real `/rw reload`; no repeated 10x mode switching and no
+passenger journey across the switch. Release remains `folia-supported: false`.

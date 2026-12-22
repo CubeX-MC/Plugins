@@ -1,0 +1,40 @@
+Folia third-party event listener thread + listener-side Railway API use (RW-R01 F14 slice,
+2026-10-17, round 26)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=E79DB522C70D35B62FFC6CD3FD037CD80614F03D93A6D0414D86FD8F7D602AAE
+  build-only lifecycle/player probe (-Drwprobe.player=true):
+    sha256=AEA1974C0C245C2E0CC1E2A5AD412CFBB28AC5670D4CC39914E999292150888D
+  build-only in-memory Vault economy provider:
+    sha256=CA80178489D7D786CDE023BBFB27D8942224B268F0A9E243AD379746D412B5D3
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot): real protocol 26.1 player, Vault 1.7.3-CMI + build-only provider (100), 3 centred
+stops + recorded route, INTERVAL rule (base 5 + 2/stop), natural dwell. Third-party listeners:
+VehicleEnterEvent, MetroTrainDepartureEvent, MetroTrainArrivalEvent, TrainEnterStopEvent,
+TrainExitStopEvent. The departure listener additionally performs a Railway read-only API call
+(`lineServiceManager.getService(lineId)`) from inside the Folia event callback and records any
+exception.
+- Real use_entity boarding: VehicleEnterEvent on `Folia Region Scheduler Thread #1`.
+- Departure: MetroTrainDepartureEvent on the same region thread, and the listener's Railway API read
+  succeeded (`departureListenerApiOk=true`, no exception).
+- Arrivals: 5 MetroTrainArrivalEvent deliveries (B/C ENTERING/DOCKED) on the region thread.
+- TrainEnterStopEvent / TrainExitStopEvent: 0 deliveries, recorded as INFO — in this codebase they
+  are fired only from the non-service cart move path (`VehicleListener.handleStopRegionEvents`), not
+  by service trains, so they are outside this fixture and not claimed as F14 pass.
+- Same run re-passed base 5.0 -> interval +2.0 at B -> frozen flat-100 ignored -> +2.0 terminal
+  (total 9.0), no second charge on stop, declined-withdrawal rollback (balance 100.0). 45 CSV rows,
+  `acceptance-failures=0`, 0 forbidden ownership/thread log matches.
+
+Evidence: folia-player-f14-listener-26.1.2.csv, folia-player-f14-listener-client.log,
+folia-player-f14-listener-selected.log, folia-player-f14-listener-manifest.txt.
+
+Limits (do not over-claim): event-thread coverage = boarding/departure/arrival on one straight-track
+service scenario; Enter/Exit-stop events belong to the non-service cart path and were not exercised;
+no portal/entity-model/custom event thread assertions, no multi-listener ordering or heavy listener
+side effects. F14 stays partial; release remains `folia-supported: false`.

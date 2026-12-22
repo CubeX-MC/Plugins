@@ -1,0 +1,15 @@
+case,ticks,lead_distance,max_spacing_error,finished,remaining_entities
+KINEMATIC-4-1.6-bends-slopes,300,105.93803343965716,4.0190073491430667E-14,false,0
+REACTIVE-4-1.6-bends-slopes,300,102.00003023965701,1.0125233984581428E-13,false,0
+LEASHED-4-1.6-bends-slopes,300,102.00003023965701,1.0125233984581428E-13,false,0
+KINEMATIC-4-1.6-native,100,39.59999999999992,8.43769498715119E-15,false,0
+KINEMATIC-4-1.6-bends-slopes-native,300,107.05743801927477,3.68594044175552E-14,false,0
+CMI-owner-system-idempotency,0,0,0,false,0
+100-cleanup-cycles,0,0,0,false,0
+portal-1-MINECART,0,0,0,false,0
+portal-1-HAPPY_GHAST,0,0,0,false,0
+portal-4-MINECART,0,0,0,false,0
+portal-4-HAPPY_GHAST,0,0,0,false,0
+portal-32-MINECART,0,0,0,false,0
+portal-32-HAPPY_GHAST,0,0,0,false,0
+acceptance-failures,0,0,0,false,0

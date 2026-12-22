@@ -1,0 +1,43 @@
+Folia dirty-shutdown / restart remnant test (RW-R01 B4 / S7, partial)
+Date: 2026-10-17
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Patched candidate (release descriptor untouched; copy has main=FoliaMetro and folia-supported=true):
+  sha256=C217167F98135BDC6357860C8EBDAC14C156F369301D5B29B68AA4A5F2D345E1
+Companion probe (build-only):
+  sha256=4D9256C226DAEDE4D9C185E80405880F0D90174A9A14A184805EB8E964DF5520
+Final release jar after the same source changes:
+  sha256=36277282713D557C1D8EF2DDB735ADB91B13A4851B4D03B7931C608779274AD1
+
+Scenario (two sequential boots, same world/data):
+1. Phase 1 (active train, dirty shutdown): probe sets service.mode=global, builds a 61-block straight
+   rail in loaded spawn chunks, creates two stops/line (2 cars, 0.4 blocks/tick, 5 s headway), lets the
+   real spawner create and move a physical two-car train (region sample: 2 tagged carts, 12.0-block
+   displacement in 30 ticks), spawns one plain persistent control minecart (not Railway-managed), writes
+   a restart marker, disables the line only in saved data, and calls Bukkit.shutdown() WITHOUT stopping
+   the service or cleaning carts. CSV: phase1 13/13 PASS.
+   Shutdown evidence: "Persisted 1 active train location(s) for startup reclaim";
+   "abandon train ... for startup reclaim" (state-only retirement because Folia halted the region
+   schedulers before onDisable); the tagged carts stay in the world.
+2. Phase 2 (restart): with no players, the server boots the same world. Railway reads the persisted
+   live-cart snapshot, loads the chunk, and reclaims both tagged minecarts region-locally; the chunk-load
+   supervisor also logs its own reclaim pass. Probe region sample: tagged carts=0, unregistered tagged
+   carts=0, all minecarts=1 (exactly the unmanaged control cart), snapshot cleared, reclaim logged.
+   CSV: phase2 8/8 PASS, acceptance-failures=0.
+   "Reclaimed tagged MINECART remnant ..." x2, then "Startup reclaim scan ... chunkLoaded=true
+   entities=0 tagged=0 reclaimed=0" (snapshot scan sees the chunk-load pass already finished).
+Forbidden ownership/thread log patterns: 0 matches in both boots.
+
+Code exercised by this test:
+- LineServiceManager: live train snapshot (data/live-carts.csv, written on shutdown and every ~5 s) and
+  startup region-local reclaim (RegionScheduler, chunk load first, 48-block scan).
+- LineService: state-only abandon on plugin disable instead of inline cart cleanup.
+- RailwayEntityLifecycleListener: chunk-load reclaim logs what it removes.
+- Earlier attempted shutdown cleanup mutating PDC on the shutdown thread was caught by this test and removed
+  (it removed the train tag before entity removal failed, leaving untagged remnants).
+
+Scope limits: one straight track, one two-car global-mode train, one restart pair, no passengers/fares,
+no entity models/leashes, no portal, no chunk-ticket cleanup assertions, no 1/4/32-car matrix, no low TPS.
+Still only a B4 slice; release remains `folia-supported: false`.

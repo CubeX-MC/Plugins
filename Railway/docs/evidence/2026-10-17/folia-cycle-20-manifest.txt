@@ -1,0 +1,29 @@
+Folia repeated spawn/run/cleanup cycles (RW-R01 F13 slice, 2026-10-17, round 29)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=D28D1DB59AADAD99C85DFB4B5A59E8136A4603A5D1A745CCC906A80DA6A93D8C
+  build-only lifecycle/cycle probe (-Drwprobe.cycle=true -Drwprobe.cycles=20):
+    sha256=77887F4D9BA0C04D2EFFD2A24E19C228198F6061C78A95F9485174625B339037
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot):
+- One-region 73-block rail, 2 centred stops, real 2-car global service (dwell 40, max speed 0.4).
+- 20 full cycles: `startService` -> wait for 2 tagged carts -> let the train run -> `stopService` ->
+  wait 80 ticks -> sample tagged carts and Railway's chunk-ticket snapshot; repeat.
+- Every cycle reported `running tagged carts=2` and `cleanup tagged carts=0
+  tickets=owners=0 references=0 active=0 pending=0`; the 20th cycle completed, final
+  `cycle-all-completed=20/20`, `acceptance-failures=0`, 0 forbidden ownership/thread log matches,
+  shutdown leaves "Dropping 0" references.
+
+Result: 48 CSV rows (target + 20x running/cleanup + final checks), `acceptance-failures=0`.
+Evidence: folia-cycle-20-26.1.2.csv, folia-cycle-20-selected.log, folia-cycle-20-manifest.txt.
+
+Limits (do not over-claim): 20 cycles (target F13 says 100), 2-car trains without passengers, no
+entity-model/leash variants in this cycle run, no late-callback revival injection beyond the normal
+stop path (60s of repeated teardown observed no revivals). F13 stays partial; release remains
+`folia-supported: false`.

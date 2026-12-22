@@ -1,0 +1,34 @@
+Folia Vault bank fare routing with a bank-capable provider (RW-R01 F5 slice, 2026-10-17, round 33)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=811BED5458123BE14828CB7A4B58D6924B0653F22FC3A27E671B569ADF0091B1
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.realeconomy=true -Drwprobe.bank=true):
+    sha256=4CB512F8DAC489859399576C5ED0FF1B1E64F70C77260CCB35692C4AE7363108
+  build-only bank-capable in-memory Vault economy provider (hasBankSupport=true, createBank/bankDeposit):
+    sha256=4863C32EE2DEF29C775B7408966BFEE392F66DD768306E733D0B87894E878439
+  Final release jar (same source; no production change):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot):
+- Build-only provider now supports Vault banks (this is the piece CMI 9.8.7.5 lacks:
+  `hasBankSupport=false`). Railway is configured with `economy.account: bank:railway_fares`;
+  the probe creates that bank before `/rw reload`, which makes Railway re-resolve the Vault
+  economy and its configured account.
+- A real protocol 26.1 player boards a real 2-car global service: base fare 5.0 is withdrawn from
+  the player (100 -> 95) and **deposited into the configured Vault bank**; the probe reads
+  `bankBalance("railway_fares") = 5.0` and `player-cmi-bank-routed` PASS.
+- The player is ejected on stop with no second charge (95.0); final forbidden scan PASS.
+- 23 CSV rows, `acceptance-failures=0`, 0 forbidden ownership/thread matches.
+
+Evidence: folia-player-bank-26.1.2.csv, folia-player-bank-client.log,
+folia-player-bank-selected.log, folia-player-bank-manifest.txt.
+
+Limits (do not over-claim): the bank-capable provider is build-only (CMI 9.8.7.5 cannot do Vault
+banks, so real-CMI bank routing remains impossible with that provider); this run exercised the
+base fare deposit only (the bank-mode journey stops after boarding in this probe path, so interval
+charges/bank totals of 9.0 are not asserted). No bank-withdraw path. Release remains
+`folia-supported: false`.

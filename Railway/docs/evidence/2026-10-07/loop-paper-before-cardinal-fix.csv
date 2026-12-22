@@ -1,0 +1,6 @@
+case,ticks,cars,spawns,heartbeat-updates,total-fare,max-spacing-error,remaining-owned-entities,result
+shared-plugin-ticket-force-load,0,0,0,0,0,0,0,PASS
+GLOBAL-TWO-LOOPS-KINEMATIC-4,855,4,1,855,20.0,0.20962353170892944,0,PASS
+GLOBAL-TWO-LOOPS-REACTIVE-4,904,4,1,904,20.0,0.2195556513058725,0,PASS
+GLOBAL-TWO-LOOPS-LEASHED-4,904,4,1,904,20.0,0.2195556513058725,0,PASS
+acceptance-failures,0,0,0,0,0,0,0,PASS

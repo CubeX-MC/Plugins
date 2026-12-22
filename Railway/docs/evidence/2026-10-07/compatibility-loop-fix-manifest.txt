@@ -1,0 +1,30 @@
+Loop-fix candidate transport compatibility (before cardinal initialization fix), 2026-10-07
+Candidate SHA256: 8E7172938C2963366936A9D1B82569061E5F51A4BA4FABB2BD6A92BF461E9293
+Latest reruns: both servers start18:01:11; 1.18.2 PASS18:01:56, 1.21.10 PASS18:02:02.
+Normal stops18:06:18 (1.18.2 Ctrl+C),18:06:20 (1.21.10 console stop).
+Previous C4DAD42F6597A7E3109E2937BCCF927214F14A78ECD6EE4B56D81588B4DD61A9
+CSV/logs retained as compatibility-paper-<version>-before-loop-fix.csv/-selected.log.
+
+Paper 1.18.2-388 / git-Paper-388 (fc9ee65)
+Java: Microsoft OpenJDK 17.0.16+8-LTS
+Server binary SHA256: 0578F18F4D632B494B468EC56B3B414B5B56FEA087EE7D39CF6DCDF4C9D01F05
+Directory: Railway/build/paper-1.18.2-validation, isolated localhost:25567
+Normal shutdown: Ctrl+C activates JVM shutdown hook; server saved worlds/disabled plugins.
+
+Paper 1.21.10-76-main@81b7a57 (NOT 1.21.11)
+Java: Microsoft OpenJDK 21.0.5+11-LTS
+Server binary SHA256: 1E92A8F0B1B0C393B3F3A7AA7B73F4940F18C0CEA8730152217C6BCF409ABE04
+Directory: Railway/build/paper-1.21-validation, isolated localhost:25568
+Normal console stop. The C4DA fresh-world run initially omitted generator layers;
+one settings ERROR appeared but all cases passed. Latest existing-world rerun has no ERROR.
+
+Only server binary/libraries/versions/cache and already accepted EULA copied from
+local test installations. Fresh worlds/config/player data; Railway + compatibility fixture only.
+No Vault, CubeXLib, TrainCarts, Geyser/floodgate or map provider.
+Scope: startup without Vault API; checked Bukkit position fallback on1.18.2 and native
+semantic position adapter on1.21.10; cross-world Zombie retention; 3 modes x 1/4/32 cars,
+80 updates at 0.4 blocks/tick (distance 32), spacing and owned-entity cleanup.
+All cases PASS. No graphical client, GUI, economy, dispatch or experimental minecart acceptance.
+Files: compatibility-paper-1.18.2-before-cardinal-fix.csv, compatibility-paper-1.21.10-before-cardinal-fix.csv,
+their corresponding -selected.log files.
+Pre-fix 1.18.2 files retain the old candidate's missing Vault handler introspection ERROR.

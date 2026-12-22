@@ -1,0 +1,13 @@
+stage,crash-exit-code,retained-debt,unresolved-payer,repeated-recoveries,result
+BEFORE_INTENT,73,15.0,true,0,PASS
+WITHDRAW_PENDING,73,5.0,true,0,PASS
+WITHDRAWN,73,5.0,true,0,PASS
+DEPOSIT_PENDING,73,5.0,true,0,PASS
+PAID,73,0.0,false,0,PASS
+DESTROYED,73,0.0,false,0,PASS
+SYSTEM_ROUTING_FAILED,73,5.0,true,0,PASS
+REFUND_PENDING,73,5.0,true,0,PASS
+REVIEW_REQUIRED,73,5.0,true,0,PASS
+DECLINED,73,15.0,true,0,PASS
+REFUNDED,73,15.0,true,0,PASS
+acceptance-failures,0,0,false,0,PASS

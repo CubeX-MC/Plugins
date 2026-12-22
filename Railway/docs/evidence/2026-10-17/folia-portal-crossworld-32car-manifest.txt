@@ -1,0 +1,38 @@
+Folia 32-car cross-world portal round trip (RW-R01 F9 slice, 2026-10-17, round 41)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=74055B97B6972A8EC85202AEFAEBF58C5CB1744057A71A267092408A6A92DBC0
+  build-only lifecycle/player probe (-Drwprobe.player=true -Drwprobe.portal=true -Drwprobe.cars=32
+  -Drwprobe.crossworld=true):
+    sha256=5B6EAFB0D075A2DB167FEF0A44C42E028058D6E1CB672CE2E84D1297D8BEF535
+  Final release jar (no production change this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+
+Scenario (one boot):
+- Source: one-region 32-car fixture (rail 0..120, stop A=100.5, trigger x=110, chunks preloaded)
+  in the overworld; destination: nether rail 60..160 at y=100,z=100 (return trigger at x=140),
+  all chunks preloaded/held; return portal at nether x=140 points back to overworld source rail
+  middle (60.5,100,16.5); both portals registered on the same line.
+- A real protocol player boards and the 32-car train crosses the first trigger: the production
+  Folia async portal handoff transfers the **whole 32-car consist + passenger to the nether**
+  (player riding; balance 95.0, no duplicate base fare).
+- The train continues, crosses the nether return trigger; the second handoff transfers the whole
+  consist + passenger **back to the overworld** (player still riding at x≈30.5 afterwards),
+  `player-portal-returned` PASS and `player-roundtrip-no-duplicate-charge` PASS (paid 5.0, no
+  duplicate base fare). 864 third-party VehicleMove events were observed during the run, all on
+  Folia Region Scheduler threads (thread check PASS).
+- `stopService` ejects the player; final forbidden scan PASS. 34 CSV rows,
+  `acceptance-failures=0`, 0 forbidden ownership/thread log matches.
+
+Evidence: folia-portal-crossworld-32car-26.1.2.csv, folia-portal-crossworld-32car-client.log,
+folia-portal-crossworld-32car-selected.log, folia-portal-crossworld-32car-manifest.txt.
+
+Notes / limits (do not over-claim): one line, one 32-car train, one passenger, two portals in one
+round trip. The probe was started with the `oneway` switch but the train still took the return
+portal; the run is therefore recorded as a **round trip** (stronger evidence). No portal chains
+beyond this round trip and no 32-car cross-world one-way-only matrix row. Release remains
+`folia-supported: false`.

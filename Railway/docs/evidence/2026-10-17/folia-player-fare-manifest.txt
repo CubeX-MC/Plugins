@@ -1,0 +1,52 @@
+Folia passenger boarding + base fare + declined-charge rollback (RW-R01 F5 slice, 2026-10-17, round 13)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=4755E687368B4D4B13ED7C3BCEFE060187686F7375269FC7D1F05B159E220328
+  build-only lifecycle/player probe (-Drwprobe.player=true):
+    sha256=C5E5BC592F191AC8107D111E5C69F7ABDEE36E09BF13F3D9F93C3B14E86C7D47
+  build-only in-memory Vault economy provider:
+    sha256=CA80178489D7D786CDE023BBFB27D8942224B268F0A9E243AD379746D412B5D3
+  Vault 1.7.3-CMI: sha256=E31F192D330D86584AFD53EEDC99765D2232EAB8C7A250ECACE4CF7185BFC463
+  Final release jar after the same source changes:
+    sha256=4960B67AA0E2C614BEDAFE63A614E1288F0912CD5336FBCB987287E93B1701EE
+
+Source fix included in this run:
+- RailwayEntityLifecycleListener.reclaim now gives YOUNG (ticksLived<100) train-tagged minecarts the
+  same 40-tick recheck grace window as visual models/leash dummies. Before this, a chunk-load reclaim
+  could delete freshly spawned service carts in the window between TrainInstance tagging them and the
+  service-thread registering the train (observed in earlier runs as "Reclaimed tagged MINECART remnant"
+  immediately after spawn); those runs then had no active consist, leaked spawn reservations and
+  failed to clean up. The successful run below has no such reclaim line.
+
+Scenario (one boot):
+1. Real protocol 26.1 player RWFoliad48d0d connects to the isolated Folia server; Vault 1.7.3-CMI +
+   in-memory Economy provider (initial balance 100) are loaded; the probe builds the 73-block track,
+   three stops + a 49-point recorded route, an interval rule (base 5 + 2/stop) and a global service.
+2. The probe teleports the player beside the real lead cart and sends the cart id in chat. The real
+   serverbound `use_entity` interaction packet from the headless client produced real
+   `PlayerInteractEntityEvent` and `VehicleEnterEvent` on this Folia build (no harness fallback needed
+   for the first boarding): player boarded, Railway charged the 5.0 base fare exactly once
+   (100 -> 95), showed the boarding message.
+3. `stopService`: player ejected (vehicle=null), balance stayed 95.0 (no second charge).
+4. Decline/rollback scenario: the probe resets the account to 100, asks the economy provider to reject
+   the next withdrawal, restarts the service and boards again; Railway's production path attempted the
+   fare, got the injected decline, did not charge, and ejected the player. Balance stayed 100.0.
+
+Result: 24 CSV rows, acceptance-failures=0, zero forbidden ownership/thread log matches.
+Evidence: folia-player-fare-26.1.2.csv, folia-player-fare-selected.log,
+folia-player-fare-client.log, folia-player-fare-manifest.txt.
+
+Parked (not claimed): interval increment + frozen-price + total-fare rows remain red in the current
+experimental probe because after a forced departure the moving train calls finishImmediately before
+reaching the first intermediate stop (diagnostics show state=MOVING with no arrival/settlement); the
+fare rows were therefore removed from this evidence run. Next round must determine whether this is a
+real Folia moving-train issue or a probe/physics-state artifact before interval/frozen fares can be
+claimed.
+
+Scope limits: one straight track, one two-car service train, one real protocol player, in-memory Vault
+provider (no CMI routing/banks), base fare + declined-withdrawal rollback only; no interval/distance/
+frozen fare, no portal/ticket-count/32-car/low-TPS. Release remains `folia-supported: false`.

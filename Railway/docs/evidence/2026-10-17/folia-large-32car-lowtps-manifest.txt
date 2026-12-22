@@ -1,0 +1,42 @@
+Folia 32-car service under measured low TPS (RW-R01 F3/F12 partial, 2026-10-17, round 21)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=DAF6C05F13FCA2406DDD3C6D39C15448E5EF194B29550373460F2E2F655BDCD3
+  build-only lifecycle/large probe (-Drwprobe.large=true -Drwprobe.lowtps=true):
+    sha256=75E3861FA4D82EBF41E9A17146D7721A7D201A329F3BB5E26E0B3B4C5154D71E
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+How the low TPS was produced (this server has no `/tick rate`: probe command lookup returned
+"command=absent" and `tick rate 8` dispatch returned false):
+- The harness pinned the running Folia JVM to one CPU (`ProcessorAffinity = 1`) and started two
+  busy PowerShell loops also pinned to CPU 0, i.e. real CPU starvation on the server's only CPU.
+- The probe sampled Bukkit.getTPS(): `large-tps-before = 18.04`, and during the 32-car run
+  `large-tps-during = 11.64` (tick=518) — a real measured delta, not a stubbed value.
+
+Scenario (one boot):
+- One-region fixture: rail 0..120 at y=100,z=16 (every covering chunk force-loaded and held with
+  probe plugin tickets); stops at x=100.5 and x=120.5; a real 32-car global service (dwell 400,
+  headway 3600, max speed 0.4).
+- 80 ticks after start: 32 tagged carts and 1 active train; during the throttled run the probe
+  sampled 32 tagged carts still alive; `stopService` cleaned up to 0 carts; 0 forbidden
+  ownership/thread log matches; shutdown left "Dropping 0" references.
+- `acceptance-failures=0` (16 rows), including `large-low-tps-observed` (TPS < 15 enforced when
+  `-Drwprobe.lowtps=true`).
+
+Evidence: folia-large-32car-lowtps-26.1.2.csv, folia-large-32car-lowtps-selected.log,
+folia-large-32car-lowtps-server.log, folia-large-32car-lowtps-manifest.txt.
+
+Limits (do not over-claim):
+- TPS was ~11.6 (target of F12 is "actual 10 TPS"); this is CPU-contention throttling on this
+  machine, not a production CPU-overload model.
+- The 32-car service had no passengers in this run, so F12's "no duplicate billing" clause is
+  covered by the separate player fare evidence, not by this run.
+- Still one straight track/one train; no portal/CMI routing. The 32-car spawn initially appeared to
+  fail because the probe's cart counter sampled the wrong area; the one-region fixture plus a
+  wide-area counter then reproduced 32/32 deterministically (multiple runs).
+- The release remains `folia-supported: false`.

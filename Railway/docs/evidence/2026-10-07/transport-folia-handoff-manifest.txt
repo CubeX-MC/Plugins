@@ -1,0 +1,16 @@
+Folia transport fixture, current-candidate rerun, 2026-10-07
+Candidate SHA256: C4DAD42F6597A7E3109E2937BCCF927214F14A78ECD6EE4B56D81588B4DD61A9
+Combined test-only probe SHA256: 8E9901997F802E23709EB822046D4C36BC9F9C589D8E79313AFF7737529A624B
+Server SHA256: 607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2
+JDK: 25.0.2+10-69
+Directory: Railway/build/folia-validation (isolated localhost:25566)
+Run: 17:16:37 enable, 17:16:51 complete, 17:22:13 normal stop (server log local time)
+Observed entity/region owners: Folia Region Scheduler Thread #0, #1, #2
+Scope: EntityMotionDriver acknowledgements for 1/4/32 carts x 40 commands;
+independent regional rail snapshots; actual async region/world handoff retaining Pig;
+native retired callback exactly once; owned entity and chunk ticket cleanup.
+Result: acceptance-failures=0, max acknowledged position error=0.
+Railway main/service lifecycle NOT enabled. Probe descriptor replaces the main class.
+No service dispatch, tickets/fares, model/leash actors, active reload or full Folia support claim.
+Files: transport-folia-handoff-26.1.2.csv, transport-folia-handoff-selected.log

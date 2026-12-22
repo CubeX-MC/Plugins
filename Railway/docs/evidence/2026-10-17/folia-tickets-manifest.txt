@@ -1,0 +1,37 @@
+Folia chunk-ticket accounting + third-party force-load coexistence (RW-R01 F8 slice, 2026-10-17,
+round 17)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=CFEE667260FA8C25482165908FC56DD45627FB7AFAF3800959E3BA0EF7467A7C
+  build-only lifecycle/ticket probe (-Drwprobe.tickets=true):
+    sha256=AD9CEA6A17787B96013C63B93C944E2D03DC84FACE13621457B0E8B7C20FFE40
+  Final release jar (same source, includes the debug-only ticket snapshot accessor):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Source change in this round (debug-only observability, no behaviour change):
+- `PluginChunkTickets.debugSnapshot()` (synchronized: owners/references/active/pending/closed) and
+  `LineServiceManager.debugChunkTicketSnapshot()`.
+
+Scenario (one boot):
+- Probe configures global service mode, enables chunk loading, starts a real 2-car global service on
+  the 73-block track (headway 3600, dwell 600) and lets its chunk tickets settle.
+- Before that it installs two third-party hold-outs on unrelated chunks: the probe plugin's own
+  `addPluginChunkTicket` at chunk (40,48) and an admin `setChunkForceLoaded(true)` at chunk (60,32).
+  (On Folia both force-load calls are global-region-only; the first attempt from a region thread was
+  rejected by Folia and is why this probe runs those two operations on the global scheduler.)
+- While the service runs, Railway's snapshot shows `owners=25 references=25 active=25 pending=0`; the
+  third-party ticket chunk is still loaded and the admin force-load is still present.
+- `stopService` then releases Railway's references: snapshot becomes `owners=0 references=0 active=0
+  pending=0`; the third-party ticket chunk is still loaded (Railway never removes another plugin's
+  ticket), and the admin force-load is untouched; 0 forbidden ownership/thread log matches.
+- Normal shutdown logs "Dropping 0 Railway chunk-ticket reference(s)" (nothing leaked at disable).
+
+Result: 14 checks, `acceptance-failures=0`.
+Evidence: folia-tickets-26.1.2.csv, folia-tickets-selected.log, folia-tickets-manifest.txt.
+
+Scope limits: single service train, one world/region band, debug-only snapshot accessor; no portal,
+no 32-car/low-TPS churn, no CMI/bank routing. The release remains `folia-supported: false`.

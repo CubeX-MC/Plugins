@@ -1,0 +1,1 @@
+11 recovered checkpoints; unchanged journal; PASS

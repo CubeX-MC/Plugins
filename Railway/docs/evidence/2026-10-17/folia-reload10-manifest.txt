@@ -1,0 +1,29 @@
+Folia 10x real /rw reload against a live service (RW-R01 F10 slice, 2026-10-17, round 31)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=2BF25DABE9AD4ED1D30E596DED1FCD37C1D53DFF458D9DB72D88855BF9CF7AE6
+  build-only lifecycle probe (-Drwprobe.reloadonly=true -Drwprobe.reloads=10):
+    sha256=9ACF853423D928ECEC5E9647224019590DBA81862A52DE06D32301530471CCF4
+  Final release jar (same source; no production change in this round):
+    sha256=C1A110158EFD09EED324AFFFE6728A8BB0A499945D84C6A2742EF49BCCB79C8E
+
+Scenario (one boot):
+- Probe configures global mode, builds the 73-block track, creates two real stops and a real 2-car
+  global service (dwell 200), then executes **10 real `/rw reload` commands** while the service is
+  live, alternating `service.mode` global/local each round.
+- Each round: dispatch accepted, 160 ticks later the service object is rebuilt
+  (`reload10-N-service-rebuilt` PASS) and the forbidden-thread scan is clean
+  (`reload10-N-no-thread-errors` PASS). All 10 rounds passed; final
+  `reload10-final-forbidden-patterns` PASS; shutdown leaves "Dropping 0" references.
+- 38 CSV rows, `acceptance-failures=0`, 0 forbidden ownership/thread log matches.
+
+Evidence: folia-reload10-26.1.2.csv, folia-reload10-selected.log, folia-reload10-manifest.txt.
+
+Limits (do not over-claim): 10 reloads against one live 2-car service (no passengers/tickets during
+the reloads), alternating global/local; not a 100x stress, no provider/config-change injection beyond
+service.mode, and no concurrent player journey across the reloads. Release remains
+`folia-supported: false`.

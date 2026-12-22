@@ -1,0 +1,29 @@
+Folia 100 entity-model spawn/run/cleanup cycles (RW-R01 F6/F13 slice, 2026-10-17, round 42)
+Server: Folia 26.1.2-8-ver/26.1.x@62dc0f2, jar sha256=607AFD1C3320008E1FFD2EAEE6780ACE4419D5F8C527B75E79F259BE79EBF57B
+JDK: 25.0.2+10-69 (test server 26.1.2 jdk-25.0.2), Windows 11
+Isolated dir: Railway/build/folia-validation, port 25566, level "validation", online-mode=false
+
+Artifacts:
+  patched candidate (release descriptor untouched; main=FoliaMetro, folia-supported=true):
+    sha256=5828CEA593F0AD07271F35F91E395641E3DE51B6FC64F79943E9017EDE59FD2D
+  build-only lifecycle/cycle probe (-Drwprobe.cycle=true -Drwprobe.cycles=100 -Drwprobe.cyclemodels=true):
+    sha256=CD39EAED534442F20257BA970FB2036BFE734CF662B22030CF53F0946D427967
+  Final release jar (no production change this round):
+    sha256=623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D
+
+Scenario (one boot):
+- Real 2-car global service with `entity-model.enabled=true` (visual model entities), 100 cycles of
+  `startService` -> 2 tagged carts + model entities -> run -> `stopService` -> 80 ticks -> sample.
+- During the run each sample saw `tagged carts=2` and **6 visual model entities** (ALLAY/PDC model
+  entities). After cleanup **every one of the 100 cycles** reported `tagged carts=0 model entities=0
+  tickets=owners=0 references=0 active=0 pending=0`.
+- Final `cycle-all-completed=100/100`, `acceptance-failures=0`, 0 FAIL rows, 0 forbidden
+  ownership/thread log matches, shutdown "Dropping 0". 208 CSV rows.
+
+Evidence: folia-cycle-100-models-26.1.2.csv, folia-cycle-100-models-selected.log,
+folia-cycle-100-models-manifest.txt.
+
+Limits (do not over-claim): model entities are visual ALLAY/PDC models (the matrix also covers
+leash/kinematic/reactive cases); the 100-cycle loop has no passengers in the train. This run
+strengthens F6 (model spawn/sync/cleanup) and F13 (100-cycle model variant); release remains
+`folia-supported: false`.
