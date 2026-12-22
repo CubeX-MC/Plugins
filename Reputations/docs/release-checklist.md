@@ -1,5 +1,10 @@
 # Reputations 发布检查单
 
+> 2026-10-18 支持声明取舍（保留 1.18+ 兼容目标但 1.18.x 未实测、不得声明已验证）与
+> “无 PAPI / 有 PAPI”两轮证据清单见
+> [`decision-baseline-2026-10-18.md`](decision-baseline-2026-10-18.md)。
+> 本检查单实服项目前仍无本轮证据，全部保持未勾选。
+
 ## 自动门禁
 
 - [ ] `:Reputations:test` 全部通过且无 skipped。

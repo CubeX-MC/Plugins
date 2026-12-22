@@ -44,7 +44,7 @@ Reputations 把**存储和展示**收到一处：它自己不定义任何玩法�
 
 | 项 | 要求 |
 |---|---|
-| 服务端 | Spigot / Paper 1.18+ |
+| 服务端 | Spigot / Paper 1.18+，已在 26.4.1（ALPHA 构建）上检查启动、部分控制台指令与重载 |
 | Java | 17 |
 | 必需依赖 | 无 |
 | 可选依赖 | PlaceholderAPI 2.11+ |
@@ -63,13 +63,14 @@ Reputations 把**存储和展示**收到一处：它自己不定义任何玩法�
 
 | 命令 | 权限 | 说明 |
 |---|---|---|
+| `/reputation help [命令]` | 任意玩家 | 查看自己能用的命令 |
 | `/reputation [玩家]` | `reputation.use` | 查看自己或指定玩家的信誉界面 |
 | `/reputation fields` | `reputation.use` | 列出当前已注册的字段 |
 | `/reputation top <字段key> [页码]` | `reputation.use` | 查看字段排行榜，每页 10 人 |
-| `/reputation set <玩家> <字段key> <数值>` | `reputation.admin` | 直接设置某字段的值 |
+| `/reputation set <玩家> <字段key> <数值>` | `reputation.admin` | 直接设置某字段的值；从未进过服的名字会被拒绝，`add`、`reset` 同理 |
 | `/reputation add <玩家> <字段key> <数值>` | `reputation.admin` | 增减某字段的值（可为负） |
 | `/reputation reset <玩家> <字段key>` | `reputation.admin` | 清除存储值，读回字段默认值 |
-| `/reputation reload` | `reputation.admin` | 重新加载配置与语言 |
+| `/reputation reload` | `reputation.admin` | 重新加载配置（当前没有语言文件，不涉及语言重载） |
 
 ## 权限
 
@@ -134,6 +135,9 @@ Windows 必须用 PowerShell 跑 `.\gradlew.bat`（仓库路径含空格）。
 ## 已知边界
 
 - 尚未发布首个正式版本；当前尚无独立镜像 repo。
+- **最低支持线 1.18.x 只有编译与 `api-version: '1.18'` 基线，尚未在 1.18.x 实服实测**；
+  目前完成的启动级验证在 Paper 1.20.1（见 [`REAL_SERVER_TEST.md`](REAL_SERVER_TEST.md)），
+  不能据此把 1.18.x 写成已验证。首发的玩家流程与 PAPI 两轮验收仍待补。
 - 目前只有 Contract 一个字段提供方；排行榜不会扫描服务器的全部离线玩家，只展示该字段已有持久化值的记录。
 - 不提供跨字段的加权聚合或等级(tier)推导——权重口径属于未定的玩法决策，刻意留白。
 
