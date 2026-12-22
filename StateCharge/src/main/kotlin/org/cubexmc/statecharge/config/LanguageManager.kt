@@ -47,6 +47,10 @@ class LanguageManager(private val plugin: StateChargePlugin) : Reloadable {
     fun ui(key: String, placeholders: Map<String, String> = emptyMap()): String =
         i18n.message("ui.$key", placeholders)
 
+    /** A `commands.<key>` help or usage line. */
+    fun command(key: String, placeholders: Map<String, String> = emptyMap()): String =
+        i18n.message("commands.$key", placeholders)
+
     private fun sanitizeLanguageName(configured: String?): String {
         if (configured.isNullOrBlank()) {
             return DEFAULT_LOCALE

@@ -28,7 +28,8 @@ import org.cubexmc.statecharge.StateChargePlugin
  * 实现 [Reloadable] 以便作为 reload 链的命名阶段，实现 [Terminable] 让 `bind(this)` 在关停时
  * 自动 flush，不写手写 lambda（Contract 模式）。
  *
- * 写盘：tmp 文件 + 原子 move；save 前把旧文件拷到 `.bak`；load 失败自动回退 `.bak`。
+ * 写盘：tmp 文件 + 原子 move；仅把可读取的旧文件拷到 `.bak`；损坏时回退 `.bak`。
+ * 未来/无效版本禁止回退和覆盖，避免用旧快照抹掉新格式的数据。
  */
 class StateStorage : Reloadable, Terminable {
 
@@ -52,8 +53,10 @@ class StateStorage : Reloadable, Terminable {
         this.logger = logger
     }
 
+    @Synchronized
+    @Throws(IOException::class)
     override fun reload() {
-        close()
+        flushIfDirty()
         load()
     }
 
@@ -234,6 +237,8 @@ class StateStorage : Reloadable, Terminable {
         }
         try {
             return parse(loadStrict(file))
+        } catch (unsupported: UnsupportedStateFormatException) {
+            throw unsupported
         } catch (primary: Exception) {
             logger.severe("$FILE_NAME is unreadable: ${primary.message}")
             if (backupFile.exists()) {
@@ -260,12 +265,8 @@ class StateStorage : Reloadable, Terminable {
 
     private fun parse(yaml: YamlConfiguration): Snapshot {
         val snapshot = Snapshot()
+        val version = storageVersion(yaml)
         val players = yaml.getConfigurationSection("players") ?: return snapshot
-        val version = yaml.getInt("storage-version", 1)
-
-        require(version <= STORAGE_VERSION) {
-            "$FILE_NAME uses future storage version $version (supported: $STORAGE_VERSION)."
-        }
 
         if (version < STORAGE_VERSION) {
             // v1 存的是"预购的剩余时长"。计费模型已改为按实际开启时长收费,两者无法换算——
@@ -322,8 +323,32 @@ class StateStorage : Reloadable, Terminable {
         return snapshot
     }
 
+    private fun storageVersion(yaml: YamlConfiguration): Int {
+        val raw = yaml["storage-version"] ?: return 1
+        val version = raw.toString().toIntOrNull()
+        if (version == null || version !in 1..STORAGE_VERSION) {
+            throw UnsupportedStateFormatException(
+                "$FILE_NAME uses unsupported storage version $raw (supported: 1..$STORAGE_VERSION).",
+            )
+        }
+        return version
+    }
+
     @Throws(IOException::class)
     private fun save() {
+        // An operator or newer plugin may have replaced the file since load(). Check before
+        // writing anything, including the backup, and retain dirty memory on refusal.
+        val backupPrimary = if (file.exists()) {
+            try {
+                parse(loadStrict(file))
+                true
+            } catch (unsupported: UnsupportedStateFormatException) {
+                throw IOException("Refusing to overwrite $FILE_NAME: ${unsupported.message}", unsupported)
+            } catch (corrupt: Exception) {
+                logger.warn("Repairing unreadable $FILE_NAME from live state; retaining ${backupFile.name}.")
+                false
+            }
+        } else false
         val yaml = YamlConfiguration()
         yaml.set("storage-version", STORAGE_VERSION)
         val players = yaml.createSection("players")
@@ -350,18 +375,26 @@ class StateStorage : Reloadable, Terminable {
             guards[uuid]?.let { section.set("guard", it.toDouble()) }
         }
 
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        Files.writeString(tmp.toPath(), yaml.saveToString(), StandardCharsets.UTF_8)
-        if (file.exists()) {
-            Files.copy(file.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
+        val parent = file.toPath().toAbsolutePath().parent
+        Files.createDirectories(parent)
+        val tmp = Files.createTempFile(parent, file.name + ".", ".tmp")
         try {
-            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
-        } catch (ex: AtomicMoveNotSupportedException) {
-            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            Files.writeString(tmp, yaml.saveToString(), StandardCharsets.UTF_8)
+            if (backupPrimary) {
+                Files.copy(file.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            try {
+                Files.move(tmp, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (ex: AtomicMoveNotSupportedException) {
+                Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(tmp)
         }
         dirty = false
     }
+
+    private class UnsupportedStateFormatException(message: String) : IllegalStateException(message)
 
     private class Snapshot {
         val active: MutableMap<UUID, MutableSet<String>> = LinkedHashMap()

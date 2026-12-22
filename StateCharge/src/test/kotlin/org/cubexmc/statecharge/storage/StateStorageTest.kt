@@ -1,6 +1,7 @@
 package org.cubexmc.statecharge.storage
 
 import java.io.File
+import java.io.IOException
 import java.math.BigDecimal
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -222,5 +223,94 @@ class StateStorageTest {
 
         assertThrows(IllegalStateException::class.java) { storage.load() }
         assertTrue(storage.isActive(player, "fly"))
+    }
+
+    @Test
+    fun `a future version never falls back to an older backup`() {
+        val file = File(tempDir, StateStorage.FILE_NAME)
+        val future = "storage-version: 3\nplayers: {}\nfuture-data: keep\n"
+        file.writeText(future)
+        File(tempDir, StateStorage.FILE_NAME + ".bak").writeText("storage-version: 2\nplayers: {}\n")
+        val storage = storage()
+        storage.setActive(player, "fly", true)
+
+        assertThrows(IllegalStateException::class.java) { storage.load() }
+        assertEquals(future, file.readText())
+        assertTrue(storage.isActive(player, "fly"))
+        assertTrue(storage.isDirty())
+    }
+
+    @Test
+    fun `version is checked even without a players section`() {
+        for (version in listOf("3", "2.5", "invalid", "0")) {
+            File(tempDir, StateStorage.FILE_NAME).writeText("storage-version: $version\n")
+            assertThrows(IllegalStateException::class.java) { storage().load() }
+        }
+    }
+
+    @Test
+    fun `dirty reload cannot overwrite a future primary or its backup`() {
+        val storage = storage()
+        storage.setActive(player, "fly", true)
+        val file = File(tempDir, StateStorage.FILE_NAME)
+        val backup = File(tempDir, StateStorage.FILE_NAME + ".bak")
+        val future = "storage-version: 3\nfuture-data: keep\n"
+        val oldBackup = "storage-version: 2\nplayers: {}\n"
+        file.writeText(future)
+        backup.writeText(oldBackup)
+
+        assertThrows(IOException::class.java) { storage.reload() }
+        assertEquals(future, file.readText())
+        assertEquals(oldBackup, backup.readText())
+        assertTrue(storage.isActive(player, "fly"))
+        assertTrue(storage.isDirty())
+    }
+
+    @Test
+    fun `a failed reload flush preserves dirty memory instead of reloading stale disk`() {
+        val missingParent = File(tempDir, "not-a-folder")
+        missingParent.writeText("occupied")
+        val storage = StateStorage(File(missingParent, "states.yml"), logger)
+        storage.addAccrued(player, "fly", 27)
+
+        assertThrows(IOException::class.java) { storage.reload() }
+        assertEquals(27, storage.accruedSeconds(player, "fly"))
+        assertTrue(storage.isDirty())
+    }
+
+    @Test
+    fun `repairing a corrupt primary preserves the last good backup`() {
+        val file = File(tempDir, StateStorage.FILE_NAME)
+        val backup = File(tempDir, StateStorage.FILE_NAME + ".bak")
+        val good = "storage-version: 2\nplayers:\n  $player:\n    active: [fly]\n"
+        file.writeText("{broken")
+        backup.writeText(good)
+        val storage = storage()
+        storage.load()
+        storage.addAccrued(player, "fly", 13)
+        storage.flushIfDirty()
+
+        assertEquals(good, backup.readText())
+        val reloaded = storage()
+        reloaded.load()
+        assertTrue(reloaded.isActive(player, "fly"))
+        assertEquals(13, reloaded.accruedSeconds(player, "fly"))
+    }
+
+    @Test
+    fun `the first v2 save retains the incompatible v1 prepaid file as backup`() {
+        val file = File(tempDir, StateStorage.FILE_NAME)
+        val old = "players:\n  $player:\n    small: 1800\n"
+        file.writeText(old)
+        val storage = storage()
+        storage.load()
+        storage.setActive(player, "fly", true)
+        storage.flushIfDirty()
+
+        assertEquals(old, File(tempDir, StateStorage.FILE_NAME + ".bak").readText())
+        val reloaded = storage()
+        reloaded.load()
+        assertTrue(reloaded.isActive(player, "fly"))
+        assertFalse(reloaded.isActive(player, "small"))
     }
 }

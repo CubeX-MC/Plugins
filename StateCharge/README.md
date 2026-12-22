@@ -3,7 +3,7 @@
   <p>按实际开启时长计费的玩家状态插件</p>
   <p>
     <img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21+">
-    <img src="https://img.shields.io/badge/Paper-1.20.5%2B-5D8AA8?style=flat-square" alt="Paper 1.20.5+">
+    <img src="https://img.shields.io/badge/Paper-1.21%2B-5D8AA8?style=flat-square" alt="Paper 1.21+">
   </p>
 </div>
 
@@ -29,6 +29,7 @@
 | 命令 | 说明 |
 |---|---|
 | `/sc` | 打开交易页（最常用） |
+| `/sc help [命令]` | 查看自己能用的命令；写命令名则只看那一条 |
 | `/sc list` | 列出全部状态与费率 |
 | `/sc status` | 自己开着的状态 + 当前余额保险 |
 | `/sc toggle <状态>` | 开/关一个状态 |
@@ -38,6 +39,10 @@
 | `/sc admin reload` | 重载配置、语言与存档 |
 
 `/sc` 与 `/statecharge` 等价。
+
+> **`/sc` 别名可能被别的插件抢占**：Bukkit 命令表按注册顺序解析，CMI 等插件会动态注册 `/sc`。
+> 2026-10-18 隔离 Paper 26.1.2 实测：装 CMI 时 `/sc ...` 落到 CMI、StateCharge 的 `/statecharge ...`
+> 一切正常。遇到这种情况请统一用 **`/statecharge`**（权限与行为完全相同）。
 
 ## 交易页
 
@@ -102,7 +107,7 @@ LittleSkin / Mojang 查一次，查到后服务器自己会记进 `usercache.jso
 ## 前置
 
 - **Vault** + 任一经济提供方。**缺少会直接自禁用**（记 WARNING，不是报错）。
-- Paper 1.20.5+（体型走现代 `Attribute.SCALE` API），Java 21 运行。
+- Paper 1.21+（`plugin.yml` 的 `api-version: '1.21'` 由服务端强制；体型走现代 `Attribute.SCALE` API），Java 21 运行；已在 26.4.1（ALPHA 构建）上检查启动、部分控制台指令与重载。
 
 ## 已知边界
 
@@ -111,6 +116,9 @@ LittleSkin / Mojang 查一次，查到后服务器自己会记进 `usercache.jso
   这笔钱确实消失了，控制台按笔记 WARNING 供对账。
 - 免费状态（`price: 0`）不参与结算，也不受余额保险影响。
 - 管理员关闭状态需要玩家**在线**——移除体型/飞行效果要作用在实体上。
+- `states.yml` 未来或无效版本会阻止读取及保存，重载失败时保留未保存的内存状态；普通文件损坏可从
+  `.bak` 恢复，修复主文件不会用坏文件覆盖有效备份。版本与回退步骤见
+  [数据验证](docs/storage-verification-2026-10-20.md)。
 
 ## 发布验证
 

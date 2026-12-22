@@ -7,12 +7,19 @@ import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
 import org.bukkit.command.TabCompleter
 import org.bukkit.entity.Player
+import org.cubexmc.command.CommandGuide
+import org.cubexmc.command.CommandGuideKeys
+import org.cubexmc.command.CommandGuideView
+import org.cubexmc.command.CommandTopic
 import org.cubexmc.core.CubexCommandSuggestions
 import org.cubexmc.statecharge.StateChargePlugin
 import org.cubexmc.statecharge.model.StateSpec
 import org.cubexmc.statecharge.service.ToggleResult
 
 class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecutor, TabCompleter {
+    private val help = CommandGuideView(GUIDE, GUIDE_KEYS) { _, key, placeholders ->
+        plugin.lang().command(key, placeholders)
+    }
 
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         if (args.isEmpty()) {
@@ -20,12 +27,12 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
             if (sender is Player && sender.hasPermission(USE_PERMISSION)) {
                 plugin.shop().open(sender)
             } else {
-                sendHelp(sender)
+                sendHelp(sender, args)
             }
             return true
         }
         when (args[0].lowercase()) {
-            "help" -> sendHelp(sender)
+            "help" -> sendHelp(sender, args)
             "gui", "shop" -> gui(sender)
             "list" -> list(sender)
             "status" -> status(sender)
@@ -34,18 +41,19 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
             "off" -> switch(sender, args, on = false)
             "guard" -> guard(sender, args)
             "admin" -> admin(sender, args)
-            else -> sendHelp(sender)
+            else -> help.sendUnknown(sender, args.toList())
         }
         return true
     }
 
     // ---- 玩家命令 ----
 
-    private fun sendHelp(sender: CommandSender) {
-        if (!requirePermission(sender, USE_PERMISSION)) {
+    private fun sendHelp(sender: CommandSender, args: Array<String>) {
+        if (GUIDE.visibleTo(sender).isEmpty()) {
+            requirePermission(sender, USE_PERMISSION)
             return
         }
-        sender.sendMessage(plugin.lang().message("help"))
+        help.sendHelp(sender, args.drop(1))
     }
 
     private fun gui(sender: CommandSender) {
@@ -119,7 +127,7 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
         }
         val player = requirePlayer(sender) ?: return
         if (args.size < 2) {
-            sender.sendMessage(plugin.lang().ui("usage-toggle"))
+            help.sendUsage(sender, args.toList())
             return
         }
         report(player, plugin.states().toggle(player, args[1].lowercase()), args[1])
@@ -131,7 +139,7 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
         }
         val player = requirePlayer(sender) ?: return
         if (args.size < 2) {
-            sender.sendMessage(plugin.lang().ui(if (on) "usage-on" else "usage-off"))
+            help.sendUsage(sender, args.toList())
             return
         }
         val stateId = args[1].lowercase()
@@ -166,7 +174,7 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
                     mapOf("amount" to plugin.economy().format(plugin.states().guardOf(player.uniqueId))),
                 ),
             )
-            sender.sendMessage(plugin.lang().ui("usage-guard"))
+            help.sendUsage(sender, args.toList())
             return
         }
         if (args[1].equals("off", ignoreCase = true) || args[1].equals("reset", ignoreCase = true)) {
@@ -217,28 +225,24 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
     // ---- 管理员 ----
 
     private fun admin(sender: CommandSender, args: Array<String>) {
+        if (!hasAnyAdminPermission(sender)) {
+            requirePermission(sender, ADMIN_PERMISSION)
+            return
+        }
         if (args.size < 2) {
-            if (!hasAnyAdminPermission(sender)) {
-                requirePermission(sender, ADMIN_PERMISSION)
-                return
-            }
-            sender.sendMessage(plugin.lang().ui("usage-admin-off"))
-            sender.sendMessage(plugin.lang().ui("usage-admin-reload"))
+            help.sendUsage(sender, args.toList())
             return
         }
         when (args[1].lowercase()) {
             "off", "clear" -> if (requirePermission(sender, ADMIN_OFF_PERMISSION)) adminOff(sender, args)
             "reload" -> if (requirePermission(sender, ADMIN_RELOAD_PERMISSION)) adminReload(sender)
-            else -> {
-                sender.sendMessage(plugin.lang().ui("usage-admin-off"))
-                sender.sendMessage(plugin.lang().ui("usage-admin-reload"))
-            }
+            else -> help.sendUnknown(sender, args.toList())
         }
     }
 
     private fun adminOff(sender: CommandSender, args: Array<String>) {
         if (args.size < 3) {
-            sender.sendMessage(plugin.lang().ui("usage-admin-off"))
+            help.sendUsage(sender, args.toList())
             return
         }
         // 关闭状态要移除实体效果,只能对在线玩家做。
@@ -283,13 +287,15 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
         alias: String,
         args: Array<String>,
     ): List<String>? {
-        if (args.size <= 1) {
-            val subs = SUBCOMMANDS.filter {
-                if (it == "admin") hasAnyAdminPermission(sender) else sender.hasPermission(permissionFor(it))
-            }
-            return CubexCommandSuggestions.root(args, subs)
-        }
+        val commands = GUIDE.literals(sender)
+        CubexCommandSuggestions.root(args, if (commands.isEmpty()) commands else listOf("help") + commands)?.let { return it }
         val sub = args[0].lowercase()
+        if (args.size == 2 && sub == "help") {
+            return CubexCommandSuggestions.matching(commands, args[1])
+        }
+        if (sub !in commands) {
+            return emptyList()
+        }
         if (args.size == 2 && sub in STATE_SUBCOMMANDS) {
             return CubexCommandSuggestions.matching(plugin.definitions().purchasable().map { it.id() }, args[1])
         }
@@ -298,16 +304,15 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
         }
         if (sub == "admin") {
             if (args.size == 2) {
-                val options = buildList {
-                    if (sender.hasPermission(ADMIN_OFF_PERMISSION)) add("off")
-                    if (sender.hasPermission(ADMIN_RELOAD_PERMISSION)) add("reload")
-                }
-                return CubexCommandSuggestions.matching(options, args[1])
+                return CubexCommandSuggestions.matching(GUIDE.literals(sender, listOf(sub)), args[1])
             }
-            if (args.size == 3 && sender.hasPermission(ADMIN_OFF_PERMISSION) && args[1].lowercase() in setOf("off", "clear")) {
+            if (!sender.hasPermission(ADMIN_OFF_PERMISSION) || args[1].lowercase() !in setOf("off", "clear")) {
+                return emptyList()
+            }
+            if (args.size == 3) {
                 return CubexCommandSuggestions.matching(Bukkit.getOnlinePlayers().map { it.name }, args[2])
             }
-            if (args.size == 4 && args[1].lowercase() in setOf("off", "clear")) {
+            if (args.size == 4) {
                 return CubexCommandSuggestions.matching(plugin.definitions().all().map { it.id() }, args[3])
             }
         }
@@ -334,8 +339,6 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
 
     private fun displayOf(spec: StateSpec?, fallback: String): String = spec?.display() ?: fallback
 
-    private fun permissionFor(sub: String): String = if (sub == "admin") ADMIN_PERMISSION else USE_PERMISSION
-
     private fun hasAnyAdminPermission(sender: CommandSender): Boolean =
         sender.hasPermission(ADMIN_PERMISSION) || sender.hasPermission(ADMIN_OFF_PERMISSION) ||
             sender.hasPermission(ADMIN_RELOAD_PERMISSION)
@@ -353,7 +356,28 @@ class StateChargeCommand(private val plugin: StateChargePlugin) : CommandExecuto
         const val ADMIN_OFF_PERMISSION = "statecharge.admin.off"
         const val ADMIN_RELOAD_PERMISSION = "statecharge.admin.reload"
 
-        val SUBCOMMANDS = listOf("help", "gui", "list", "status", "toggle", "on", "off", "guard", "admin")
+        val GUIDE_KEYS = CommandGuideKeys(
+            header = "header",
+            unknown = "unknown",
+            didYouMean = "did-you-mean",
+            usage = "usage",
+            clickHint = "click-hint",
+            page = "page",
+        )
+        val GUIDE = CommandGuide(
+            "sc",
+            listOf(
+                CommandTopic("gui", "help.gui", USE_PERMISSION),
+                CommandTopic("list", "help.list", USE_PERMISSION),
+                CommandTopic("status", "help.status", USE_PERMISSION),
+                CommandTopic("toggle", "help.toggle", USE_PERMISSION, takesArguments = true),
+                CommandTopic("on", "help.turn-on", USE_PERMISSION, takesArguments = true),
+                CommandTopic("off", "help.turn-off", USE_PERMISSION, takesArguments = true),
+                CommandTopic("guard", "help.guard", USE_PERMISSION, takesArguments = true),
+                CommandTopic("admin off", "help.admin-off", ADMIN_OFF_PERMISSION, takesArguments = true),
+                CommandTopic("admin reload", "help.admin-reload", ADMIN_RELOAD_PERMISSION),
+            ),
+        )
         val STATE_SUBCOMMANDS = setOf("toggle", "on", "off")
     }
 }

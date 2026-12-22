@@ -107,7 +107,44 @@ class StateChargePlugin : CubexPlugin() {
     }
 
     override fun disablePlugin() {
-        suspendOnlineEffectsForDisable()
+        runDisableCleanup()
+    }
+
+    /**
+     * 半初始化关闭:enablePlugin 可能在任何一步 abort —— 最常见的是 Vault 在、
+     * 但经济 provider 缺席(此时 service/scheduler 还没构造)。Bukkit 在启用失败后
+     * 仍会调用 onDisable,若这里无条件访问 [states]/[scheduler] 会抛
+     * `IllegalStateException: service not initialized`,把一次有意的启动中止放大成
+     * 关闭阶段的二次 SEVERE("Failed during plugin disable")。
+     *
+     * 所以按**实际初始化状态**清理:service/scheduler 都不存在时没有需要暂停的在线效果。
+     * internal 是给 [org.cubexmc.statecharge.StateChargePluginLifecycleTest] 的测试缝,
+     * `disablePlugin` 本身保持 protected。
+     */
+    internal fun runDisableCleanup() {
+        val activeService = service ?: return
+        val activeScheduler = cubexScheduler ?: return
+        val players = Bukkit.getOnlinePlayers().toList()
+        if (!activeScheduler.isFolia) {
+            players.forEach(activeService::suspendAll)
+            return
+        }
+        val completed = CountDownLatch(players.size)
+        for (player in players) {
+            activeScheduler.runAtEntity(player, Runnable {
+                try {
+                    activeService.suspendAll(player)
+                } finally {
+                    completed.countDown()
+                }
+            })
+        }
+        if (!completed.await(DISABLE_EFFECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            log().warn(
+                "Timed out waiting for ${completed.count} Folia player effect cleanup task(s); " +
+                    "their persisted leases will be recovered on the next enable.",
+            )
+        }
     }
 
     /**
@@ -278,30 +315,6 @@ class StateChargePlugin : CubexPlugin() {
                 log().warn("StateCharge flush failed: ${ex.message}")
             }
         }, intervalSeconds * 20L, intervalSeconds * 20L)
-    }
-
-    private fun suspendOnlineEffectsForDisable() {
-        val players = Bukkit.getOnlinePlayers().toList()
-        if (!scheduler().isFolia) {
-            players.forEach(states()::suspendAll)
-            return
-        }
-        val completed = CountDownLatch(players.size)
-        for (player in players) {
-            scheduler().runAtEntity(player, Runnable {
-                try {
-                    states().suspendAll(player)
-                } finally {
-                    completed.countDown()
-                }
-            })
-        }
-        if (!completed.await(DISABLE_EFFECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            log().warn(
-                "Timed out waiting for ${completed.count} Folia player effect cleanup task(s); " +
-                    "their persisted leases will be recovered on the next enable.",
-            )
-        }
     }
 
     private companion object {

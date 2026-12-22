@@ -7,13 +7,6 @@ prefix: "<gradient:#FFC24B:#FF8A00>StateCharge</gradient> <dark_gray>»</dark_gr
 messages:
   no-permission: "<prefix><red>You do not have permission to use this command.</red>"
   player-only: "<prefix><red>This command can only be run by a player.</red>"
-  help: |-
-    <prefix><gold>StateCharge</gold> <gray>— player states billed by uptime</gray>
-    <gray>/sc</gray> <dark_gray>open the shop (toggle states)</dark_gray>
-    <gray>/sc list</gray> <dark_gray>list every state and its rate</dark_gray>
-    <gray>/sc status</gray> <dark_gray>your active states and balance guard</dark_gray>
-    <gray>/sc toggle <state></gray> <dark_gray>turn a state on or off</dark_gray>
-    <gray>/sc guard <amount|off></gray> <dark_gray>set your balance guard</dark_gray>
 
   toggle-on: "<prefix><green>Enabled <white><state></white>.</green><gray> You are billed until you turn it off.</gray>"
   toggle-off: "<prefix><yellow>Disabled <white><state></white>.</yellow><gray> Charged <white><price></white> in total.</gray>"
@@ -40,6 +33,25 @@ messages:
   admin-reload-success: "<prefix><green>Reload complete.</green>"
   admin-reload-failed: "<prefix><red>Reload failed at stage: <stage>. See the console log.</red>"
 
+# /sc help and usage hints. Lines follow the viewer's permissions; clicking one fills in the command.
+commands:
+  header: "<prefix><gold>StateCharge</gold> <gray>— player states billed by uptime</gray>"
+  help:
+    gui: "<yellow>/sc gui</yellow> <gray>- open the shop (plain /sc works too)</gray>"
+    list: "<yellow>/sc list</yellow> <gray>- list every state and its rate</gray>"
+    status: "<yellow>/sc status</yellow> <gray>- your active states and balance guard</gray>"
+    toggle: "<yellow>/sc toggle \\<state></yellow> <gray>- turn a state on or off</gray>"
+    turn-on: "<yellow>/sc on \\<state></yellow> <gray>- turn a state on</gray>"
+    turn-off: "<yellow>/sc off \\<state></yellow> <gray>- turn a state off</gray>"
+    guard: "<yellow>/sc guard \\<amount|off></yellow> <gray>- switch paid states off below this balance; off restores the default</gray>"
+    admin-off: "<yellow>/sc admin off \\<player> [state]</yellow> <gray>- turn off an online player's states (all when omitted)</gray>"
+    admin-reload: "<yellow>/sc admin reload</yellow> <gray>- reload config, language and state data</gray>"
+  unknown: "<prefix><red>Unknown subcommand: <white><input></white></red>"
+  did-you-mean: "<gray>Did you mean: <yellow><command></yellow> <dark_gray>(click to fill in)</dark_gray></gray>"
+  usage: "<prefix><red>Missing or invalid arguments. Usage:</red>"
+  click-hint: "<gray>Click to fill in <yellow><command></yellow></gray>"
+  page: "<gray>Page <white><page></white>/<white><pages></white> · <yellow>click for the next page</yellow> <dark_gray>(<command>)</dark_gray></gray>"
+
 ui:
   list-header: "<prefix><gold>Available states:</gold>"
   list-line: "<prefix><dark_gray> - </dark_gray><yellow><id></yellow> <white><state></white><dark_gray>: </dark_gray><gold><price></gold><dark_gray> / </dark_gray><gray><duration></gray>"
@@ -49,13 +61,6 @@ ui:
   status-line: "<prefix><dark_gray> - </dark_gray><white><state></white><dark_gray> · </dark_gray><gold><price></gold><dark_gray> / </dark_gray><gray><duration></gray>"
   status-empty: "<prefix><gray>You have no active states. Use /sc to open the shop.</gray>"
   status-guard: "<prefix><gray>Balance guard: <white><amount></white></gray>"
-
-  usage-toggle: "<gray>Usage: /sc toggle <state></gray>"
-  usage-on: "<gray>Usage: /sc on <state></gray>"
-  usage-off: "<gray>Usage: /sc off <state></gray>"
-  usage-guard: "<gray>Usage: /sc guard <amount|off></gray>"
-  usage-admin-off: "<gray>Usage: /sc admin off <player> [state]</gray>"
-  usage-admin-reload: "<gray>Usage: /sc admin reload</gray>"
 
   # Duration unit labels used by durationText (e.g. "1h 30m").
   time-day: "d"

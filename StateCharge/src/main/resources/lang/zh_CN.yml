@@ -7,13 +7,6 @@ prefix: "<gradient:#FFC24B:#FF8A00>StateCharge</gradient> <dark_gray>»</dark_gr
 messages:
   no-permission: "<prefix><red>你没有权限使用这个命令。</red>"
   player-only: "<prefix><red>该命令只能由玩家执行。</red>"
-  help: |-
-    <prefix><gold>StateCharge</gold> <gray>— 按开启时长计费的玩家状态</gray>
-    <gray>/sc</gray> <dark_gray>打开交易页(开关状态)</dark_gray>
-    <gray>/sc list</gray> <dark_gray>查看全部状态与费率</dark_gray>
-    <gray>/sc status</gray> <dark_gray>查看自己开着的状态与余额保险</dark_gray>
-    <gray>/sc toggle <状态></gray> <dark_gray>开/关一个状态</dark_gray>
-    <gray>/sc guard <金额|off></gray> <dark_gray>设置余额保险</dark_gray>
 
   toggle-on: "<prefix><green>已开启 <white><state></white>。</green><gray>关闭前会持续计费。</gray>"
   toggle-off: "<prefix><yellow>已关闭 <white><state></white>。</yellow><gray>本次开启共扣 <white><price></white>。</gray>"
@@ -40,6 +33,25 @@ messages:
   admin-reload-success: "<prefix><green>重载完成。</green>"
   admin-reload-failed: "<prefix><red>重载失败,出错的阶段: <stage>。详见控制台日志。</red>"
 
+# /sc help 与用法提示。每行会按权限显示,玩家点击即可填入命令。
+commands:
+  header: "<prefix><gold>StateCharge</gold> <gray>— 按开启时长计费的玩家状态</gray>"
+  help:
+    gui: "<yellow>/sc gui</yellow> <gray>- 打开交易页(直接输入 /sc 也可以)</gray>"
+    list: "<yellow>/sc list</yellow> <gray>- 查看全部状态与费率</gray>"
+    status: "<yellow>/sc status</yellow> <gray>- 查看自己开着的状态与余额保险</gray>"
+    toggle: "<yellow>/sc toggle \\<状态></yellow> <gray>- 开/关一个状态</gray>"
+    turn-on: "<yellow>/sc on \\<状态></yellow> <gray>- 开启一个状态</gray>"
+    turn-off: "<yellow>/sc off \\<状态></yellow> <gray>- 关闭一个状态</gray>"
+    guard: "<yellow>/sc guard \\<金额|off></yellow> <gray>- 余额低于该金额时自动关闭收费状态;off 恢复默认</gray>"
+    admin-off: "<yellow>/sc admin off \\<玩家> [状态]</yellow> <gray>- 关闭在线玩家的状态(不写状态则全部关闭)</gray>"
+    admin-reload: "<yellow>/sc admin reload</yellow> <gray>- 重新加载配置、语言与状态数据</gray>"
+  unknown: "<prefix><red>未知子命令: <white><input></white></red>"
+  did-you-mean: "<gray>你是不是想输入: <yellow><command></yellow> <dark_gray>(点击填入)</dark_gray></gray>"
+  usage: "<prefix><red>参数不完整或格式不对,正确用法:</red>"
+  click-hint: "<gray>点击填入 <yellow><command></yellow></gray>"
+  page: "<gray>第 <white><page></white>/<white><pages></white> 页 · <yellow>点击翻页</yellow> <dark_gray>(<command>)</dark_gray></gray>"
+
 ui:
   list-header: "<prefix><gold>可用的状态:</gold>"
   list-line: "<prefix><dark_gray> - </dark_gray><yellow><id></yellow> <white><state></white><dark_gray>: </dark_gray><gold><price></gold><dark_gray> / </dark_gray><gray><duration></gray>"
@@ -49,13 +61,6 @@ ui:
   status-line: "<prefix><dark_gray> - </dark_gray><white><state></white><dark_gray> · </dark_gray><gold><price></gold><dark_gray> / </dark_gray><gray><duration></gray>"
   status-empty: "<prefix><gray>你没有开启任何状态。用 /sc 打开交易页。</gray>"
   status-guard: "<prefix><gray>余额保险: <white><amount></white></gray>"
-
-  usage-toggle: "<gray>用法: /sc toggle <状态></gray>"
-  usage-on: "<gray>用法: /sc on <状态></gray>"
-  usage-off: "<gray>用法: /sc off <状态></gray>"
-  usage-guard: "<gray>用法: /sc guard <金额|off></gray>"
-  usage-admin-off: "<gray>用法: /sc admin off <玩家> [状态]</gray>"
-  usage-admin-reload: "<gray>用法: /sc admin reload</gray>"
 
   # 时长单位标签,供 durationText 拼装(例如 "1小时30分")。
   time-day: "天"

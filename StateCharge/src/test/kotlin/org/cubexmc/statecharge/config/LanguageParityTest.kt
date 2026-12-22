@@ -102,6 +102,24 @@ class LanguageParityTest {
     }
 
     @Test
+    fun everyHelpTopicHasALine() {
+        // `on:` / `off:` 不加引号时是 YAML 布尔值,键会变成 "true"/"false",玩家看到的就是裸 key。
+        val topicPattern = Pattern.compile("CommandTopic\\(\"[^\"]*\",\\s*\"([a-z][a-z0-9.-]*)\"")
+        val referenced = TreeSet<String>()
+        for (source in kotlinSources()) {
+            val matcher = topicPattern.matcher(source.first)
+            while (matcher.find()) referenced.add("commands." + matcher.group(1))
+        }
+
+        assertTrue(referenced.isNotEmpty(), "no command topics found; did the table move?")
+        for (locale in LOCALES) {
+            val yaml = load(locale)
+            assertEquals(emptyList<String>(), referenced.filterNot(yaml::isString), locale)
+            assertEquals(referenced, yaml.getConfigurationSection("commands.help")!!.getKeys(false).mapTo(TreeSet()) { "commands.help.$it" }, locale)
+        }
+    }
+
+    @Test
     fun noKotlinSourceEmitsLegacyColourCodes() {
         // 所有玩家可见字符串都经语言文件渲染;Kotlin 里遗留的 "&#RRGGBB" 会原样打给玩家。
         val legacyColour = Pattern.compile("\"[^\"]*&#[0-9A-Fa-f]{6}")
@@ -126,7 +144,7 @@ class LanguageParityTest {
      * 替换占位符,各语言用自己的语言命名它们。
      */
     private fun isCommandSyntax(key: String): Boolean =
-        key.startsWith("ui.usage-") || key == "messages.help"
+        key.startsWith("commands.help.")
 
     private fun placeholders(value: String): Set<String> {
         val found = TreeSet<String>()
