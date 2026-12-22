@@ -9,6 +9,7 @@ public class DefaultMergeOptions private constructor() {
     private var includeSectionsValue = false
     private var warnAboutCommentLossValue = true
     private var failOnErrorValue = false
+    private var preservedSectionsValue: Set<String> = emptySet()
     private var backupFunctionValue: Function<File, File?>? = null
 
     public fun backupBeforeSave(enabled: Boolean): DefaultMergeOptions = apply { backupBeforeSaveValue = enabled }
@@ -20,11 +21,17 @@ public class DefaultMergeOptions private constructor() {
     public fun isIncludeSections(): Boolean = includeSectionsValue
     public fun isWarnAboutCommentLoss(): Boolean = warnAboutCommentLossValue
     public fun failOnError(enabled: Boolean): DefaultMergeOptions = apply { failOnErrorValue = enabled }
+    /** Treat existing sections as explicit allowlists; defaults can still create an absent section. */
+    public fun preserveExistingSections(vararg paths: String): DefaultMergeOptions = apply {
+        require(paths.all { it.isNotBlank() }) { "Preserved section paths must not be blank" }
+        preservedSectionsValue = paths.toSet()
+    }
     public fun backupWith(backup: Function<File, File?>): DefaultMergeOptions = apply {
         backupBeforeSaveValue = true
         backupFunctionValue = backup
     }
     internal fun failOnError(): Boolean = failOnErrorValue
+    internal fun preservedSections(): Set<String> = preservedSectionsValue
     internal fun backupFunction(): Function<File, File?>? = backupFunctionValue
 
     public companion object {

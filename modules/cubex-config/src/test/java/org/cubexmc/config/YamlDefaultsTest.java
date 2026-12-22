@@ -21,6 +21,27 @@ class YamlDefaultsTest {
     Path tempDir;
 
     @Test
+    void explicitAllowlistIncludingEmptySectionIsPreservedButAbsentSectionReceivesDefaults() throws Exception {
+        CubexPlugin plugin = mock(CubexPlugin.class);
+        for (String existing : new String[]{"activities: {pickup: hidden}\n", "activities: {}\n", "unrelated: 1\n"}) {
+            when(plugin.getResource("config.yml")).thenReturn(new ByteArrayInputStream(
+                    "activities: {pickup: full, escape: full}\nmissing: 42\n".getBytes(StandardCharsets.UTF_8)));
+            Path target = tempDir.resolve("config.yml");
+            Files.writeString(target, existing);
+            new YamlDefaults(plugin).mergeResourceIntoDataFile("config.yml", target.toFile(),
+                    DefaultMergeOptions.copyMissingKeys().preserveExistingSections("activities").warnAboutCommentLoss(false));
+            YamlConfiguration merged = YamlConfiguration.loadConfiguration(target.toFile());
+            assertEquals(42, merged.getInt("missing"));
+            if (existing.startsWith("activities:")) {
+                org.junit.jupiter.api.Assertions.assertFalse(merged.isSet("activities.escape"));
+            } else {
+                assertEquals("full", merged.getString("activities.escape"));
+            }
+            if (existing.contains("pickup: hidden")) assertEquals("hidden", merged.getString("activities.pickup"));
+        }
+    }
+
+    @Test
     void corruptYamlIsNeverOverwritten() throws Exception {
         CubexPlugin plugin = mock(CubexPlugin.class);
         when(plugin.getLogger()).thenReturn(Logger.getLogger("YamlDefaultsTest"));

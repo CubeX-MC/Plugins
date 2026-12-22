@@ -23,6 +23,7 @@ include(":cookbook:daily-reward"); project(":cookbook:daily-reward").projectDir 
 include(":cookbook:soulbound-tool"); project(":cookbook:soulbound-tool").projectDir = file("cookbook/soulbound-tool")
 include(":cookbook:rename-menu"); project(":cookbook:rename-menu").projectDir = file("cookbook/rename-menu")
 include(":cookbook:welcome-back"); project(":cookbook:welcome-back").projectDir = file("cookbook/welcome-back")
+include(":cookbook:guided-command"); project(":cookbook:guided-command").projectDir = file("cookbook/guided-command")
 
 // —— 插件子项目(目录原名,原地成为子项目)——
 // 第0阶段先只纳入 BookLite;第1阶段把其余插件逐个加进这个列表。

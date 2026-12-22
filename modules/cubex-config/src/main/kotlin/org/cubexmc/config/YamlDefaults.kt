@@ -38,8 +38,10 @@ public class YamlDefaults(private val plugin: JavaPlugin) {
             inputStream.use { stream ->
                 val defaults = YamlConfiguration.loadConfiguration(InputStreamReader(stream, StandardCharsets.UTF_8))
                 val existing = YamlConfiguration().apply { load(targetFile) }
+                val preservedSections = effectiveOptions.preservedSections().filter(existing::isSet)
                 val addedKeys = ArrayList<String>()
                 for (key in defaults.getKeys(true)) {
+                    if (preservedSections.any { key == it || key.startsWith("$it.") }) continue
                     if (!effectiveOptions.isIncludeSections() && defaults.isConfigurationSection(key)) continue
                     if (!existing.contains(key)) {
                         existing[key] = defaults[key]

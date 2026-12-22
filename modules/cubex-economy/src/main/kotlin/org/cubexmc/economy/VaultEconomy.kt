@@ -270,7 +270,7 @@ public class VaultEconomy @JvmOverloads constructor(
         /** Vault 或经济插件缺席时返回 null;调用方据此决定是降级还是 abortEnable。 */
         @JvmStatic
         public fun hook(plugin: Plugin, logger: CubexLogger): VaultEconomy? {
-            if (plugin.server.pluginManager.getPlugin("Vault") == null) return null
+            if (!plugin.server.pluginManager.isPluginEnabled("Vault")) return null
             val registration = plugin.server.servicesManager.getRegistration(Economy::class.java) ?: return null
             return VaultEconomy(registration.provider, logger)
         }

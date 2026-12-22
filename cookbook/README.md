@@ -15,10 +15,10 @@
 | 03 | [`daily-reward/`](daily-reward) | 外置 | 每日签到：进服自动发奖，24 小时冷却 | `onEvent` · `Cooldown` |
 | 04 | [`soulbound-tool/`](soulbound-tool) | 外置 | 灵魂绑定：给手持物打标记，再扫全身找出别人的绑定物 | `CubexPdc` · `PlayerItems` |
 | 05 | [`rename-menu/`](rename-menu) | 外置 | 改名菜单：箱子界面 → 聊天输入 → 改手持物名字 | `Menu` · `fillEmpty` · `ChatInputState` · `ModernChatBridge` |
+| 06 | [`guided-command/`](guided-command) | 外置 | 会自己解释的命令：一张指令表同时给出帮助、用法提示、打错字纠正和补全 | `CommandGuide` · `CommandGuideView` · `CubexCommandSuggestions` |
 
-每篇的**纯逻辑都抽成了不依赖 Bukkit 的对象**（`DailyReward` / `SoulboundReport` / `NameRules`），
+每篇的**纯逻辑都抽成了不依赖 Bukkit 的对象**（`DailyReward` / `SoulboundReport` / `NameRules` / `KitTexts`），
 单测直接打它，不需要起服务器 —— 这是 cookbook 的写法示范，也是它们不会腐烂的原因。
-| 02 | [`welcome-back/`](welcome-back) | **内嵌模式**（默认）+ `onEvent` 自动绑定监听器 | `cubex-core` |
 
 ## 写一篇新范例
 

@@ -20,6 +20,7 @@ object CubexRelocations {
         "soulbound-tool" to "cookbook.soulboundtool",
         "rename-menu" to "cookbook.renamemenu",
         "welcome-back" to "cookbook.welcomeback",
+        "guided-command" to "cookbook.guidedcommand",
     )
 
     fun libsNamespace(projectName: String): String =
