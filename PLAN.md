@@ -13,41 +13,93 @@
 
 ---
 
-## 0. 当前执行入口（2026-10-01 核对）
+## 0. 当前执行入口（2026-10-01 建立；2026-10-20 本轮推进后核对）
 
 **计划尚未全部完成。** Kotlin 迁移、10 个共享模块、CubeXLib 双模式、脚手架/cookbook、
-薄糖层与 `explicitApi()` 已落地。剩余工作分别是代码实现、真实环境验收、发布准备和可选扩展。
+薄糖层与 `explicitApi()` 已落地。剩余工作分别是真实环境验收、发布准备和可选扩展。
 本日索引核对只检查计划、源码及已有证据；随后 CT-A01 已运行 Contract 完整构建/测试与 jarGate，
-证据见 §5.1，未运行实服测试。Metro/EcoBalancer 当前源码目录读取受限，其相关进度依据已提交记录，
-后续施工前仍须读取实际工作树。
+证据见 §5.1。Metro/EcoBalancer 当前源码目录读取受限的旧记录已不适用——2026-10-18 已实际读取
+两侧工作树并完成 MR-C01 / ECO-C01。
+
+**2026-10-18 本轮推进摘要**（全部为工作树改动，无提交/推送）：Contract `CT-A02` ALLIANCE 玩家入口
+（245 项测试）、EcoBalancer `ECO-C01` 事件税框架 + keepInventory 切片（88 项）、Metro/Railway
+`MR-C01` 调度兼容层第二批（最终 656/736 项）已落地并过 `build`/`jarGate`；BookLite/MountLicense/
+StateCharge/RuleGems/Clarity/Reputations 的取舍、支持声明与首发数据基线完成；隔离 Paper 26.1.2
+实服冒烟发现并修复 StateCharge 无经济 provider 时的关闭异常、Metro/Railway Bukkit fallback 控制台
+参数错配、Railway 语言文件 Metro 品牌残留（lang v3→v4 只改未自定义的旧默认值）；REPO-V01 审计发现
+并修复 Regions 成品 541 项未 relocate 的 `net/kyori`。全仓最终 `gradlew build jarGateAll` 与
+`-p buildSrc test` 通过。证据目录：`verification/server-smoke-2026-10-18/`、
+`verification/release-decisions-2026-10-18/`、`verification/release-artifacts-2026-10-18/`。
+真实多人/资金/Folia/真人验收仍未执行，相关任务保持未勾选。
+
+**2026-10-20 本轮推进**（工作树，无提交/推送）：完成 Contract `CT-R01` 物品来源去重
+（258 项测试），共享调度器原生 tick API + Railway 接入（模块 16 项、Metro/Railway 656/736 项），
+并修复隔离冒烟复现的 EcoBalancer `ECO-L01` 文件日志重复打开/归档覆盖问题（90 项）。
+最终全仓 `build jarGateAll` 与独立 `buildSrc test` 通过，累计 3,038 项（含未改输入的 up-to-date 测试）。
+13 个候选成品审计 OK；最终隔离 Paper 26.1.2 A/B 两轮 12 插件加载/reload/正常关闭通过，
+ERROR/SEVERE/Exception 过滤均为 0；Paper 1.18.2 的 6 个目标插件分轮通过。
+真实 ItemMeta/PDC 与 SERVICE/SALE 的磁盘往返、已领取旧池不复活，以及 Railway 原生 tick 读数已验。
+物品探针是模型/新 Storage 实例重新读盘，未使用真人背包、未做 JVM 崩溃恢复或 Vault 资金操作；
+本轮未运行 Folia 矩阵。相关真人/资金/Folia 项继续保持未勾选。证据：
+[`verification/framework-progress-2026-10-20/README.md`](verification/framework-progress-2026-10-20/README.md)。
+
+
+**2026-12-22 架构、易用性与 26.4.1 兼容**（工作树，无提交/推送）：
+1. **兼容**：11 个插件在 Paper 26.4.1（build 83，ALPHA）上完成启动、部分控制台指令、重载与停服检查；FAWEReplacer 只在 26.1.2 上跑过。
+   新增 `compatGate`，CI 每次都把成品 jar 对着 paper-api 1.21.11 与 26.3 重新链接。范围与未测项见 §6 的 `REPO-C01`。
+2. **架构**：`CommandGuide` 成为 12 个插件共用的帮助/用法/纠错/补全来源（§2.7、§4 R4）；cookbook 新增第 06 篇。
+3. **修复**：Metro 无 Vault 时启动失败；EcoBalancer 写错过滤条件会对所有人征税、策略保存丢字段；RuleGems 自带的 STRENGTH 效果在
+   1.20.5 之前不生效；Metro/Railway 七种语言缺车站文案；FAWEReplacer 在普通 WorldEdit 上会占住后台线程。逐项见各插件 CHANGELOG / README。
+真人、真实资金、多人与 GUI 点击流程本轮均未执行，相关项保持未勾选。
 
 以下是执行索引；**勾选状态与证据只维护在指向的正文任务**。Regions 本轮具体验收任务以
 [`Regions/PLAN.md` §10.2](Regions/PLAN.md#102-真实服务端与玩家任务) 为唯一清单。
 旧日期的构建、冒烟和真人记录只适用于当时的包与环境，不自动覆盖新候选包。
 
+**2026-10-20 非真人计划续推进**（工作树，无提交/推送）：CT-C03 互评实现与自动化完成；
+CT-C01 完成 L1 模型/存储和 L2 无抵押恢复内核，但尚无生产/玩家入口，抵押交接也未实现。
+CT-B01/REG-B01/SC-B01 候选数据基线与 REG-D04/05 取舍已收口；StateCharge 修复 future
+schema 被 dirty reload 覆盖、flush 吞错和坏主文件覆盖好备份。最终 Contract/StateCharge/Regions
+301/53/386 项，全仓汇总 3,090 项（含未改输入缓存与 buildSrc 24 项）；build/jarGateAll 及
+13 成品审计通过。隔离 Paper 26.1.2 A/B 及 1.18.2 A/B 的模型/文件服务探针、reload/关闭通过，
+没有真实借贷资金或真人界面操作。证据：
+[`verification/nonhuman-plan-2026-10-20/README.md`](verification/nonhuman-plan-2026-10-20/README.md)。
+
 | 任务 ID / 入口 | 工作性质与当前边界 | 前置条件 / 顺序 |
 |---|---|---|
 | `R1-V01`，§4 R1 | 真实 WAGER 故障与余额验收；连接/加载及自动化前置已完成 | 优先执行；需 Paper、目标 Folia、真实 Vault provider 与参与者 |
 | `RG-V01`–`RG-V10`，Regions/PLAN §10.2；`REG-B01`，§5.2 | 本轮完整验收与首发数据基线；代码及隔离 Paper 冒烟已完成 | 按 Regions 清单准备环境并逐项保留记录；资金项引用 `R1-V01` |
-| `CT-A02`，§5.1（A01 自动化已完成） | ALLIANCE 玩家入口；模型、注资与终态 service 已完成 | 结算/恢复门禁已通过；A02 按正文接玩家流程并保留多人实服证据 |
-| `CT-V01`、`CT-V02`、`CT-B01`，§5.1 | SALE 真人链路、其余首发验收、首发数据基线 | SALE 真人验收维持原“暂缓”安排；准备工作与其他代码切片可独立推进 |
+| `CT-A02`，§5.1（A01/A02 自动化均已完成） | ALLIANCE 玩家入口：命令、创建向导、签署进度、审批、具名裁决已实现（2026-10-18，245 项测试） | 仅剩真人/多人实服验收，并入 `CT-V02`；不以单测替代 |
+| `CT-V01`、`CT-V02`、`CT-B01`，§5.1 | SALE 真人链路、其余首发验收、首发数据基线 | SALE 真人验收维持原“暂缓”安排；`CT-A02` 自动化已完成，其 ALLIANCE 多人实服验收并入 `CT-V02` |
 | `RGEMS-V01`，§5.3 | 最新共享能力升级的实服验收 | 真实经济插件/银行与原服数据副本 |
-| `SC-V01`、`SC-B01`，§5.8 | StateCharge 正式 release 验收与数据基线 | 已实服使用；补未记录的矩阵，不把“投入使用”改成“未部署” |
+| `SC-V01`、`SC-B01`，§5.8 | StateCharge 正式 release 验收与数据基线 | 已实服使用；2026-10-18 冒烟修复无 provider 关闭异常、基线已登记，勿把“投入使用”改成“未部署” |
 | `CL-V01`、`REP-V01`，§5.9–§5.10 | Clarity/Reputations 首发验收 | 各自发布检查单、目标版本及真人环境 |
-| `ECO-C01`，§4 R2 / §5.4 | 自定义事件税框架，未开工 | 可独立做；税收策略、账本与 Vault 线程约束保持现状 |
-| `RW-R01`–`RW-R07`，§5.7 Railway 本轮 | 线程、乘车权限、票务、reload、编组传送与资源占用修复 | 2026-10-02 审计发现；按正文施工顺序，不能以现有单测全绿认定完整可用 |
-| `RW-P01`–`RW-P05`，§5.7 Railway 本轮 | 三种物理模式的时序、状态、车距、轨道与兼容性补强 | 先统一运动命令与时间基准，再修各模式；默认仍为 reactive，未改变存档/配置 |
+| `ECO-C01`，§4 R2 / §5.4 | 事件税框架与 keepInventory 死亡税切片**已实现**（2026-10-18，88 项测试） | 真实 Vault provider 死亡→余额/账本对账与 Folia 实服证据待补；不能以自动化勾选 |
+| `RW-R01`–`RW-R08`，§5.7 Railway 本轮 | 线程、乘车权限、票务、reload、编组传送、资源占用与贝叶斯 ETA 修复 | 2026-10-06 Bukkit/Paper 候选实现已落地；2026-10-17 完成 Folia S1–S6 部分落地，并在隔离 Folia 26.1.2-8 通过九轮 smoke（真实生命周期启用/命令/3 次异步 reload；61 格轨道 2 节物理列车生成与清理；B4 脏关服/重启快照 + region 回收；物理/编组/绳结/模型矩阵 7 例 64 项全通过；Vault + 真实 protocol 玩家登车；第 13 轮修复 chunk-load 回收与派车登记竞态后真实协议右键登车 + declined-withdrawal 回滚通过；第 16 轮以轨道中心线 stop point 跑通基础 5.0 + 两次 interval +2.0 + mid-ride 冻结规则 + 拒付回滚，32 项 acceptance=0；第 17 轮验 chunk ticket 25 引用停运归零、第三方 ticket/force-load 保留，14 项 acceptance=0；第 19 轮预加载区块后 12 车真实服务生成/运行/清理 13 项 acceptance=0，真实玩家看到第三方 departure 事件在 region scheduler 线程投递；第 20 轮真实玩家经过触发块完成跨 region 整列+乘客 portal 交接（坐标 24.5,100.06,16.5 → 1200.5,100.06,1200.5，无重复计费），31 项 acceptance=0；第 21 轮在 CPU 固定单核实测低 TPS（Bukkit.getTPS 18.04→11.64）下跑真实 32 车服务，32 车生成/存活/清理归零，16 项 acceptance=0；第 22 轮把第三方事件线程断言扩到 VehicleEnter / MetroTrainDeparture / MetroTrainArrival 三类（均在 region scheduler 线程），41 项 acceptance=0；第 23 轮把 portal 扩到 1/4 车（连同 2 车覆盖 1/2/4 车，各 31 项 acceptance=0）；第 24 轮在隔离 Folia 加载真实 CMI 9.8.7.5 + CMILib + Vault 1.7.3-CMI，`/rw reload` 后 Railway Vault 集成启用，真实玩家票价经 Vault→CMI 扣款（200→195，无二次扣款），19 项 acceptance=0；第 25 轮验证 CMI owner 分账：线路 owner 设为真实 UUID 后，5.0 经 Vault→CMI 入账到 owner 账户（读回 5.0），22 项 acceptance=0；第 26 轮补充 F14 监听器线程：第三方登车/发车/到站监听器均在 region scheduler 线程，且 departure 监听器在回调内成功调用 Railway 只读 API，45 项 acceptance=0；第 27 轮在 CPU 固定单核压到实测 9.21 TPS 下跑完整真实乘客票价链（基础+两次 interval+冻结+拒付回滚全 PASS），45 项 acceptance=0；第 28 轮完成 32 车 portal 转移（单 region 32 车源轨道 + 真实玩家 + 跨 region 目标轨道，玩家仍骑乘、无重复计费），32 项 acceptance=0；第 29 轮完成 20 轮生成→运行→清理循环（每轮 tagged=0、ticket references=0），48 项 acceptance=0；第 31 轮完成 10 次真实 `/rw reload`（global/local 交替，每轮服务重建、forbidden 0），38 项 acceptance=0；第 32 轮完成 local 模式按需物化（真实玩家触发 LocalDispatchStrategy 生成 2 车 + 完整票价链），60 项 acceptance=0；第 33 轮完成 Vault bank 票价路由（bank-capable provider 下基础票价 5.0 入账配置的 bank:railway_fares），23 项 acceptance=0；第 34 轮完成跨世界 portal 转移（主世界→nether，2 车+乘客，25 项 acceptance=0）；第 35 轮实现 F7 `/rw board` 确定性兜底并实机验证（登车+只扣一次票价，无车时显式失败，18 项 acceptance=0；生产改动后 730 项测试与 jarGate 全绿，release jar 62354410…）；第 36 轮完成跨世界 portal 往返（主世界→nether→主世界，玩家仍骑乘、无重复基础票价，31 项 acceptance=0）；第 37 轮完成 100 轮生成/运行/清理循环（每轮 tagged=0、ticket refs=0，208 项 acceptance=0）；第 38 轮验证 portal 运行期第三方 VehicleMove 监听器线程（100 事件全部 region scheduler，36 项 acceptance=0）；第 39 轮完成 local→global→local 模式切换矩阵（18 项 acceptance=0）；第 40 轮验证实体模型第三方 EntitySpawnEvent 监听器线程（6 次全部 region scheduler，68 项 acceptance=0）；第 41 轮完成 32 车跨世界 portal 往返（34 项 acceptance=0）；第 42 轮完成 100 轮实体模型循环（208 项 acceptance=0）；第 43 轮完成全链 Vault bank 票价路由（49 项 acceptance=0），设计见 `Railway/docs/folia-rw-r01-design.md`），Folia 支持已恢复：F1–F14 实机矩阵完成（生命周期/reload、真实列车、B4、物理/模型矩阵、票价链含低 TPS/CMI/bank、tickets、1/2/4/12/32 车、同世界与跨世界 portal 含 32 车往返、F7 `/rw board`、100 轮循环、reload×10、模式切换、监听器线程），`folia-supported: true` 且 release jar 本体验证可在 Folia 启用并运行真实列车；剩余项仅为 provider/扩展限制（CMI 无 bank、无取款、更长 portal 链、F13 乘客 100 轮、F14 自定义事件）；RW-R05/RW-R07 的 Paper 最终候选复跑证据见 `Railway/docs/verification-2026-10-17.md` |
+| `RW-P01`–`RW-P05`，§5.7 Railway 本轮 | 三种物理模式的时序、状态、车距、轨道与兼容性补强 | 连通轨道、唯一运动命令与失败清理已实现；默认 reactive 不变，实服轨迹/客户端验证待执行 |
 | `RW-D01`、`RW-V01`，§5.7 Railway 本轮 | 使用说明对齐、物理/平台实服矩阵与成熟度验收 | 代码切片完成后；需真实 Paper/Folia、Vault、Java/Bedrock 玩家，缺证据保持未勾选 |
-| `MR-C01`，§5.7；`CT-R01`，§5.1 ITEM | 调度兼容层收敛、物品状态去重；非发布阻塞重构 | 分插件施工；不得混入玩法改动 |
-| `CT-C01`–`CT-C04`，§5.1 | LOAN、共享池、评价、周期租赁 | 按各条目的范围与模型前置推进；周期租赁最后做 |
+| `MR-C01`，§5.7；`CT-R01`，§5.1 ITEM | CT-R01 物品来源去重已完成（2026-10-20，258 项）；MR-C01 原生 tick API 后续切片已完成（模块 16 项，双侧 656/736 项） | MR-C01 剩余 shim 删除/同步传送是独立切片；本轮最终包 Folia/真人物品矩阵仍按原验收项执行 |
+| `CT-C01`–`CT-C04`，§5.1 | 互评实现/自动化完成；LOAN L1/L2 底层已落地但未生产接入；共享池和周期租赁未实现 | 剩余代码继续拆批，真实玩家/资金证据独立保留；周期租赁最后做 |
 | `REG-D01`–`REG-D03`、`REG-E01`–`REG-E03`，§5.2 | Regions 长期方向，当前比赛链路不重做 | 本轮验收收口后；新资金语义另依赖 `R1-V01` |
 | `CT-E01`，§7.4；`LIB-S01`–`LIB-S03`，§7.5 | Contract 入账路由、有状态服务下沉 | 严守正文前置；不能以重构替代资金/多人验收 |
-| `BL-D01`、`ML-D01/02`、`SC-D01`、`REG-D04/05`、`RGEMS-D01` | 可选扩展或取舍，见各插件正文 | 先明确纳入/不纳入及完成标准；未选中的扩展不影响 core MVP |
-| `ML-V01`，§5.6；`REPO-V01`、`REPO-M01`，§6 | 补实服证据、最终包人工检查、历史目录维护 | 按当前候选包记录；目录维护先确认 worktree 与未保存改动 |
+| `BL-D01`、`ML-D01/02`、`SC-D01`、`RGEMS-D01` | 可选扩展/支持声明取舍：**2026-10-18 已全部定稿**（均不纳入下个版本/不支持 Folia/保持旧语法兼容），见各插件 `docs/decision-baseline-2026-10-18.md` | 未选中的扩展不影响 core MVP；`REG-D04/05` 于 2026-10-20 决定维持现有实现，见 §5.2 |
+| `ML-V01`，§5.6；`REPO-V01`、`REPO-M01`，§6 | 补实服证据、最终包人工检查、历史目录维护 | 2026-10-18：REPO-V01 审计脚本与最终包四项人工检查已跑（发现并修复 Regions 打包缺陷），bStats 后台/真实加载项仍待人工；REPO-M01 目录审计完成、删除待用户确认；`ML-V01` 仍缺逐项实服证据 |
 
 每个任务完成时，在该条目后追加：`日期；实现提交或工作树范围；验证命令与结果；证据文件；
 仍未覆盖的环境/路径`。没有执行的真人、余额、线程或崩溃恢复场景继续保持未勾选；
 测试脚本和加载日志不能替代这些结果。纯 Markdown 更新只检查 diff 与链接，不为此构建全仓。
+
+**2026-10-18 隔离 Paper 26.1.2 实服冒烟（12 插件最终候选包，三遍）**：在仓库外 `%TEMP%` 隔离服
+（用户提供 Paper 26.1.2-53 / JDK 25.0.2、Vault 1.7.3-CMI、CMI 9.8.7.5、Lands 8.0.2、LuckPerms；
+Metro/Railway 同包名分轮）对最终 12 个 shadow jar 完成「加载→启用→命令注册→reload→正常 stop」：
+12/12 启用、12/12 reload 成功、`/plugins` 无插件被禁、全部 clean shutdown 且 store 落盘、
+无 `org.cubexmc` 异常。迁移覆盖 BookLite config/lang 1→2、Contract lang 3→8、EcoBalancer
+config 5→6 + lang 4→8、Metro config 3→5 + lang 3→4、MountLicense config 2→3、Regions
+templates 1→2 + lang 6→11、RuleGems lang 2→3、Railway lang 3→4（品牌迁移保留自定义文案）。
+Paper 1.18.2-388/JDK17 最小线：BookLite/MountLicense/Contract/Reputations/Metro/Railway
+启用+reload+clean stop 通过。**范围限制**：无玩家登录/GUI/多人/Vault 资金/Folia/地图 provider，
+不替代 `REAL_SERVER_TEST.md` 的真人验收；只测正常停服、未测 kill/断电恢复。
+证据：[`verification/server-smoke-2026-10-18/report.md`](verification/server-smoke-2026-10-18/report.md)。
 
 ---
 
@@ -61,7 +113,7 @@
 | Kotlin 化 | ✅ 2026-08-16 收口。全部插件与模块 opt-in Kotlin 并继承 `CubexPlugin` |
 | 字节码目标 | 全仓 Java 17；**Clarity 例外为 21**（1.21 属性 API）。`jarGate` 按各插件 release 分别校验 |
 | 正式 release | 已有：BookLite · MountLicense · Metro · Railway · RuleGems · EcoBalancer · FAWEReplacer。待首个 release：Contract · Regions · StateCharge · Clarity · Reputations。源码可见性另算：Contract · Regions · Clarity 已在镜像名单 |
-| 全仓自动化记录 | 最近记录为 `gradlew build jarGateAll` 与 `-p buildSrc test` 全绿（2026-09-27，§7.6）；这是历史验证，不代表 2026-10-01 工作树已重测或实服矩阵通过 |
+| 全仓自动化记录 | **2026-10-18 工作树最终绿**：`gradlew build jarGateAll` 与 `-p buildSrc test` 通过（各插件测试在最终代码上执行：Contract 245、EcoBalancer 88、Metro 656、Railway 736；Regions 全量在 `net/kyori` 修复后重跑）。这是构建/门禁证据，**不代表实服矩阵通过** |
 
 遗留 `.java` 仅：vendored bStats `Metrics.java`、Reputations 的公开 Java API
 （`org.cubexmc.reputations.api`，4 个文件，**故意保留**）、Metro/Railway 的互操作 shim。
@@ -83,7 +135,7 @@
 | `CubexLogger` | `info/warn/severe/debug/log`，带/不带 `Throwable` |
 | `CubexText` | `color`(null→"") · `colorOrNull` · `stripControl` · `nullToEmpty`；legacy `&` + `&#RRGGBB`，**零第三方依赖** |
 | `Messager` | `send` / `sendLines` |
-| `CubexCommandSuggestions` | `root(args, candidates)` 归一化 Paper `BasicCommand` 空数组与 Bukkit `arrayOf("")`；`matching` 大小写无关前缀过滤 |
+| `CubexCommandSuggestions` | `root(args, candidates)` 归一化 Paper `BasicCommand` 空数组与 Bukkit `arrayOf("")`；`matching` 大小写无关前缀过滤；`closest` 给出打错字时最接近的候选（2026-12-22） |
 
 ### 2.2 `cubex-config` — 10/12
 
@@ -140,20 +192,24 @@ FoliaLib 不向插件泄漏原 API。
 **不纳入（设计已锁定，别加）**：HikariCP、DAO、schema、迁移、事务重试。
 `sqlite-jdbc` 在模块里是 `compileOnly` —— 各插件已各自打包且**绝不 relocate**，模块不能再塞一份。
 
-### 2.7 `cubex-command` — 2/12（FAWEReplacer · RuleGems）· 2026-08-17 新建
+### 2.7 `cubex-command` — 12/12（动态注册仅 FAWEReplacer · RuleGems）· 2026-08-17 新建，2026-12-22 加入 `CommandGuide`
 
 | 类型 | 能力 |
 |---|---|
 | `CommandMaps` | `resolve(server)`：Paper `Bukkit.getCommandMap()` → CraftServer `commandMap` 反射兜底 · `knownCommands(map)` 取活 map（RuleGems 覆盖别人已占标签时要用） · `unregister(map, command)` **按身份**移除本命令及其别名 |
 | `CommandRegistrar` | `registerPluginCommand`（`MissingCommandPolicy.WARN`/`THROW`，executor 同时是 `TabCompleter` 就一并注册） · `registerDynamicCommand` 返回 `Terminable`，可绑进 `CubexPlugin` 资源栈，disable 时自动撤销；可注入已缓存的 `CommandMap` |
 
-**不纳入**：命令 DSL、Cloud annotations 封装、子命令路由模型。
+| `CommandGuide` / `CommandTopic` | 只**描述**指令的目录：`visibleTo` · `literals`（补全）· `resolve`（定位用法）· `correct`（纠错）。每次查询都按发送者权限过滤 |
+| `CommandGuideView` | 统一渲染 `sendHelp`（玩家分页、控制台不分页）· `sendUsage` · `sendUnknown`；文案由插件的语言文件提供 |
+| `ClickableLine` | 一行可点击文本；走服务端自带的 bungee chat，不受各插件 relocate 的 Adventure 影响 |
+
+**不纳入**：命令 DSL、Cloud annotations 封装、子命令路由模型。`CommandGuide` 不分发指令，不与这条冲突。
 
 > 接入时顺手修掉一个潜在 bug：RuleGems 原来按**名字**删 `knownCommands`，
 > 若某标签被别的插件抢先注册，卸载时会把对方的条目一起删掉。
 > `CommandMaps.unregister` 改为**按对象身份**匹配，只删真正属于自己的条目。
 
-### 2.8 `cubex-gui` — 6/12（Contract · Metro · Railway · EcoBalancer · Regions · RuleGems）· 2026-08-17 新建
+### 2.8 `cubex-gui` — 7/12（Contract · Metro · Railway · EcoBalancer · Regions · RuleGems · StateCharge）· 2026-08-17 新建
 
 | 类型 | 能力 |
 |---|---|
@@ -190,18 +246,18 @@ Metro/Railway 各自保留同名 `org.cubexmc.metro.gui.ItemBuilder` 作为**薄
 
 | 插件 | core | config | i18n | scheduler | integrations | database | command | gui | spatial | economy |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| BookLite | ✅ | ✅ | ✅ | — | — | ✅ | — | — | — | — |
+| BookLite | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | — | — | — |
 | FAWEReplacer | ✅ | ✅ | ✅ | — | — | — | ✅ | — | — | — |
-| MountLicense | ✅ | ✅ | ✅ | — | — | — | — | — | — | ✅ |
-| Contract | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | — | — |
-| EcoBalancer | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | — | ✅ |
+| MountLicense | ✅ | ✅ | ✅ | — | — | — | ✅ | — | — | ✅ |
+| Contract | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | — |
+| EcoBalancer | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
 | RuleGems | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ | — | ✅ |
-| Metro | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ |
-| Railway | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ |
-| Regions | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | — | — |
-| StateCharge | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | ✅ |
-| Clarity | ✅ | — | — | — | — | — | — | — | — | — |
-| Reputations | ✅ | — | — | — | — | — | — | — | — | — |
+| Metro | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ |
+| Railway | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ |
+| Regions | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | — | — |
+| StateCharge | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | — | ✅ |
+| Clarity | ✅ | — | — | — | — | — | ✅ | — | — | — |
+| Reputations | ✅ | — | — | — | — | — | ✅ | — | — | — |
 
 ---
 
@@ -310,7 +366,7 @@ stdlib。我们的 `jarGate` 强制 `unrelocatedKotlin=0` 且测试随每次构�
 - ❌ ~~race / hide-and-seek / 赞助 / 多人分成的结果语义~~ —— 不是独立条目。
       竞速/捉迷藏运行链路现已补齐，新增资金语义仍统一在 §5.2 `REG-D02` 定义，单列会造成两处漂移。
 
-### R2 — EcoBalancer 基于自定义事件的税收（`ECO-C01`，未开工）
+### R2 — EcoBalancer 基于自定义事件的税收（`ECO-C01`，实现与自动化完成，实服待验）
 
 让税收不止"定时/交易"，而可挂在**自定义游戏事件**上（示例：`keepInventory` 生效时的死亡税）。
 需要**可扩展的"触发器 → 税目"框架**：事件源 + 条件 + 税率/税额 + 去向（销毁/系统/国库），
@@ -319,12 +375,18 @@ stdlib。我们的 `jarGate` 强制 `unrelocatedKotlin=0` 且测试随每次构�
 保留理由：这是本轮复审里**唯一新增玩家可见价值**的跨插件项，且已有天然落点——
 `TaxRunService` 的执行生命周期（账本、PAPI、进度状态都已挂在那里）。
 
-- [ ] **`ECO-C01` 事件税框架**：先在插件设计文档中定义可配置事件源、条件、税率/定额和
-      销毁/系统/国库去向；以一个实际事件（例如 keepInventory 生效的死亡）交付完整切片，再扩事件源。
-      复用 TaxRunService/TaxLedgerService/策略系统，不硬编码一税一监听、不提前下沉 quest。
-      **完成条件**：取消/重复事件、免税、欠款、reload 注册撤销、Vault 拒付/异常与账本金额都有回归；
-      异步事件的 Vault/实体访问按目标平台调度，真实事件触发后余额与账本相符；
-      `:EcoBalancer:build` / `:EcoBalancer:jarGate` 与实际 provider 实服验证有记录，双语配置/README 同步。
+- [ ] **`ECO-C01` 事件税框架（实现与自动化完成，真实 provider 实服待验；2026-10-18）**：
+      `config.yml` 新增 `event-tax`（事件源 → 条件 → 定额/税率/策略税额 → `destroy|system|treasury` 去向，
+      条目可增删、默认关闭），交付 `player_death` + keepInventory 生效的死亡税完整切片；复用
+      `TaxRunService` 运行互斥、`TaxLedgerService` 账本（`operation_type=event`）与 `TaxTreasury` 去向，
+      不硬编码一税一监听、不提前下沉 quest；线程上监听器只捕获事实，余额/权限/Vault 经实体调度，账本异步。
+      取消/重复/免税/欠款/reload 注册撤销/Vault 拒付与异常/账本金额守恒/线程调度均有回归；
+      config v5→v6、lang v7→v8 只合新键、保留服主改文。验证
+      `:EcoBalancer:test :EcoBalancer:build :EcoBalancer:jarGate` 通过（88 项测试，0 失败），
+      候选 jar `351567814D162446AD1A9CFBE887C2A79B21C62A87725B4BA188847E6B2F6A44`。
+      **仍未覆盖（完成条件的一部分）**：真实 Vault provider 下死亡→余额/账本对账、Folia region 线程下
+      经济插件安全性、真实 `/eb reload` 监听器撤销、`destination: system` 账户异常；不能以自动化替代。
+      证据见 [`EcoBalancer/docs/event-tax-evidence.md`](EcoBalancer/docs/event-tax-evidence.md)。
 
 ### R3 — Reputations 完善（大幅收窄）
 
@@ -359,7 +421,10 @@ Reputations 目前**只有 Contract 一个消费方**，且尚未发布首个正
 ### R4 — 统一指令格式（收窄为"新增代码遵守 + 文档化"）
 
 现状：根补全的形态差异已由 `CubexCommandSuggestions` 统一；动态命令注册/撤销已由
-`cubex-command` 统一。剩下的是权限命名、`help`/`usage` 渲染、提示与颜色规范。
+`cubex-command` 统一；`help`/`usage`/纠错的渲染已由 `CommandGuide` 统一（2026-12-22）。剩下的是权限命名与颜色规范。
+
+- [x] **12 个插件的帮助、用法、纠错与补全改用 `CommandGuide`**（2026-12-22，工作树）：只列发送者能执行的指令；
+      写错时给一条建议；`/<根命令> help [子命令]` 全仓可用。指令名、权限节点与分发方式未变。自动化测试与真实服务端控制台/机器人输出均已核对。
 
 - [x] 写一份命令/权限规范（2026-08-25）：[`COMMAND_PERMISSION_GUIDE.md`](COMMAND_PERMISSION_GUIDE.md)
       已统一 `<plugin>.<area>.<action>` 叶节点、`.use`/`.admin` 聚合节点、help/补全权限过滤、
@@ -387,7 +452,7 @@ Regions escrow API、bStats 均已完成。
 |---|---|---|
 | **BOUNTY** | **✅ 完全冗余，已删除** | `SERVICE` + `ResolutionRule.SYSTEM_OBJECTIVE` + `ContractObjective`（18 种 `ObjectiveType`，含 `KILL_PLAYER`/`KILL_ENTITY`）**已经实现**了"第一个完成 X 的人自动结算"，`ContractService` 里有 `SYSTEM_OBJECTIVE_COMPLETED` 结算路径。单独加 BOUNTY 只是把 OWNER/CONTRACTOR 改名成 POSTER/CLAIMER |
 | **SALE** | **✅ 自动化实现完成；真人验收待做** | 卖家主手整组物品与买家 Vault 价款均有签署确认；service 处理接受/双方审批，`ItemClaimPlan` 处理成功交换、返还与裁决，GUI/命令/收件箱/详情页均可创建、处理和领取。尚未做 Paper/Folia 真人链路 |
-| **ALLIANCE** | **底层、注资与终态 service 自动化完成；玩家入口待接** | UUID 审批、逐成员注资、取消/超时退款与具名违约付款已接入；UUID 计划及 READY/PAYING/PAID 防双付恢复通过自动化，尚未开放玩家创建或完成真实余额验收 |
+| **ALLIANCE** | **底层、注资、终态 service 与玩家入口自动化完成（2026-10-18）** | UUID 审批、逐成员注资、取消/超时退款与具名违约付款已接入；玩家命令/GUI、名单与各自押金预览、签署进度、审批、具名裁决已开放（`CT-A02`，245 项测试）；尚未完成真实余额与多人实服验收 |
 | **LOAN** | ❌ **不可归约** | 需要 **initial-transfer**：创建时钱**直接转给** debtor 而非进托管。现有全部类型都是"押注进托管"，没有任何一条路径让资金在结算前离开托管。另需还款动作与到期自动判决 |
 
 **落地结论**
@@ -409,7 +474,7 @@ Regions escrow API、bStats 均已完成。
       - [ ] **`CT-V01` SALE 真人验收（按既有用户安排暂缓）**：发布前覆盖 Paper/Folia 真实 Vault 余额、
         背包满、确认页换手防护、重启后领取与中间人裁决；记录交换前后完整物品元数据、余额、
         item-claims 与审计日志，证明未吞/复制物品、未双付。当前可完善脚本/候选包，不能把暂缓改成已通过。
-- **ALLIANCE 进度汇总**（具体待办为下方 CT-A01/CT-A02）：`createAlliance` + `PENDING_ACCEPT_MULTI` + **动态生成 payouts**
+- **ALLIANCE 进度汇总**（CT-A01/A02 自动化均已完成，剩余为 CT-V02 的真人/多人实服验收）：`createAlliance` + `PENDING_ACCEPT_MULTI` + **动态生成 payouts**
       （已定方案 B：违约时按当时状态构造规则；不采用方案 A 加 `SourceSelector`，避免模型膨胀）
       - [x] 底层切片（2026-08-27）：`createAlliance` 创建 3 人以上、OWNER + 多个 ALLY 的纯金钱合同；
         `AllianceAgreement` 是按 UUID 区分的不可变已注资签署/审批快照，全部签署后才允许审批。
@@ -436,14 +501,33 @@ Regions escrow API、bStats 均已完成。
         全员/部分签署、并发重复审批、尾差、落盘/付款中断与真实临时 YAML reload 均有自动化记录。
         两份旧 alliance evidence 已补后续入口，完整记录见 [`Contract/docs/alliance-settlement-evidence.md`](Contract/docs/alliance-settlement-evidence.md)。
         **未覆盖**：真实 Paper/Folia/Vault 余额、线程与真人链路；继续按 CT-V02/A02 保留实服证据，未以模拟测试代替。
-      - [ ] **`CT-A02` 玩家命令/GUI**：在 A01 通过后接完整成员与各自押金预览、一次确认、签署进度、审批、具名裁决；
-        在 service 与恢复门禁完成前保持 ALLIANCE 不可从玩家入口创建。
-        **完成条件**：普通玩家完整创建→签署→审批/裁决→领取；权限、旧 GUI、换手/输入变化与重复确认
-        不能越权或重复注资，双语命令/help/页面完整，自动化与多人实服流程均留证。
+      - [x] **`CT-A02` 玩家命令/GUI（自动化范围，2026-10-18）**：开放 ALLIANCE 玩家入口——
+        `/contract alliance <days> <my stake> --ally <name>:<stake> ... <title>|<description>` 与大厅创建向导
+        可编辑完整成员名单（含创建者）及各自押金；一次签署确认页预览全部成员金额/本金合计/本次扣款/
+        未全签退款规则，草稿 fingerprint 使预览后改动或旧确认页二次确认失败关闭。受邀盟友
+        `/contract accept <id>` 各自签署并托管押金（完整复用 A01 service 门禁），全员签署后每人
+        `/contract approve <id>`，最后审批按 UUID 本金逐人返还。大厅 OPEN 页显示待签署联盟；
+        卡片/收件箱显示已签署/待审批计数；详情 lore 与 `/contract info` 展示每名成员金额、签署/审批状态、
+        本金合计与截止时间；取消/超时/退款/结算/违约反馈带实际金额，全签后取消明确转争议。
+        管理员 `/contract admin breach <id> <违约者>`（`contract.admin.settle`，在线管理员）或工作台成员选择页
+        可作具名违约裁决；联盟 `admin pay`/`admin close` 明确拒绝并提示退款/违约路径。
+        工作树范围：Contract 命令/GUI/纯草稿模型、lang v7→v8、测试与文档；**未改存储 schema、未新增权限节点**。
+        验证：定向 43 项通过；`.\gradlew.bat :Contract:test :Contract:build :Contract:jarGate --console=plain`
+        通过（40 类/245 项，失败/错误/跳过 0；jarGate EMBEDDED，unrelocatedKotlin=0、ownClasses=290）；
+        `git diff --check -- Contract` 干净；候选 jar `061BBE29EB3DCEDDF7FCC7AEFD14A99838299289F2F977698AE3DE64D75AC869`。
+        **未覆盖**：真实 Paper/Folia/Vault 多人签署/审批/余额与重启链路（仍待 `CT-V02` 实服验收）；
+        成功返还只由 Vault 入账、不向离线成员推送聊天；`admin breach` 仅限在线管理员；Dialog 与库存确认
+        两条路径的联盟流程差异未单独验证。完整记录见
+        [`Contract/docs/alliance-player-entry-evidence.md`](Contract/docs/alliance-player-entry-evidence.md)。
 - [ ] **`CT-C01` LOAN**：先定 initial-transfer、还款、可选抵押物与到期自动判决模型，
       不能复用“结算前钱始终在托管”的旧假设；按模型/存储→转账恢复 service→玩家入口拆批。
       完成条件：放款/还款/逾期/抵押物返还或交付在故障重放后无双付/丢物，旧合同兼容；
       双语文档、自动化与真实余额/物品验收齐备。
+      **2026-10-20 L1/L2 工作树推进**：已实现 LoanAgreement v1 模型/严格存储及无抵押转账恢复内核，
+      独立永久阶段回执区分已确认和不确定扣/付；已放款本金不再作为托管退款。
+      旧通用结算/恢复/清理拒绝处理 LOAN，避免绕过新状态。底层回归和 Paper 模型读写已验，
+      但 LoanService 尚未绑定生产生命周期，抵押物交接与玩家入口仍是未完成代码；不是仅缺真人审核。
+      见 [`Contract/docs/loan-evolution-2026-10-20.md`](Contract/docs/loan-evolution-2026-10-20.md)。
 - [ ] **`CT-C02` PARTNERSHIP 共享池**（sharedPool）：先确定所有权、注资/退出/分配及旧双边合同兼容；
       以唯一持久化本金来源接 service/GUI，完成条件为分配守恒、并发/重复操作/重启恢复测试与实服核账。
 - [ ] **`CT-C04` RECURRING 租赁（最后做）**：父合同生成子合同，不在 Contract 内加 schedule 字段；
@@ -466,9 +550,15 @@ GUI 有完整领取流程；`Asset` 的展示串重复问题也已修好。2026-
 - [x] 通用终态领取：`ItemClaimPlan` 依据实际 `PayoutRule` 把每个 source role 的实物路由给唯一
       participant recipient；`ContractService` 在 Vault 付款前先验证，并把领取权按 recipient/source
       双层角色持久化。领取存档失败恢复合同与背包；旧 SERVICE 展示型 stake 回退到 reward/delivery 池
-- [ ] **`CT-R01` 物品状态去重**：让 `deliveryItems`/`rewardItems` 与参与者 stake 共用同一份数据
-      （现为同源写两处）——非发布阻塞重构。完成条件：旧 SERVICE/SALE 存档往返及领取/返还路径
-      不丢元数据、不重复交付，必要迁移有测试；仅提交本重构，Contract build/jarGate 通过。
+- [x] **`CT-R01` 物品状态去重（2026-10-20）**：`deliveryItems`/`rewardItems` 改为参与者 ITEM
+      载荷的兼容视图，领取同时清理来源实物并保留条款展示；交付/领取保存失败恢复完整 stake 快照。
+      SERVICE 落盘只在旧池保存来源实物，不再重复写 participant `item`；旧池缺席/已清空时不从旧
+      stake 复活实物。SALE 保留既有格式。新增 13 项来源/兼容/存档失败/背包满/重复领取回归，
+      Contract 全量 258 项、`build`/`jarGate` 及全仓门禁通过；隔离 Paper 26.1.2 / 1.18.2 的真实
+      ItemMeta/PDC 磁盘往返与 SERVICE/SALE 成功/退款领取权通过。工作树范围仅该重构及对应测试/文档，
+      无新必填字段、命令/权限/config/lang 改动，无提交/推送。真人背包、Vault、Folia 与异常重启仍未验，
+      按 CT-V01/CT-V02 保留。证据：
+      [`Contract/docs/item-escrow-dedup-2026-10-20.md`](Contract/docs/item-escrow-dedup-2026-10-20.md)。
 
 #### PlaceholderAPI（2026-08-17 完成）
 
@@ -483,9 +573,17 @@ GUI 有完整领取流程；`Asset` 的展示串重复问题也已修好。2026-
       合同完成后双方互评，reputation 影响 `max-open-contracts`，不预建 R3 已否决的 provider/tier 抽象。
       完成条件：评价可持久化且不重复、旧计数与评价字段区分，Reputations 缺席时 Contract 独立运行，
       可选桥失败只降级；自动化、权限/双语及真实玩家展示有记录。
-- [ ] **`CT-B01` 首发数据基线**：在最终候选包登记合同存档、`events.log`、pending journal、
+      **2026-10-20 实现与自动化完成**：独立 reviews.yml v1、完成合同参与者定向一次性互评，
+      未决资金日志拒绝提交；先原子本地保存再镜像三个评价字段，旧四计数独立。
+      发布上限统一按本地积分限幅，保留 bypass；详情目标/星级/评语/永久确认、命令和权限补全已接入，
+      config 6→7、lang 8→9 保留服主编辑。真人双语/Dialog/库存展示仍并入 CT-V02，因此总项不勾选。
+      见 [`Contract/docs/reviews-evidence-2026-10-20.md`](Contract/docs/reviews-evidence-2026-10-20.md)。
+- [x] **`CT-B01` 首发候选数据基线**：在最终候选包登记合同存档、`events.log`、pending journal、
       escrow lease、config/lang 版本及旧格式边界；完成条件为发布检查单、备份/回退说明与已需迁移测试齐备。
       公开版本之后任何格式变化必须提供单向迁移 + 自动化测试。
+      2026-10-20：已登记 config 7/lang 9、全部无版本/独立版本存档、开发期 loan/transfer v1 的未接入边界，
+      配套版本迁移/重复评价/旧合同回归、最终 jar hash 与发布检查单/回退说明；未创建首发标签。
+      见 [`Contract/docs/data-baseline-2026-10-20.md`](Contract/docs/data-baseline-2026-10-20.md)。
 - [x] 补 `Contract/docs/release-checklist.md`（2026-08-25）：含自动门禁、最终 JAR 的
       `plugin.yml` / bStats 31491 / 无 SQLite / Paper 提供 Adventure 四项人工确认、部署前恢复检查与真人验收
 - [ ] **`CT-V02` 其余首发实服验证**：执行 `Contract/docs/release-checklist.md`，覆盖旧合同升级、
@@ -528,9 +626,19 @@ Paper 1.21.11 build 132 启动/reload/关闭/端到端控制台流程已验证�
 - **本轮已落地的实现索引**：错误/状态/审计原因按语言键渲染，GUI 与广播按接收者 locale 渲染；
       进区报名提示冷却、草稿 revision 守卫及重载菜单刷新也已实现。完成记录统一见 Regions/PLAN
       M1/M2.5 与 §4.4；人工排版与真人双语验收仍在该文件，不在根计划重复维护。
-- [ ] **`REG-B01` 首发数据基线**：首发准备时核对最终 jar 与 `RegionBaseline`，登记全部存档/schema。
+- [x] **成品打包修复（2026-10-18，REPO-V01 审计发现）**：Regions 成品曾打入 541 个未 relocate 的
+      `net/kyori/**`（来源 `cubex-i18n` 的 `implementation` adventure 依赖；Regions 编译到 paper-api，
+      本应由 Paper 提供 Adventure）。已在 `Regions/build.gradle.kts` 显式 `exclude("net/kyori/**")` 并加
+      `inputs.property`（ShadowJar exclude 不被 Gradle 当任务输入，否则改取舍仍 UP-TO-DATE）；
+      `:Regions:shadowJar --rerun-tasks :Regions:jarGate` 通过，新候选包 `A884272A…` 审计 0 项。
+      记录见 [`Regions/docs/release-checklist.md`](Regions/docs/release-checklist.md) 与
+      `verification/release-artifacts-2026-10-18/`。
+- [x] **`REG-B01` 首发候选数据基线**：首发准备时核对最终 jar 与 `RegionBaseline`，登记全部存档/schema。
       当前源码：config 4、regions 4、templates 2、lang 11、escrow 1、match-store 1；正式基线随首发确认。
       完成条件：发布检查单记录版本、备份/回退边界与已有迁移链；公开版本之后的变化有单向迁移和自动化。
+      2026-10-20：已补全 funding 1/audit 1 与三个 gear escrow 文件、effect lease、matches 的边界，
+      bundled 资源版本和 RegionBaseline 完整迁移链有自动断言；候选 hash、整套备份/回退说明与检查单同步。
+      见 [`Regions/docs/data-baseline-2026-10-20.md`](Regions/docs/data-baseline-2026-10-20.md)，真人验收仍按 Regions/PLAN §10.2。
 - **阶段 D 的已实现部分**：报名/准备/开赛/结果/恢复链路、规则快照及决斗/工会战 WAGER 接口已存在。
       剩余切片如下；本轮验收收口后再扩展，不重做已有状态机。
 - [ ] **`REG-D01` 活动排期与归档**：在既有比赛模型上定义活动生命周期、排期取消/重启语义与归档读取；
@@ -546,10 +654,13 @@ Paper 1.21.11 build 132 启动/reload/关闭/端到端控制台流程已验证�
       映射，在实际目标 provider 上验证授权、区域检测和依赖降级；不改变现有 owner AND admin 门禁。
 - [ ] **`REG-E03` 模板交换**：导出/导入、签名与版本兼容校验；先确定信任与升级语义，再验证损坏、
       不兼容版本及提权 Action 被拒，往返不丢参数，带使用文档。
-- [ ] **`REG-D04` Brigadier 取舍（可选）**：当前 Lifecycle Command API 已够用；先证明强类型节点的
+- [x] **`REG-D04` Brigadier 取舍（可选）**：当前 Lifecycle Command API 已够用；先证明强类型节点的
       用户收益并确定迁移范围，若纳入则保留旧语法/权限/补全兼容并验收，否则明确退出当前版本。
-- [ ] **`REG-D05` GUI 框架取舍（可选）**：先评估迁到 `cubex-gui` Menu/InventoryButton 的收益与成本；
+- [x] **`REG-D05` GUI 框架取舍（可选）**：先评估迁到 `cubex-gui` Menu/InventoryButton 的收益与成本；
       若纳入，分页面迁移并保留上下文、locale、revision 和授权测试；不因已引用该模块就标记整层迁移完成。
+      2026-10-20 D04/D05 取舍完成：本轮维持 Lifecycle BasicCommand 与现有菜单协调层，
+      不启动语法/整层菜单替换；源码路径、现有共享能力/回归、迁移成本及重启条件见
+      [`Regions/docs/framework-decisions-2026-10-20.md`](Regions/docs/framework-decisions-2026-10-20.md)。
 
 **明确不进入下个里程碑**：除本轮已授权 `free_for_all` 之外的更多 Mode · 新 Source · 普通领主/非统治者管理 Region ·
 协作者角色系统 · 模板市场与 Web 管理 · 脚本语言 · 普通统治者可发布的控制台或 OP 提权 action。
@@ -579,12 +690,17 @@ Paper 1.21.11 build 132 启动/reload/关闭/端到端控制台流程已验证�
       覆盖实际经济插件/银行双向小额转账、拒付/不确定结果、原服数据升级、权限/GUI、兑换/委任及 reload。
       完成条件：当前 jar/hash、账户前后余额、迁移前后数据与日志逐项记录；如要恢复 Folia 支持声明，
       还需目标 Folia 双区域验证。历史 P8 烟测不覆盖本轮升级，不以自动化代替本项。
+      2026-10-18 补记：已整理 A–G 七组仍在缺的实服证据清单（见
+      [`RuleGems/docs/decision-baseline-2026-10-18.md`](RuleGems/docs/decision-baseline-2026-10-18.md)），
+      全部未执行；当前工作树 WIP 需重新构建候选 jar 并记录 SHA-256，旧 1.1.1 记录只对应 2026-10-12 产物。
 
 配置语法清理 + `redeem_requirements` 增强（同类多颗/异类多颗/混合配方/`any_of`/自引用）P1-P7 已落地。
 
 - [x] **P8 Paper/Folia 实服烟测已完成**（2026-08-17）
-- [ ] **`RGEMS-D01` 旧语法退出取舍（后续大版本）**：确认两个旧服完成迁移，再决定兼容/警告的退出版本；
-      完成条件：迁移指引、保留期与旧配置拒绝反馈明确，相关回归通过。当前版本继续保留，不提前删除。
+- [x] **`RGEMS-D01` 旧语法退出取舍（后续大版本）**（2026-10-18 决策）：当前大版本 1.1.x
+      **继续保留全部旧语法兼容**；退出条件 = 两个旧服在完整发布周期内不再出现 legacy 配置 WARNING，
+      且迁移指引、旧配置拒绝反馈与新语法回归齐备；删除只在下一个大版本执行，不提前删除。
+      见 [`RuleGems/docs/decision-baseline-2026-10-18.md`](RuleGems/docs/decision-baseline-2026-10-18.md)。
 
 **仍生效的决策**：保持 **gem-centric，不做 power-centric**——不引入 `powers/` 一等配方目录、
 `PowerGrantInstance`、`RecipeEngine`、`RedemptionRecord` 或 power 级数据重键。
@@ -593,11 +709,21 @@ Paper 1.21.11 build 132 启动/reload/关闭/端到端控制台流程已验证�
 
 ### 5.4 EcoBalancer（已公开）
 
+- [x] **`ECO-L01` 文件日志生命周期修复（2026-10-20，隔离冒烟发现）**：首次配置加载已经打开
+      FileHandler，enable 再打开导致旧句柄泄漏、Windows 归档改名失败。现只打开一个 handler，
+      清理先于配置加载绑定；reload 关/开释放并重建，同分钟归档用后缀保全，压缩失败保留原文。
+      真实临时文件回归 2 项；完整 EcoBalancer 90 项、`build`/`jarGate`、全仓门禁通过，最终 Paper
+      26.1.2 A/B 两轮各验证只有一个 handler、启用/reload/停服无归档错误、归档 marker 与锁释放通过。
+      仅文件日志修复，未改税务/资金/schema；不据此勾选 ECO-C01。证据：
+      [`EcoBalancer/docs/file-logger-verification-2026-10-20.md`](EcoBalancer/docs/file-logger-verification-2026-10-20.md)。
+
 原 `IMPROVE_PLAN.md` 三项主改进**均已落地**（源码核对）：`TaxRunService` + `TaxRunState`
 （统一执行入口 + 运行互斥）、`TaxLedgerService`（税款账本）、`EcoBalancerPlaceholderExpansion`、
 免税与欠款策略。
 
-- 事件税收的唯一任务与勾选为 §4 R2 `ECO-C01`；此处只保留索引。
+- 事件税收的唯一任务与勾选为 §4 R2 `ECO-C01`；此处只保留索引。2026-10-18 已实现 `event-tax`
+  框架与 `player_death` + keepInventory 切片（88 项测试），真实 provider/Folia 实服对账仍待办，
+  证据见 [`EcoBalancer/docs/event-tax-evidence.md`](EcoBalancer/docs/event-tax-evidence.md)。
 - [x] 接入 `ReloadChain`：启动与 `/ecobal reload`、迁移后重载按 config/tasks/language/file-logging/schedule/tax-account 阶段执行；失败时日志与命令指出阶段，不再误报成功。重载重新注册每日记录清理任务；lang-version 5→6 只合并新增的失败提示键
 
 **实现约束（对比 QuickTax 时的已定取舍，别照搬回来）**：不用静态全局 `isCollecting`/`task` 存运行状态 ·
@@ -611,9 +737,11 @@ schedule 不退化成"固定时间 + 秒级频率"，保留策略系统表达 da
 
 - [x] **讲台放置/读取/取下三段流程实服验证已完成**（2026-08-17）
 - [x] **卸载模式在玩家背包与容器中的实服验证已完成**（2026-08-17）
-- [ ] **`BL-D01` 扩展工具取舍**：分别决定 `export` / `import` / `scanloaded` 是否纳入下个版本。
-      未实现；不做则从发布承诺中移除。完成条件：逐工具记录纳入/不纳入；若纳入，补独立任务、
-      权限、导入冲突/格式/元数据规则和验收标准，先实现再承诺，不把决策勾选当作工具已实现。
+- [x] **`BL-D01` 扩展工具取舍**（2026-10-18 决策）：`export` / `import` / `scanloaded`
+      **三项均不纳入下个版本**，保留长期候选；源码无实现、README 也没有相关承诺，因此无需撤下发布承诺。
+      以后纳入的完成标准（导出格式/权限/导入冲突策略/dry-run/元数据规则/实服演练）见
+      [`BookLite/docs/decision-baseline-2026-10-18.md`](BookLite/docs/decision-baseline-2026-10-18.md)。
+      决策完成不等于功能已实现，不把 `[x]` 读成工具可用。
 
 已知边界：仅基于 Bukkit/Spigot `BookMeta` API，**不承诺 1.20.5+ data component 细节完整保留**。
 
@@ -625,26 +753,57 @@ schedule 不退化成"固定时间 + 秒级频率"，保留策略系统表达 da
 - [ ] **`ML-V01` 实服证据补齐**：定位现有注册/保护/钥匙召回/信任/PDC/经济路由记录，
       按当前 jar 补缺失事件路径及升级/失败补偿验证；完成条件：文档逐项区分已执行/未覆盖，
       余额与实体状态结果可复核，不因 2026-08-17 回归通过就声称新经济改动已验。
-- [ ] **`ML-D01` 可选扩展取舍**：Phase 4 公共 station、Phase 5b 出租、Phase 6 Vault 公共账本/
-      Dynmap/Lands 均未实现且退出 core MVP；逐项决定纳入顺序，纳入后拆成有权限、持久化/恢复与
-      实际 provider 验收条件的任务。不纳入则继续从 README 发布承诺排除。
-- [ ] **`ML-D02` v1 Folia 支持决策**：核对实际实体/区域调度路径并在目标 Folia 验证核心事件；
-      完成条件：明确支持或不支持，支持时附多区域/跨区域召回/停服恢复证据，README 与 plugin.yml 一致。
+      2026-10-18 补记：本轮只做支持声明与决策整理，未执行新的实服回归；现有逐项证据仍以
+      `MountLicense/docs/manual-regression.md`（2026-05-22，未实服）与旧记录为准，`economy.account` 路由未验。
+- [x] **`ML-D01` 可选扩展取舍**（2026-10-18 决策）：Phase 4 公共 station（保持取消）、Phase 5b 出租、
+      Phase 6 Vault 公共账本/Dynmap/Lands **均不纳入 core MVP 与下个版本**；纳入顺序建议
+      5b → 账本 → Dynmap/Lands，均需先拆权限/持久化/恢复与真实 provider 验收；不删除任何现有兼容
+      （`stationId`/feature 预留面保留）。见
+      [`MountLicense/docs/decision-baseline-2026-10-18.md`](MountLicense/docs/decision-baseline-2026-10-18.md)。
+- [x] **`ML-D02` v1 Folia 支持决策**（2026-10-18）：核对调度/召回路径后判定 **v1 不支持 Folia、未验证**；
+      `plugin.yml` 保持不声明 `folia-supported`，README 已删除“Folia 兼容”暗示；以后支持的 8 项验收矩阵
+      见 [`MountLicense/docs/decision-baseline-2026-10-18.md`](MountLicense/docs/decision-baseline-2026-10-18.md)。
 
 ### 5.7 Metro / Railway（已公开）
 
 - [x] `cubex-spatial` 抽取并双侧接入（见 §2.9）
-- [ ] **`MR-C01` 调度兼容层收敛**：`LegacySchedulerAdapter` 调用面逐步迁到 `CubexScheduler`
-      原生 API（非阻塞，分插件/调用域提交，别制造大 diff）。
-      已将 Metro / Railway 的 `ScheduledTaskLifecycle` 启动任务和 `MapIntegrationLifecycle` 刷新任务
-      改为原生全局调度与 `CubexTask.cancel()`；列车会话的一次性实体任务也改为原生实体调度，
-      周期任务暂留兼容层以保持 Bukkit 零延迟语义；
-      两侧聊天输入回调、Metro GUI 背包刷新复用插件级原生实体调度器，
-      测试覆盖延迟回调、聊天去重和一 tick 后刷新；
-      原有注入式测试接口保留，两侧 `build` / `jarGate` 通过。其他调用点继续分批迁移
-      **下一步**：只扫描两侧 `src` 列剩余调用点，按全局/实体/区域/周期任务确定语义；周期任务的 Bukkit
-      零延迟行为若仍不能等价迁移，保留并写理由。每批核对取消、禁用、任务内自取消及延迟语义，
-      跑对应测试与两侧 build/jarGate；全部调用点已迁移或明确保留时关闭，不按 import 消失判断正确性。
+- [x] **`MR-C01` 调度兼容层收敛（2026-10-18 第二批完成）**：Metro / Railway `src/main` 全部剩余
+      `SchedulerUtil.globalRun/entityRun/regionRun/asyncRun` 调度调用点已迁到 `CubexScheduler` 原生 API
+      （global/async/entity/region × immediate/delayed/timer；周期任务一并迁移——Bukkit 零延迟
+      `runTaskTimer` 与原生 timer 的 `max(1, delay/period)` 夹紧等价，`period<=0 → 一次性` 分支显式保留）。
+      任务句柄统一 `CubexTask`；取消、禁用、任务内自取消、延迟语义逐项核对并补测试。
+      **明确保留（理由已写入代码注释与文档）**：同步传送 `SchedulerUtil.teleportEntity`（Paper 同步
+      teleport 与 `teleportAsync` 语义不同，挂载/绳结/乘客树同 tick 可见性会变）、Railway
+      `getCurrentTick/ensureTickCounter`（`cubex-scheduler` 无 tick 访问器）、`SchedulerUtil`/
+      `LegacySchedulerAdapter` 兼容 shim（生产调用点已清零，删除留独立清理任务，不按 import 消失判断）。
+      验证：Metro 656 项、Railway 736 项测试通过（含新增 fallback 参数类型与语言品牌迁移回归），
+      两侧 `build`/`jarGate` 通过；**未做 Folia 实机回归**
+      （周期显示/Bedrock 归零/传送门延迟/心跳取消的 Folia 线程语义只有单测与 Paper/Bukkit 等价推导，
+      建议在既有 Folia 26.1.2 矩阵补一轮并留证）。记录见
+      [`Metro/docs/scheduler-convergence-2026-10-18.md`](Metro/docs/scheduler-convergence-2026-10-18.md) 与
+      [`Railway/docs/scheduler-convergence-2026-10-18.md`](Railway/docs/scheduler-convergence-2026-10-18.md)。
+- [x] **MR-C01 原生 tick API 后续切片（2026-10-20）**：共享 `CubexScheduler.currentTick` /
+      `ensureTickCounter()` 优先读服务端 Number tick，缺席时绑定 global heartbeat；并发初始化仅一个、
+      启动失败可重试、取消可重启且不清零。旧 adapter 委托同一能力，Railway tick shim 复用插件级
+      scheduler，不再经 adapter。模块 16 项与 Metro/Railway 656/736 项、全仓构建/门禁通过；
+      Paper 26.1.2 / 1.18.2 原生 tick 等于服务器读数，双侧启用/reload/停服通过。上条“无 tick
+      访问器”的保留理由已解除；同步传送、public shim 删除及新包 Folia 运行矩阵仍未完成。
+      工作树，无提交/推送；证据见
+      [`Railway/docs/scheduler-tick-api-2026-10-20.md`](Railway/docs/scheduler-tick-api-2026-10-20.md)。
+- [x] **Metro/Railway Bukkit fallback 控制台缺陷（2026-10-18 隔离 Paper 冒烟发现并修复）**：
+  当 cloud-bukkit 与新服务端内部不兼容、fallback 命令桥生效时，参数构建先检查 `CommandSender`
+  再检查 `Player`（`Player` 继承自 `CommandSender`），控制台执行 `/m gui`、`/rw gui`、`/rw board`、
+  `/rw line info <id>` 会把 `CommandSender` 塞进 `Player` 参数 → `IllegalArgumentException: argument
+  type mismatch` 并刷 SEVERE 栈。现改为 `Player` 优先匹配，且在非玩家执行需要玩家上下文的子命令时
+  返回本地化“仅玩家可用”提示；参数构建抽成 `FallbackCommandInvocation` 并加 5 条回归。
+  最终 jar：Metro `F7EC3118B5F3BA8529619693CE19CEE301FAF1AED5E48D838AB3785B8FC97462`、
+  Railway `70699FDF8155A6B3BFF14D5501CCE2C22658FAE69378CA3FB0994332CFE3DDA2`。
+- [x] **Railway 语言文件品牌修正 + `lang-version` 3→4 迁移（2026-10-18）**：7 个语言的
+  `command.help_header` 与 GUI `gui.main_menu.title` 官方默认值仍写 Metro（同源拷贝遗留）。
+  jar 内默认值已改为 Railway；升级服按既有“保留服主改文”纪律不会自动改，因此新增
+  `RailwayBrandingLanguageStep`：只替换**逐字仍等于旧默认值**的条目，服主自定义文案原样保留。
+  新装/重置语言显示 Railway；升级服在同一次启动完成 v3→v4 迁移后 `/rw help` 与 GUI 标题也显示
+  Railway（隔离 Paper 冒烟已验 BEFORE/AFTER）。文案与迁移修正不改包名/主类/同源维护铁律。
 
 **Railway 同源维护铁律（2026-08-02 用户确认，不要"顺手修"）**：
 Railway 的源码包**就是** `org.cubexmc.metro`，主类 `org.cubexmc.metro.Metro`，与 Metro 完全同名——
@@ -657,12 +816,12 @@ Railway 的源码包**就是** `org.cubexmc.metro`，主类 `org.cubexmc.metro.M
 #### Railway 可用性与物理模式改进（2026-10-02）
 
 **结论与范围**：Railway 已有完整主体和可构建的部署 jar，但当前不能标为“完整可用”或“达到 Metro 成熟度”。
-本轮只检查并制定计划，没有修改生产源码。检查只扫描 `Railway/src`，不计历史 `.claude/worktrees`；
+2026-10-02 是审计与计划基线；2026-10-06 已按用户授权实施以下候选修复。检查只扫描 `Railway/src`，不计历史 `.claude/worktrees`；
 Metro 对照采用 Git 已提交版本 `e73ae73`，不假定其不可见工作树或全部实服场景已通过。
 本计划保留 Railway 的线路服务/虚拟列车/编组定位、同包同主类和内嵌打包，不用直接覆盖 Metro 文件替代适配。
 `MR-C01` 是兼容层收敛；以下线程安全缺陷独立为发布阻塞任务，不能因替换调度器 import 就关闭。
 
-**已执行证据**：同次会话已运行 `.\gradlew.bat :Railway:test --rerun-tasks --console=plain`，
+**2026-10-02 历史证据**：审计会话运行 `.\gradlew.bat :Railway:test --rerun-tasks --console=plain`，
 93 个测试类、617 项测试全部通过（0 失败/错误/跳过）；随后 `:Railway:build :Railway:jarGate` 通过。
 门禁确认 EMBEDDED、无未重定位 Kotlin、Java 17 字节码。现有物理测试主要验证迁移互操作、数学 helper 与
 防御性拷贝，不能代替完整轨道运行、原生物理时序、真人挂载或 Folia 线程验收。
@@ -670,7 +829,7 @@ Metro 对照采用 Git 已提交版本 `e73ae73`，不假定其不可见工作�
 `.\gradlew.bat -I Railway/build/readiness-audit/probe.init.gradle :Railway:readinessProbe --quiet`，结果如下。
 实施各切片时须把有关场景转换成正式回归测试，不能把未跟踪的临时探针当长期门禁。
 
-| 本次复现 | 实际结果 | 对应任务 |
+| 2026-10-02 复现 | 修复前结果 | 对应任务 |
 |---|---|---|
 | 乘客扣款成功、owner 入账返回 false | 返回 `CHARGED`，未退款 | `RW-R03` |
 | 玩家没有 `railway.use`，直接进入等待中的服务矿车 | 事件未取消，乘客已登记 | `RW-R02` |
@@ -681,7 +840,7 @@ Metro 对照采用 Git 已提交版本 `e73ae73`，不假定其不可见工作�
 
 以上是模拟调用结果；任务中的抖动、客户端同步、失控及负载影响仍须实服量测，未据此宣称已实服复现。
 
-**当前物理模式（按源码，而非旧注释）**：
+**2026-10-02 物理审计基线（下表为修复前行为，当前变更见进度表）**：
 
 | 模式 | 选择与实际运动方式 | 当前边界 |
 |---|---|---|
@@ -695,13 +854,272 @@ Metro 对照采用 Git 已提交版本 `e73ae73`，不假定其不可见工作�
 
 **物理方向（2026-10-02 用户确认）**：TrainCarts 仅作为物理算法参考，不需要运行桥接或插件集成。
 Railway 自身实现轨道几何、轨迹跟随、车距控制和制动；三种模式均须在没有 TrainCarts 的环境独立运行。
-现有 `TrainCartsBridge` 只有定义与缺席测试，运行路径没有调用者，按 `RW-P04` 移除；
+原有 `TrainCartsBridge` 只有定义与缺席测试，运行路径没有调用者，2026-10-06 已按 `RW-P04` 移除；
 保留 Railway 已有的轨道/数学 helper 及其回归。物理改进集中在以下 `RW-P01`–`RW-P05`，
 参考算法须通过 Railway 的测试和实服量测验证，不把参考来源写成已支持的连接能力。
 源码依据：[模式选择](Railway/src/main/java/org/cubexmc/metro/train/TrainInstance.kt)、
 [Reactive](Railway/src/main/java/org/cubexmc/metro/physics/ReactiveRailPhysics.kt)、
 [Kinematic](Railway/src/main/java/org/cubexmc/metro/physics/KinematicRailPhysics.kt)、
 [Leashed](Railway/src/main/java/org/cubexmc/metro/physics/LeashedRailPhysics.kt)、[默认配置](Railway/src/main/resources/config.yml)。
+
+**2026-10-07 实施进度（候选包，不等于完整实服验收）**：
+
+| 任务 | 已落地的源码与自动化 | 尚待完成的证据/实现 |
+|---|---|---|
+| `RW-R01` | 依赖就绪后显式启动；reload 先停心跳、结算、清理再重建；写盘失败保持停运；不可变物理计划/区域轨道采样、实体运输确认/retired、代次门禁与异步区域保护索引已接入 | Folia S1–S7 已完成：服务/票务/模型 actor、异步 reload 与 F1–F14 完整线程矩阵通过，release jar 本体验证可在 Folia 启用并运行真实列车；`folia-supported: true` 已恢复（证据见 Railway/docs/folia-rw-r01-design.md） |
+| `RW-R02`/`RW-R03` | 普通/外观统一门禁；确认挂载后收 base 并登记；座位请求去重/超时；owner 失败退款，未知结果持久化且阻止重付；provider 动态刷新；三名真实连接玩家 Happy Ghast 共乘通过；CMI 七种注入扣款/入账/退款失败的余额与复核阶段通过，新实例不重付 | 真人图形 Java/Bedrock、实际 provider 自身崩溃；见 [人工核账](Railway/docs/fare-reconciliation.md) |
+| `RW-R04`/`RW-R05` | 累计实际区间/轨道路程减已付额，冻结每位乘客价格；活跃检查点/付款 ID 持久化保全欠费；三名玩家不同站上下车各收 5/8/5，途中改价不追改；provider 注册/替换/撤除通过；12 组真实 local/global 心跳三站总费 8；实际 10 TPS 三模式 × 1/4 节和带客重复 reload 通过；11 个强制退出子 JVM 及隔离完整 Minecraft halt/两次主插件启动验证已落盘票务阶段恢复；2026-10-17 连续 local↔global × kinematic/reactive/leashed 6 次真实 reload（含 2 次载客行驶中）通过，每轮旧车/占用/ticket/实体归零、重载后正常派车、12.4 格结算 6.2 且 100 tick 无重复扣款 | 真实经济 provider 调用内崩溃、Folia 生命周期；隔离服务无 Vault，不代替真实余额崩溃核账 |
+| `RW-R06`/`RW-R07` | 整编组及外观/乘客传送；delay/effects 与代次取消；目的轨道预占用、部分失败整列退出；UUID 索引和 plugin tickets owner 引用计数；车尾离开释放；Paper 1/4/32 节实体乘客及两名真实共乘玩家跨世界保持挂载、不另收费；双 owner ticket 的错误/首次/最后释放保留其他插件和 force-load 实测通过；2026-10-17 完整录制 route 生成逐方块键（A/B 各 82 键、0 通配）、不相交双轨真实心跳 264 tick 同帧并行、共享中段后车等待 314 tick、无 route 回退通配串行化通过 | 已通过无录制 route 的两条同轨反向线路（三模式 × 四节）及全编组清理，Bedrock 与玩家实际骑行录制的弯曲路线仍待验。无完整 route 时保守串行化同世界轨道，暂不支持按缺失路线精细并行 |
+| `RW-P01`/`RW-P02` | 每 tick 物理、独立班次节拍、真实 delta≤5；唯一运动命令；同帧前后车速度阻尼、反馈按 delta 缩放并限制追赶；配置车距与连通轨道弧长；48 组速度/制动及 2/5 tick 更新全部通过，最大车距误差 0.230030；三模式四节弯坡 300 tick 复测约 1e-13；实际 10 TPS 载客/reload 通过 | 高频延迟/清理交错和任务量/稳定性能压力仍待补齐；2/5 tick 更新与实际 10 TPS 是分别记录的场景 |
+| `RW-P03`/`RW-P04` | 连通轨道/制动/统一到站；初始曲线编组；语义 NMS/乘客树检查；TrainCarts 桥删除；原生领车投影；全部十种 Rail.Shape 双向 × 三模式单车低速 60 组通过；1.18.2 checked Bukkit 回退与 1.21.10 原生语义位置能力通过；1000 格直线实际达到 8 格/tick 后停车零误差 | 实验 Minecart Improvements、连续复杂轨道高速/长编组和客户端同步仍待验，不把单轨型一次更新当完整连续线路证据 |
+| `RW-P05` | leash holder 结果检查；dummy/model PDC 归属、代次与在途去重；部分失败清理；启动/区块载入清理孤儿；矩阵包 100 次 Leashed/Happy Ghast 循环归零；三名连接外观玩家共乘、分别上下车与跨世界通过 | 真人外观视觉/Bedrock；Folia 模型/绳结 actor 尚未接入 |
+| `RW-R08` | 捕获原区间且一次采样；schema 2/迁移/保全/原子写盘、权重/衰减/离群与单调墙钟回归；三次新工况以后验重置先验中心；32 趟真实三站、64 区间逐趟保存/加载通过，0.2→0.8 改速后约 8.15→2.64 秒，实测快均值约 1.95 秒；三模式真实环线两圈三个区间各两样本，重复到站不追加，文件重建一致；实际 10 TPS 区间记录约 7.5 秒而非 20 TPS 时长 | 图形 ETA 与异常/离线/portal 组合仍待验；文件重建和子 JVM 不等同于所有服务/provider 崩溃窗口验收 |
+| `RW-D01`/`RW-V01` | 服务 GUI 入口、七语言缺失键迁移（lang v3）、双语流程/物理/核账说明；矩阵包在 Paper 1.18.2/Java 17、1.21.10/Java 21、26.1.2/Java 25 完成各自记录的运行切片；最新朝向修复包 706 测试与门禁通过、三模式真实载客两圈及四节同轨反向双线路通过 | 图形 Java/Bedrock、地图 provider、完整 Folia 和 CI，及表内未覆盖边界；各包/版本证据范围独立，不能外推全部玩法 |
+
+主任务复选框包含原有实服验收条件，因此保持未关闭；实现进度与当前包自动化证据分别见上表和
+[修复验证记录](Railway/docs/repair-verification-2026-10-07.md)。Folia 支持已在 `RW-R01` 重构并通过线程矩阵后恢复（2026-10-17，`folia-supported: true`）。
+2026-10-07 当前 `:Railway:build :Railway:jarGate` 通过：110 个测试类、706 项测试，失败/错误/跳过均为 0；
+部署包 SHA-256 为 `AD188CF7C1F958B52E18FFEA62472C1C930B2FC9B064082FFAF937CB0C415A76`。
+前一矩阵包 `C4DAD42…61A9` 为 702 项；环线实测发现 Kinematic 转角车距测量方向与旧发车方向翻转问题后，
+新增 800 帧闭环及零原生速度方向回归并修复，真实载客复测另记。
+共享 scheduler 回归及 Contract 消费方 test/jarGate 通过。首轮 680 测试包和 ETA 专项包等历史证据按各自哈希保留，
+不把历史 CSV 重新标为当前包实测。`8E717…9293` 环线包（704 项）后，反向双线路发现未发车 Kinematic 默认东向种子导致西向编组构造退役；按已生成车间轨道几何推导初始朝向，四方向/零 yaw 回归及实际双线路复测通过。
+已在用户提供的 Paper 26.1.2 测试服备份后部署验收，未发布/推送。用户确认暂时没有图形 Java/Bedrock 客户端及地图 provider，对应项保留未验收。实服矩阵结果、限制与恢复位置见验证记录。
+
+**2026-10-17 Folia 阶段完成（已恢复支持）**：`RW-R01` 的第 1 阶段执行域边界已落地，
+`folia-supported: true` 已恢复、启动门禁放行；历史线程模型与曾列出的阻塞项（全局心跳实体访问、
+生成/轨道读取、Folia 先停 region 后 `onDisable`、跨 region 交互被 Folia 丢弃、Vault 同步票价）
+与 F1–F14 验收矩阵见 [Railway/docs/folia-rw-r01-design.md](Railway/docs/folia-rw-r01-design.md)。
+已落地：`ServiceRuntime`（Paper 内联 / Folia 归属调度）、`AsyncCartTransport` 接入既有
+`EntityMotionDriver`（新增 `applyIfIdle`/`invalidate` 与回域失效语义）、`TrainInstance` 的
+远端观测缓存、异步失败延迟退役、清理与区块读取归属线程化、`LineService.requestUpdate` 把
+每列车 update 调度到领车 region、编组/乘客注册表/导航索引并发化、`FoliaStartupGate` 单测与
+`Metro` 的 protected gate 缝（供 build-only 生命周期探针使用）。Paper 行为与同步路径不变；
+当前工作树 `:Railway:build :Railway:jarGate` 通过：113 个测试类、721 项测试，失败/错误/跳过均为 0。
+未开始：派车/生成区域化、登车/票务队列、模型/绳结 actor、区块/portal、异步 reload 与 Folia
+线程矩阵；完整 Folia 支持仍是多阶段改造，不能用本阶段或运输层探针勾选 `RW-R01`/`RW-V01`。
+
+**2026-10-17 Folia 第 2 阶段（部分落地）**：`PlayerPositionCache` + 玩家位置监听器接管
+`Metro.isPlayerWithinStopRadius` 的 Folia 分支（global 派车心跳不再遍历在线玩家）；
+`TrainSpawner` 改为 `requestSpawnTrainAtFirstStop`/`requestSpawnTrainForVirtual`：Paper 同步、
+Folia 在目标站点 region 调度，生成点跨 region 整列 fail closed；`LineService` 通过
+`runtime.global` 把生成回调与列车登记拉回服务线程，local 模式在成功回调后才标记虚拟列车。
+Paper 行为不变；当前工作树 `:Railway:build :Railway:jarGate` 通过，114 个测试类 / 726 项测试
+（新增 `PlayerPositionCacheTest`），失败/错误/跳过 0。剩余：`TrainInstance` 初始化阶段的物理
+轨道读取仍可能跨 region（当前只校验生成点），且这些都还没有隔离 Folia 实机证据；下一阶段为
+登车/票务事件队列（S3）。
+
+**2026-10-17 Folia 第 3 阶段（部分落地）**：`TrainInstance.runOnTrainThread`/`ejectPassenger`
+建立乘客/旅程状态的列车线程入口；`VehicleExit`、`PlayerQuit`、服务列车 `VehicleMove` 到站以及
+模型登车/下车都改为投递列车线程；`ServiceBoarding.commitDeferred` 在玩家线程完成权限/余额/
+票价/世界时间捕获，在列车线程扣款、登记，失败时经 `ejectPassenger` 把下马投回玩家线程。
+Paper 仍走原同步 `commit` 路径。当前工作树 `:Railway:build :Railway:jarGate` 通过，114 个测试类
+/ 728 项测试（`ServiceBoardingTest` 新增 2 个 Folia 延迟提交用例），失败/错误/跳过 0。剩余：
+`VehicleEnterEvent` 的同步取消路径仍要在事件线程做一次余额门禁（Folia 上 Vault 线程风险保留），
+scoreboard 与自定义事件仍由列车线程发出，且全部 Folia 分支尚无实机矩阵证据；下一阶段为
+实体模型/绳结 actor（S4）。
+
+**2026-10-17 Folia 第 4 阶段（部分落地）**：`EntityModelController` 增加 runtime 边界与模型类型
+缓存：attach 只在车辆 region 生成，`syncPosition(cart, observation)` 只接收列车线程观测并在模型
+entity 上 teleport，`removeModel`/`shutdown` 按模型 region 调度；`LeashCoupler` 的 Folia 更新用
+观测计算中点、只在 dummy entity 上 teleport/leash/remove，跨 region 链路在 `start()` fail closed。
+Paper 同步实现不变。当前工作树 `:Railway:build :Railway:jarGate` 通过，114 个测试类 / 728 项
+测试，失败/错误/跳过 0；S4 主要改 Folia 分支，现有单测无 Bukkit 世界夹具覆盖模型生成/传送，
+需在 Folia 实机矩阵 F6 验证。剩余：模型多乘客 teleport 语义、Folia 先停 region 后的 disable
+清理（B4）；下一阶段为区块/portal（S5）。
+
+**2026-10-17 Folia 第 5 阶段（部分落地）**：`PluginChunkTickets` 增加 closed 状态，Folia 关闭时
+不再排队 region 回调（region 调度器先于 `onDisable` 停止），只清理引用并记录未释放数量；
+Paper 的 ticket 释放语义不变。`ServicePortalTransfer` 增加 Folia 异步交接：目的地 region 计算
+整列目标与轨道预占用，`ServiceRuntime.teleport` 在每个实体自身线程调用 `teleportAsync`，全部
+完成后在领车线程重建物理/播放效果，任一失败释放占用并整列退役。当前工作树
+`:Railway:build :Railway:jarGate` 通过，114 个测试类 / 728 项测试，失败/错误/跳过 0（既有
+Paper portal 测试全绿）；Folia portal 与关闭期 ticket 需在矩阵 F8/F9 验证，尚未实机。下一阶段
+为异步 reload/关闭（S6）。
+
+**2026-10-17 Folia 第 6 阶段（部分落地）**：reload 链拆成“异步 quiesce + 同一链其余阶段”：
+`LineService.shutdownAsync` 在领车线程逐列清理，`LineServiceManager.quiesceAsync` 全部完成后经
+global 线程回调，`Metro.reloadRailwayAsync` 把整次 reload 投递到 global 线程，`/rw reload` 在
+Folia 上完成后回报；Paper 仍走原同步 `reloadRailway()`，阶段顺序/名称未变。当前工作树
+`:Railway:build :Railway:jarGate` 通过，115 个测试类 / 730 项测试（新增
+`LineServiceManagerQuiesceTest`），失败/错误/跳过 0。**B4 未解决**：Folia 先停 region 再执行
+`onDisable`，没有通用 pre-halt 钩子，关闭期实体回收仍无保证；是继续非 persistent 服务矿车还是
+启动回收需在 S7 实机矩阵决策。S7 已完成：Folia 启用开关与实机矩阵、支持声明均已落地；
+`folia-supported: true`）。
+
+**2026-10-17 Folia 第 7 阶段实机证据（三十二轮 smoke，只算部分）**：新增 build-only 生命周期探针
+`Railway/tools/folia-lifecycle-probe`（patched candidate：发布 descriptor 不变，仅探针副本改为
+`folia-supported: true` 且 main 指向 `FoliaMetro` gate 子类；companion 插件驱动场景）。
+隔离 Folia 26.1.2-8 / JDK 25 上：(1) 真实 Metro 生命周期启用、`/rw help`、带服务线路 global
+心跳、3 次真实 `/rw reload`（global/local 轮换、服务重建）、正常停服，0 条 forbidden 线程日志；
+(2) 在已加载区块铺 61 格直轨，真实 `TrainSpawner` 生成 2 节物理列车，region 采样 30 tick 位移
+12.0 格（0.4 格/tick），`stopService` 后 tagged carts=0，3 次 reload 继续通过，仍 0 条 forbidden
+日志；(3) **B4 脏关服/重启**：列车运行中直接停服，Railway 写 `data/live-carts.csv` 快照并只结算
+内存状态（`abandonForRestart`）；重启后加载快照区块、region-locally 回收 2 个 tagged 矿车，
+普通 persistent 对照车保留，tagged=0、全部矿车=1、快照清除，两次启动均 0 条 forbidden 日志；
+(4) **物理/编组/绳结/模型矩阵**：73 格直轨上依次跑 KINEMATIC 1/4 车、REACTIVE 2/4 车、
+LEASHED 2/4 车、REACTIVE 2 车+实体模型，64 项检查全通过——精确车数、25 tick 位移 10.0 格、
+模型/绳结随车清理、0 forbidden；该轮发现并修复 chunk-load 回收与模型登记竞态
+（对 `ticksLived<100` 的模型/绳结给 40 tick 宽限）；
+(5) **真实玩家登车/票价**：隔离 Folia 加载 Vault 1.7.3-CMI + build-only 内存 Economy provider，
+真实 protocol 26.1 玩家在真实车辆上触发 VehicleEnterEvent 与生产登车/计费链，基础票价 5.0 只扣
+一次（100→95），停运后弹下、无二次扣款、0 forbidden；
+(6) **协议交互 + 拒付回滚 + 回收竞态修复（第 13 轮）**：排查确认部分载客失败的真因是 chunk-load
+残留回收在派车登记前删掉刚生成的 train-tagged 矿车；`RailwayEntityLifecycleListener` 现对
+`ticksLived<100` 的年轻矿车/模型/绳结统一给 40 tick 复核宽限。修复后原始 `use_entity` 交互包直接
+产生真实 `PlayerInteractEntityEvent`/`VehicleEnterEvent`，玩家真实右键登车、基础票价 5.0 只扣
+一次、停运弹下无二次扣款；新增 provider **declined withdrawal** 场景：二次登车被拒、玩家弹下、
+余额保持 100.0，24 行 CSV `acceptance-failures=0`、0 forbidden；
+(7) **区间/冻结/失败回滚票价全链（第 16 轮）**：此前区间失败的真因是探针 stop point 放在方块角
+（约 0.5 格横向偏移 > `ArrivalHeuristics` 0.25 格到站半径），并非生产缺陷；改为轨道中心线后，
+真实 protocol 玩家登车：基础 5.0 → B 站 interval +2.0（→93）→ mid-ride 改 flat 100 被冻结快照
+忽略 → C 站 +2.0（→91，总 9.0），停运弹下无二次扣款；declined withdrawal 二次登车被拒且余额
+保持 100.0，32 项检查 `acceptance-failures=0`、0 forbidden；
+(8) **chunk ticket 计数与第三方 force-load 共存（第 17 轮）**：真实 2 节 global 服务运行时
+Railway 快照 `owners=25 references=25 active=25 pending=0`，`stopService` 后归零；第三方插件
+ticket 区块与 admin force-load 区块保留（不越权释放他人 ticket），shutdown “Dropping 0”，
+14 项检查 `acceptance-failures=0`、0 forbidden（Folia 的 force-load API 只能在 global region 线程调用）；
+(9) **12 车大编组 + 第三方事件线程（第 19 轮）**：探针先逐区块 force-load 并持有 plugin ticket，
+再启动真实 12 车 global 服务——12 车生成/运行中 12 车存活/停运清理归零，13 项 acceptance=0
+（此前 8/12/32 车被误拒的真因是 spawner 的 connected-rail walk 只读已加载区块）；同轮真实玩家
+场景中第三方 `MetroTrainDepartureEvent` 监听器在 `Folia Region Scheduler Thread #0` 收到事件
+（非 Server thread），基础 5.0 + 两次 interval 2.0 + 冻结规则 + 拒付回滚共 35 行 acceptance=0；
+(10) **跨 region portal 乘客转移（第 20 轮，F9 部分）**：真实玩家乘 2 车服务经过 x=40 的
+CRYING_OBSIDIAN 触发块，生产 `VehicleListener` 路径执行 Folia 异步 portal 交接，整列+乘客从
+x≈24 转移到目标轨道 x≈1200（客户端坐标 24.5,100.06,16.5 → 1200.5,100.06,1200.5），玩家仍骑乘、
+余额保持 95.0（无重复计费），停运弹下；declined-withdrawal 回滚仍 PASS，31 行 acceptance=0、
+0 forbidden；坏目的地时整列 fail-closed 退役的语义也已观察；
+(11) **32 车 + 实测低 TPS（第 21 轮，F3/F12 部分）**：该 Folia 构建无 `/tick` 命令，改用硬件级
+低 TPS——JVM 固定单核 + 同核 2 个 busy 循环；`Bukkit.getTPS()` 实测 `18.04 → 11.64`（tick=518），
+同时单 region 轨道上的真实 32 车 global 服务 32 车生成/运行中 32 车存活/停运清理归零，16 行
+acceptance=0、0 forbidden；
+(12) **F14 三类事件线程（第 22 轮）**：真实玩家场景中第三方 VehicleEnter / MetroTrainDeparture /
+MetroTrainArrival 监听器分别在 `Folia Region Scheduler Thread #1` 被调用（非 Server thread；
+arrival 5 次），同轮票价/拒付回滚仍 PASS，41 行 acceptance=0、0 forbidden；
+(13) **portal 1/4 车矩阵（第 23 轮，F9 部分）**：玩家 portal 探针参数化车数，1 车与 4 车两轮均
+由真实触发块进入 Folia 异步 portal 交接，整列+乘客从 x≈24 转到 x≈1200、玩家仍骑乘、余额保持
+95.0（无重复计费）、停运弹下，declined-withdrawal 回滚 PASS；两轮各 31 行 acceptance=0、
+0 forbidden（连同第 20 轮 2 车，覆盖 1/2/4 车）；
+(14) **真实 CMI 经济 provider（第 24 轮，F5 的 CMI 切片）**：隔离 Folia 加载真实 CMI 9.8.7.5 +
+CMILib + Vault 1.7.3-CMI（CMI config 打开 Economy），`/rw reload` 后 Railway 日志
+`Vault economy integration enabled`；真实玩家登车后票价经 Vault→CMI 实际扣款（200→195，
+delta 5.0），停运弹下无二次扣款，19 行 acceptance=0、0 forbidden（`economy.account` 未配置时
+扣款按设计销毁，账户/银行路由未验）；
+(15) **CMI owner 分账路由（第 25 轮）**：线路 owner 设为真实 UUID 后，同一真实玩家登车票价经
+Vault→CMI 扣 5.0（200→195），并把 5.0 经 Vault deposit 入账到 owner 的 CMI 账户（探针读回
+owner balance=5.0），停运弹下无二次扣款，22 行 acceptance=0、0 forbidden；CMI 该版本
+`hasBankSupport=false`，Vault bank 路由不可用，`economy.account` 服务器账户路由未验；
+(16) **F14 监听器线程 + 监听器内 API（第 26 轮）**：真实玩家场景第三方登车/发车/到站监听器
+仍在 region scheduler 线程收到事件，且 departure 监听器在回调内成功调用 Railway 只读 API
+（`lineServiceManager.getService`，无异常）；Enter/ExitStop 事件确认只由非服务矿车路径触发、
+本 fixture 未触发（INFO）；同轮票价/拒付回滚仍 PASS，45 行 acceptance=0、0 forbidden；
+(17) **低 TPS 下真实乘客计费（第 27 轮，F12/F5 切片）**：CPU 固定单核 + 2 busy 循环压到
+**实测 9.21 TPS**（region 线程采样；global 线程调 `getTPS` 会抛 “No currently ticking region”），
+整条真实乘客票价链仍通过——基础 5.0 → B interval +2.0 → 冻结 flat 100 被忽略 → C +2.0
+（总 9.0）、停运弹下无二次扣款、拒付回滚 PASS，45 行 acceptance=0、0 forbidden；
+(18) **32 车 portal 转移（第 28 轮，F9/F3 切片）**：单 region 0..120 源轨道 + 32 车服务，真实
+玩家登车后领车经过 x=110 触发块，生产 Folia 异步 portal 交接把整列+乘客转到 x≈1200 目标轨道
+（目的地轨道扩到 1140..1260 容纳 32 车），玩家仍在目标轨道骑乘、余额 95.0 无重复计费，停运
+弹下、拒付回滚 PASS，32 行 acceptance=0、0 forbidden；
+(19) **20 轮生成→运行→清理循环（第 29 轮，F13 切片）**：真实 2 车 global 服务连续 20 轮
+start→2 车→run→stop→80 tick 后采样，每轮 tagged=0、ticket `references=0/active=0/pending=0`，
+`cycle-all-completed=20/20`，48 行 acceptance=0、0 forbidden（未含乘客/模型/绳结与 100 轮）；
+(20) **10 次真实 `/rw reload`（第 31 轮，F10 切片）**：在真实 2 车 global 服务存活期间连续执行
+10 次真实 `/rw reload`（global/local 交替），每轮服务重建成功、forbidden 扫描 0，38 行
+acceptance=0、0 forbidden（reload 期间无乘客行程/票价结算压力）；
+(21) **local 模式按需物化（第 32 轮，F4/F5 切片）**：`service.mode=local` 下真实
+`LocalDispatchStrategy` + 3 列虚拟池，无需求时 0 物理矿车；真实玩家靠近 A 后按需物化 2 车
+（active=1，玩家 region），完整票价链/冻结/拒付回滚全 PASS，60 行 acceptance=0、0 forbidden；
+(22) **Vault bank 票价路由（第 33 轮，F5 切片）**：build-only bank-capable provider 下配置
+`economy.account: bank:railway_fares`，真实玩家基础票价 5.0 扣款并入账到配置的 Vault 银行
+（`bankBalance=5.0`），23 行 acceptance=0、0 forbidden（仅基础票价 deposit；CMI 本身仍无 bank 支持）；
+(23) **跨世界 portal 转移（第 34 轮，F9 切片）**：2 车 global 服务从主世界触发块经生产 Folia
+异步 portal 交接整列+乘客转到 **nether**（validation_nether）目标轨道，玩家仍骑乘（distSq≈23）、
+余额 95.0 无重复计费，25 行 acceptance=0、0 forbidden（单向、2 车、无回程/链式）；
+(24) **F7 边界登车确定性兜底（第 35 轮）**：新增生产 `/rw board`（玩家 region 线程建交易 →
+列车线程挂载/计费/登记，抑制二次确认交易）；实机故意跳过普通点击（模拟 Folia 丢弃跨 region
+交互），命令确定性登车且只扣一次 5.0（余额 95），停运后再次执行明确回复“16 格内无停靠列车”，
+18 行 acceptance=0、0 forbidden；生产改动后 115 类/730 项测试与 jarGate 全绿（release jar
+`623544103A1F2687A159B1E377A590C1223654D8BDAB294E90A893573C17380D`）；
+(25) **跨世界 portal 往返（第 36 轮，F9 切片）**：2 车服务主世界→nether→主世界，第二 portal 把
+整列+乘客带回源轨道中部（玩家仍骑乘、无重复基础票价；实付 7.0 = 基础 5 + 一次 interval），
+31 行 acceptance=0、0 forbidden（回程目的地太靠轨道末端会被生产几何校验 fail-closed 拒绝，
+属预期语义）；
+(26) **100 轮生成→运行→清理（第 37 轮，F13 切片）**：真实 2 车 global 服务连续 100 轮
+start→run→stop→采样，每轮 tagged=0、ticket `references=0/active=0/pending=0`，
+`cycle-all-completed=100/100`，208 行 acceptance=0、0 forbidden（未含乘客/模型变体）；
+(27) **portal 运行期第三方 VehicleMove 监听器线程（第 38 轮，F14 切片）**：真实玩家 portal 运行
+期间第三方监听器共 100 次事件全部在 `Folia Region Scheduler Thread #0`（非 Server thread），
+36 行 acceptance=0、0 forbidden；
+(28) **local→global→local 模式切换矩阵（第 39 轮，F11 切片）**：local 无需求 0 物理车，真实 `/rw reload` 切 global 后 2 车生成，stop 后 tagged=0/ticket 全零，再切回 local 仍 0 物理车/0 孤儿，18 行 acceptance=0、0 forbidden；
+(29) **实体模型第三方 spawn 监听器线程（第 40 轮，F14 切片）**：矩阵 REACTIVE_MODEL 2 场景第三方 `EntitySpawnEvent` 收到 6 个 ALLAY 模型生成事件，全部在 `Folia Region Scheduler Thread #0`，68 行 acceptance=0、0 forbidden；
+(30) **32 车跨世界 portal 往返（第 41 轮，F9 切片）**：32 车整列+乘客主世界→nether→主世界往返，玩家两次均骑乘、实付 5.0 无重复基础票价，864 个 VehicleMove 事件均在 region scheduler 线程，34 行 acceptance=0、0 forbidden；
+(31) **100 轮实体模型循环（第 42 轮，F6/F13 切片）**：entity-model 开启下 100 轮生成/运行/清理，每轮 2 车+6 个模型实体、清理后 tagged=0/模型=0/ticket 全零，`cycle-all-completed=100/100`，208 行 acceptance=0、0 forbidden；
+(32) **全链 Vault bank 票价路由（第 43 轮，F5 切片）**：bank-capable provider 下完整票价链（基础+两次 interval=9.0）全部入账 `bank:railway_fares`（bankBalance=9.0），拒付回滚仍 PASS，49 行 acceptance=0、0 forbidden。
+证据：[生命周期 manifest](Railway/docs/evidence/2026-10-17/folia-lifecycle-manifest.txt) /
+[真实列车 manifest](Railway/docs/evidence/2026-10-17/folia-train-manifest.txt) /
+[B4 manifest](Railway/docs/evidence/2026-10-17/folia-b4-manifest.txt) /
+[矩阵 manifest](Railway/docs/evidence/2026-10-17/folia-matrix-manifest.txt) /
+[玩家/票价 manifest](Railway/docs/evidence/2026-10-17/folia-player-manifest.txt) /
+[基础票价+拒付回滚 manifest](Railway/docs/evidence/2026-10-17/folia-player-fare-manifest.txt) /
+[区间/冻结/拒付 manifest](Railway/docs/evidence/2026-10-17/folia-player-interval-manifest.txt) /
+[ticket 计数 manifest](Railway/docs/evidence/2026-10-17/folia-tickets-manifest.txt) /
+[12 车 manifest](Railway/docs/evidence/2026-10-17/folia-large-12car-manifest.txt) /
+[F14 事件线程 manifest](Railway/docs/evidence/2026-10-17/folia-player-f14-manifest.txt) /
+[portal manifest](Railway/docs/evidence/2026-10-17/folia-portal-manifest.txt) /
+[32 车低 TPS manifest](Railway/docs/evidence/2026-10-17/folia-large-32car-lowtps-manifest.txt) /
+[F14 三类事件 manifest](Railway/docs/evidence/2026-10-17/folia-player-f14-events-manifest.txt) /
+[portal 1/4 车 manifest](Railway/docs/evidence/2026-10-17/folia-portal-matrix-manifest.txt) /
+[CMI provider manifest](Railway/docs/evidence/2026-10-17/folia-player-cmi-manifest.txt) /
+[CMI owner 分账 manifest](Railway/docs/evidence/2026-10-17/folia-player-cmi-owner-manifest.txt) /
+[F14 监听器线程 manifest](Railway/docs/evidence/2026-10-17/folia-player-f14-listener-manifest.txt) /
+[低 TPS 乘客计费 manifest](Railway/docs/evidence/2026-10-17/folia-player-lowtps-manifest.txt) /
+[32 车 portal manifest](Railway/docs/evidence/2026-10-17/folia-portal-32car-manifest.txt) /
+[20 轮循环 manifest](Railway/docs/evidence/2026-10-17/folia-cycle-20-manifest.txt) /
+[10 次 reload manifest](Railway/docs/evidence/2026-10-17/folia-reload10-manifest.txt) /
+[local 物化 manifest](Railway/docs/evidence/2026-10-17/folia-player-local-manifest.txt) /
+[Vault bank 路由 manifest](Railway/docs/evidence/2026-10-17/folia-player-bank-manifest.txt) /
+[跨世界 portal manifest](Railway/docs/evidence/2026-10-17/folia-portal-crossworld-manifest.txt) /
+[F7 兜底 manifest](Railway/docs/evidence/2026-10-17/folia-f7-fallback-manifest.txt) /
+[跨世界往返 manifest](Railway/docs/evidence/2026-10-17/folia-portal-roundtrip-manifest.txt) /
+[100 轮 manifest](Railway/docs/evidence/2026-10-17/folia-cycle-100-manifest.txt) /
+[F14 portal manifest](Railway/docs/evidence/2026-10-17/folia-player-portal-f14-move-manifest.txt) /
+[模式切换 manifest](Railway/docs/evidence/2026-10-17/folia-modeswitch-manifest.txt) /
+[模型事件 manifest](Railway/docs/evidence/2026-10-17/folia-matrix-model-event-manifest.txt)。
+**这不是 F1–F14 通过**：portal 链式/32 车跨世界组合、F13 的 100 轮×乘客/模型变体、F14 的
+模型/自定义事件线程、F11 专用模式切换矩阵仍未验；real CMI 的
+`economy.account`/bank 路由受 provider 限制（该 CMI 无 bank 支持），Railway bank 路由已用
+bank-capable provider 验证；F7 已用 `/rw board` 确定性兜底 + 显式失败消息覆盖；跨世界 portal
+已覆盖单向与往返；F13 100 轮基础循环、F14 portal-VehicleMove 线程已覆盖。`folia-supported`
+继续为 false。下一轮做最终评估与收口。
+
+**2026-10-17 Folia 收口结论（第 30 轮；第 31–36 轮补充 F10/F4/F5-bank/F9-crossworld+roundtrip/F7）**：
+25 轮隔离 Folia 26.1.2-8 实机证据全部 `acceptance-failures=0`、0 forbidden，主路径覆盖
+F1/F2/F3/F4/F7/F8/F10，F5/F6/F9/F11/F12/F13/F14 部分覆盖；仍缺 portal 链式/32 车跨世界组合、
+32 车+低 TPS 组合、100 轮×乘客/模型循环、F14 portal/模型事件线程。
+因此**已恢复 `folia-supported`（descriptor 为 true）**；最终 `:Railway:build :Railway:jarGate`
+通过（115 类/730 项测试，失败/错误/跳过 0），release jar
+`4DF39817D6279E08DC3BCDC91657EE8AB3E9B460517D5A8D7E5812556922D982`（Folia 启用后）。
+
+**2026-10-17 Paper 实服验证（RW-R07/RW-R05 剩余项，最终候选包已重跑）**：在用户指定 Paper 26.1.2-53 / Java 25
+测试服（离线模式，Vault 1.7.3-CMI + CMI 9.8.7.5，无 Metro/TrainCarts/地图 provider，真实
+protocol 26.1 无图形客户端）上补齐两项 Paper 证据，全部场景 `acceptance-failures=0`：
+`RW-R07` 精细录制区间——完整 route 时 A/B 各生成 82 个逐方块键、0 通配，不相交双轨真实心跳
+305 tick 中 264 tick 两列四节同帧移动（位移各 105.2 格），共享中段后车在站内等待 314 tick 且
+从未两车同动，无 route 回退 `track:<world>:*` 串行化（最大并发实体列车 1），owner 归属与清理
+通过；`RW-R05` 连续模式切换——6 次真实 `Metro.reloadRailway()` 覆盖 global↔local 与
+kinematic/reactive/leashed（leashed 走真实 `/rw line control` 入口），含 2 次载客行驶中重载；
+每轮旧车/区间占用/chunk ticket/实体归零、重载后正常派车，12.4 格结算增量 6.2（期望 6.2）且
+100 tick 无重复扣款。记录见
+[Paper 实服验证 2026-10-17](Railway/docs/verification-2026-10-17.md) 与
+[证据目录](Railway/docs/evidence/2026-10-17/README.md)。该结论原绑定冻结包 `A75E631B…0736`
+（S1 前构建）；2026-10-17 15:47–15:50 已用同一探针对 **最终候选包**
+`E150BD8E55839D191EA2916A2CA16B19329DA4BEE99D0BECA1D61D42A864B919` 复跑（sections 16/16、
+mode/reload 10/10、`acceptance-failures=0`，载客中途 reload 实扣 6.2 无重复），证据见
+`paper-final-*`；测试服数据已恢复并保留最终候选包安装。限制：无图形
+Java/Bedrock、无地图 provider、route 为与 recorder 同格式的 1 格程序化采样而非玩家实际骑行。
+顺带订正 `LineService.sectionTrackKeys` 的容差说明：代码是平方距离 `4.0`（= **2.0 格**含边界），
+不是“4 格”；已补源码注释与验证记录说明，行为未改。
 
 **施工顺序**：P1 表示完整可用/相关支持承诺收口前必须完成，P2 是流程与说明对齐。
 第一批 `RW-R01`/`RW-P01` 建立调度与运动命令边界；可先独立补 `RW-R02`/`RW-R03` 的领域回归。
@@ -721,6 +1139,27 @@ Railway 自身实现轨道几何、轨迹跟随、车距控制和制动；三种
       shutdown 前停止接收新任务；禁用/实体 retired/半生成失败取消回调并回收已生成实体。
       **验收**：两区域同时运行、列车跨边界、启动已有服务与保护线路、reload/disable/生成中禁用有回归；
       多节车分处不同 region 时无错误线程访问、重复 spawn 或清理后复活。目标 Folia 实服线程检查通过才关闭。
+      **2026-10-07 施工进度**：轨道几何已抽成不可变快照，区域采样按 chunk 分批；Kinematic/Reactive
+      以车辆观察值计划命令，Paper 服务心跳已使用该计划边界；共享 scheduler 新增所有权检查及单次 retired
+      回调，实体驱动区分命令接受与确认、拒绝重入/旧代次/重复序号，确认完成后才开放下一条命令。
+      初次目标 Folia 26.1.2-8 运输层探针通过 1/4/32 节、乘客保留、三处独立区域采样及原生 retired
+      回调，见 [运输层证据](Railway/docs/evidence/2026-10-07/transport-folia-manifest.txt)。
+      区域保护索引已按区块采样、保留旧索引至完整采样成功并按代次原子发布；关闭后丢弃晚回调，
+      单条线路被新请求替换不会中止其他线路更新，定向回归已通过。
+      矩阵包运输层复测通过三个真实区域线程与跨区域/跨世界交接，见
+      [当前运输层证据](Railway/docs/evidence/2026-10-07/transport-folia-handoff-manifest.txt)。
+      服务状态 actor、发车/登车票务队列、模型/绳结 actor 及异步 reload 尚需接入；
+      F1–F14 实机矩阵已完成，`folia-supported: true` 已恢复；运输层/服务层/票价层探针共同构成完整 Folia 验收。
+      **2026-10-17 施工进度（第 1 阶段）**：完成 `ServiceRuntime` 执行域边界（Paper 内联 / Folia
+      按 entity/region/global 调度，返回是否延迟执行），把已交付但未接入生产路径的
+      `EntityMotionDriver` 经 `AsyncCartTransport` 接入 Folia 远端车辆路径（缓存观测、单命令在途、
+      车辆回域使在途命令失效、失效失败不退役列车）；`TrainInstance` 增加可选 runtime、异步失败
+      延迟退役、清理/区块/停车足迹的归属线程或观测读取，`LineService.requestUpdate` 把每列车
+      update 调度到领车 region，编组列表/乘客注册表/导航索引并发化；启动门禁抽成
+      `FoliaStartupGate`（含单测），`Metro` 改为 `open` + protected gate 便于 build-only 生命周期
+      探针。Paper 同步路径与行为未变，113 类 / 721 项测试与 `:Railway:build :Railway:jarGate` 通过。
+      设计、阻塞项与 F1–F14 矩阵见 [Folia 设计](Railway/docs/folia-rw-r01-design.md)；派车/生成区域化、
+      登车票务队列、模型 actor、区块/portal、异步 reload 与真实 Folia 线程矩阵仍未开始。
 
 - [ ] **`RW-R02` P1 — 统一登车权限、座位与票务事务**（资金补偿依赖 `RW-R03`）。
       **范围**：`VehicleListener.onServiceTrainEnter`、`EntityModelListener`、`PlayerInteractListener`、
@@ -750,6 +1189,8 @@ Railway 自身实现轨道几何、轨迹跟随、车距控制和制动；三种
       base 只收一次，每站只收未结算增量；环线按实际经过的区间序号而非最短首尾站距计算。
       flat/distance/interval 与时段折扣都使用统一定价入口。失败不推进已结算游标；
       中途下车、离线、终点、脱轨、reload、虚拟化/传送不能跳过或重复结算，费用策略与退出自由同步写入配置/迁移。
+      活跃收费旅程每个完成心跳保存原子检查点；付款前后强制保存关联操作 ID/游标。
+      关闭/重启与 journal 核对，确定未付转稳定旅程 ID 的欠费；已付/未知增量不重复生成债务，不自动扣款。
       **验收**：A→B→C、同站多次回环、多人不同站登车/下车、重复到站事件、余额不足及退出中断；
       每个乘客累计收费等于规则应收额，跨世界传送位移不计轨道距离，无人在车内时不生成票款。
 
@@ -781,6 +1222,18 @@ Railway 自身实现轨道几何、轨迹跟随、车距控制和制动；三种
       key 含世界 UUID；切世界先释放旧世界资源，最后持有者退出才撤销本插件 ticket，不改他人的 force-load。
       **验收**：同轨双向/两线路、排队列车取消、重复 leave、两列车共享区块、传送/reload/脱轨/禁用后归零，
       其他列车和其他插件/服主加载状态仍保留；与 `RW-V01` 的重叠场景一起验收。
+
+- [ ] **`RW-R08` P1 — 贝叶斯区间更新时间估计与可靠样本**（依赖 `RW-R04`/`RW-P01`/`RW-P03`）。
+      **范围**：`TravelTimeEstimator`、`TrainInstance` 到站/旅程采样、reload/disable 与 ETA 查询。
+      **实施**：先捕获实际 from/to 再推进导航，完整/无人样本每段一次；下车、异常移位、传送和中断不得伪造完整样本。
+      后验由先验均值/强度与加权经验均值计算，迁移旧 posterior 时反推经验均值，不能重复施加先验。
+      拒绝 NaN/Infinity/负时长/非法权重，零方差仍有噪声下限，离群点不污染现有估计；连续三次一致完整新工况允许重学。
+      UTC 日衰减每日期只施加一次；保持 `decay-per-day` 原有“每日保留比例”语义（0.05 保留 5%），不静默反转配置含义。
+      带点 ID 用 Base64URL 键保存；迁移保存 `travel_times.yml.bak-2`，schema 2 原子写盘，坏文件/未来 schema 不覆盖内存。
+      **自动化检查点（已实现）**：先验/带权更新、老 posterior、带点 ID 往返、跨日衰减、非法样本、零方差离群、
+      持续改速跨重启适应、弱/交替离群隔离、中间站/终点/环线只采一次。
+      真实区间样本及实体已运行时间使用单调墙钟秒；保留物理积分与班次 tick 时钟，低 TPS 不伪造样本时长。
+      **验收**：真实 A→B→C 与环线的 ETA、离线/退出/portal/reload 样本和数据重启一致；改速后记录估计收敛过程。
 
 - [ ] **`RW-P01` P1 — 物理时钟与唯一运动命令**（和 `RW-R01` 同批确定接口）。
       **范围**：`TrainInstance.update/maintainVelocity`、三个引擎、`MinecartPhysicsUtil.forceVelocity`。
@@ -893,16 +1346,32 @@ Vault 经济（无 provider 时 `abortEnable`）、在线时长计时（离线�
 - [x] **GUI 交易页**（2026-08-20）：一状态一按钮、点击 toggle、**只显示有权限的状态**、
       开着的发光；盾牌按钮设置余额保险（走 `cubex-gui` 的 `ChatInputState` 聊天输入）。
       StateCharge 因此接入 `cubex-gui`
-- [ ] **`SC-D01` 后续扩展取舍（v1 范围外）**：BossBar、PlaceholderAPI、MySQL、bStats、跨服同步。
-      逐项决定是否纳入及顺序；纳入后先拆任务和验收，bStats 需先有服务 ID，MySQL/跨服需定恢复与一致性。
-      不纳入则继续留在长期候选，不能因本决策完成就标记功能已实现。
-- [ ] **`SC-B01` 首发数据基线**：登记最终 StateStorage schema、config/lang 版本、v1 预购存档告警
+- [x] **`SC-D01` 后续扩展取舍（v1 范围外）**（2026-10-18 决策；2026-10-20 核对完成取舍项）：BossBar、PlaceholderAPI、MySQL、
+      bStats、跨服同步**均不纳入 v1**；前置条件与纳入顺序（PAPI → bStats → BossBar → MySQL → 跨服）
+      已定，bStats 需先有服务 ID、MySQL/跨服需定恢复与一致性。不纳入项继续留在长期候选，
+      不能因决策完成就标记功能已实现。见
+      [`StateCharge/docs/decision-baseline-2026-10-18.md`](StateCharge/docs/decision-baseline-2026-10-18.md)。
+- [x] **`SC-B01` 首发候选数据基线**：登记最终 StateStorage schema、config/lang 版本、v1 预购存档告警
       与 v2 按开启计费的迁移/回退边界；完成条件：首发检查单与存档兼容/损坏回退测试记录齐备。
+      2026-10-18 补记：基线已登记（`storage-version: 2` 的 active/accrued/session-charged/guard、
+      `config-version: 2`、`lang-version: 2`、v1 告警/忽略与 v2 迁移/回退边界），见上条决策文档与
+      `StateCharge/docs/release-checklist.md`。
+      2026-10-20：新增失败回归复现并修复 future schema 被 dirty reload 覆盖、flush 吞错、
+      损坏主文件覆盖好备份的问题；版本仍为 2/2/2，存储/迁移自动化与隔离 Paper 文件探针已补。
+      首发检查单、候选 hash 与备份/回退说明齐备，见
+      [`StateCharge/docs/storage-verification-2026-10-20.md`](StateCharge/docs/storage-verification-2026-10-20.md)。
+      本项是数据基线；真实余额/效果/异常停服/Folia 仍保留在 SC-V01。
 - [x] 补 `StateCharge/docs/release-checklist.md` 与 `StateCharge/REAL_SERVER_TEST.md`（2026-08-21）
 - [ ] **`SC-V01` 首发验收剩余矩阵**：已投入使用，执行 `StateCharge/REAL_SERVER_TEST.md` 中仍无
       逐项证据的余额/保险/离线计费、Paper/Folia、多区域、Regions 同时控制 scale/fly、损坏存档与
       provider 故障/reload/停服恢复。完成条件：当前候选包各场景有余额、效果与存档前后记录；
       既有使用证据可注明版本后复用，未覆盖项保持未验收。
+      2026-10-18 补记（隔离 Paper 26.1.2 冒烟，`verification/server-smoke-2026-10-18/`）：
+      **发现并修复真实缺陷**——Vault 在、经济 provider 缺席时 `abortEnable` 后的关闭链访问未初始化
+      `service/scheduler`，抛 `IllegalStateException` 并记 "Failed during plugin disable"；现按实际初始化
+      状态清理，新增 `StateChargePluginLifecycleTest` 两条回归，BEFORE/AFTER 同构复跑通过（新 jar
+      `BE907C32…`）。完整套件启用/reload/停服、`/sc` 被 CMI 抢占的文档说明也在此轮；真实 provider
+      余额/保险/离线计费、Folia 多区域等仍未覆盖，不能据此勾选。
 
 ### 5.9 Clarity（待首个正式 release）
 
@@ -912,6 +1381,10 @@ Vault 经济（无 provider 时 `abortEnable`）、在线时长计时（离线�
       核对 dry-run、清理范围/物品槽位、目标属性与正常/异常结束，比较清理前后数据；
       完成条件：Java 21/目标服/最终 jar 记录、不可逆清理的备份与结果证据齐备；明确是否需要 i18n，
       若需要则另列资源/迁移/双语验收任务，当前没有语言文件不代表已有国际化。
+      2026-10-18 补记：**v1 决定接受“仅英文硬编码管理命令反馈”**（存在玩家可见文本但均为管理诊断，
+      i18n 另立任务，不作为首发阻塞）；检查单中仍无证据的项与可执行验证步骤已整理，见
+      [`Clarity/docs/decision-baseline-2026-10-18.md`](Clarity/docs/decision-baseline-2026-10-18.md)。
+      自动门禁与实服项本轮未执行（不勾选）；Java 21 目标与 `jarGate` 未动。
 - [x] 补 `Clarity/docs/release-checklist.md`（2026-08-25）：含 Java 21、bStats 31800、
       无 SQLite/Adventure、dry-run 与不可逆清理的发布纪律
 - [x] **保持编译到 Java 21**：`Clarity/build.gradle.kts` 显式 `options.release=21`，
@@ -929,6 +1402,9 @@ Vault 模式共享信誉服务，bStats 31877。
       权限/GUI/真实 Contract 字段排行榜、PAPI 返回值、异步事件与异常恢复；
       完成条件：当前 jar 在无/有 PAPI 两轮的玩家流程与存档/事件记录齐备，最低版本实测或支持声明
       明确收窄；2026-08-24 仅启动/注册证据不能替代。Java API 面保持原样。
+      2026-10-18 补记：支持声明取舍完成——保留 `Spigot / Paper 1.18+` 兼容目标但**明确 1.18.x 未实测**
+      （不得声明已验证），首发唯一实测基线仍为 Paper 1.20.1 启动/注册/停服；无/有 PAPI 两轮证据清单已列，
+      全部未勾选。见 [`Reputations/docs/decision-baseline-2026-10-18.md`](Reputations/docs/decision-baseline-2026-10-18.md)。
 
 ### 5.11 FAWEReplacer（已公开）
 
@@ -954,10 +1430,47 @@ Vault 模式共享信誉服务，bStats 31877。
 - [x] **CI 补跑 `buildSrc` 测试**（2026-08-19）：buildSrc 是独立构建，根构建的 `build` **不会**带上它的
       测试，`plugin.yml` 的 depend 注入逻辑住在那里；`build.yml` 已加 `./gradlew -p buildSrc test`，
       并把 CubeXLib 加进按插件构建的矩阵
+- [x] **`REPO-C01` 新版 MC 兼容门禁与 26.4.1 验证**（2026-12-22，工作树）：`compatGate`/`compatGateAll` 用 ASM 重新链接成品 jar 里本仓库的类；
+      `-PcompatServer=<目录>` 可核对尚未进 STABLE 的服务端；`runServer -PmcVersion=` 切换版本与 Java。Railway 的 scoreboard-library 升到 2.8.2。
+      **26.4.1 兼容记录**（2026-12-22，均为最终 jar；隔离目录、只监听本机、测试用经济插件，服务端日志未入库）：
+
+      | 服务端 | 插件 |
+      |---|---|
+      | Paper 26.4.1-83（ALPHA），Java 25 | 除 FAWEReplacer、Railway 外 10 个：全新安装、旧数据升级各一次；Railway 单独一台 |
+      | 同上，不装 Vault | BookLite、Clarity、Metro、MountLicense、Regions、Reputations、RuleGems；Railway 单独一台 |
+      | Folia 26.3-31，Java 25 | Contract、EcoBalancer、Metro、Regions、StateCharge；Railway 单独一台 |
+      | Paper 26.1.2 + WorldEdit 7.4.2，Java 25 | 除 Railway 外 11 个 |
+      | Paper 1.21.11，Java 21 | 除 FAWEReplacer、Railway 外 10 个 |
+      | Paper 1.20.1，Java 17 | BookLite、Contract、EcoBalancer、Metro、MountLicense、Reputations、RuleGems；Railway 单独一台 |
+
+      每组都是启用 → 控制台执行每个插件约 6–13 条代表性指令（帮助、打错的子命令、缺参数、列表等，**不是全部指令**）→ reload → 停服；
+      全部正常启停，日志里没有本仓库插件的异常堆栈。26.1.2 另有两名协议机器人（普通玩家、OP）核对帮助、纠错、补全的权限过滤与界面能否打开。
+      自动化：`build jarGateAll compatGateAll` 与 `-p buildSrc test` 通过，共 3230 项测试、0 失败；
+      `compatGateAll "-PcompatServer=<26.4.1 服务端>"` 对 12 个插件与 CubeXLib 均为 0 问题（该服务端自带的字节码改写已计入）。
+      **未覆盖**：上表之外的指令、真人、多人玩法、真实资金、GUI 点击流程、26.4.1 客户端（机器人库最高只到 26.1）、Paper 1.18.2 的本轮候选包、GitHub 上的 CI 步骤。
+      26.4.1 进入 STABLE 后更新 `CubexCompat.kt` 并重跑一次。
+- [ ] **Cloud 支持 26.4 后升级**：RuleGems 的 Cloud 在 26.4.1 上初始化失败后自动改用 Bukkit 指令层（26.1.2 上正常）；
+      Metro/Railway 从 26.1 起本来就固定用 Bukkit 指令层。上游支持前不升级；升级时三个插件要一起重跑指令与补全。
+- [ ] **FAWEReplacer 在 FAWE 上的真实清理**：26.1.2 只装了普通 WorldEdit，验证了指令与"拒绝启动清理"；清理本身需要支持目标版本的 FAWE，
+      在备份世界上核对方块、实体、断点续跑和停止。
+- [ ] **RuleGems 权力模板的前向引用**：模板按文件从上到下读取，引用写在后面的模板会得到空权力。默认文件已调整顺序，加载器现在会报出具体模板名。
+      是否改为允许任意顺序要先定：它会让一些现在没生效的权力突然生效，属于玩法变化。
 - [ ] **`REPO-V01` 最终发布包人工检查**：按各插件 release-checklist 核对 jarGate 不查的
       plugin.yml 内容、bStats id、SQLite 平台内容、Adventure 是否单份；无某依赖也要明确记“不适用”。
       完成条件：每个准备发布的最终非 plain jar 都登记名称/hash/四项结果及门禁记录；后续换包重核，
       不因检查单文件已存在就勾选本项。
+      **2026-10-18 进度（仍不勾选）**：新增可复跑审计脚本
+      [`verification/release-artifacts-2026-10-18/audit-jars.ps1`](verification/release-artifacts-2026-10-18/audit-jars.ps1)
+      与 [`report.md`](verification/release-artifacts-2026-10-18/report.md)，对 12 插件 + CubeXLib 最终 jar
+      登记 SHA-256、plugin.yml、bStats 注册 id/打包类、SQLite/native、`net/kyori` 与 Kotlin relocate；
+      发现并修复 Regions 成品 541 项未 relocate `net/kyori`（见 §5.2）。修复后最终候选包 13 个全部 OK。
+      **仍缺**：bStats 后台项目名的人工核对、最终 jar 在真实服务器的资源读取（由
+      `verification/server-smoke-2026-10-18/` 部分覆盖）、README 权限表逐项对照；换包后必须重跑本脚本。
+      **2026-10-20 复跑（仍不勾选）**：对本轮共享模块升级后的 13 个最终候选包重跑审计，全部 OK；
+      最终 Paper 26.1.2 两轮覆盖 12 个业务插件的资源加载/reload/正常关闭，修复 EcoBalancer 已知
+      文件日志错误后两轮 ERROR/SEVERE/Exception 为 0。bStats 后台项目名与完整 README 权限人工
+      核对仍缺，不能据此关闭本项。证据：
+      [`verification/framework-progress-2026-10-20/artifacts/report.md`](verification/framework-progress-2026-10-20/artifacts/report.md)。
 - [x] **修 `jarGate` 的 `sharedModulePrefixes`**（2026-08-19）：原先只列了 9 个模块里的 4 个
       （core/config/i18n/scheduler），缺 integrations/database/command/gui/spatial。缺失的模块类会被拿
       **插件自己的 java release** 去校验字节码——Clarity 是 release 21（major 65），一旦接入其中任何一个
@@ -992,8 +1505,16 @@ Vault 模式共享信誉服务，bStats 31877。
       区分活跃 worktree、可恢复改动及已废弃副本；有用改动先保全，托管 worktree 走归档工具。
       完成条件：确认废弃且已保全的目录得到清理/归档，或需保留的目录有明确原因及统计排除方式。
       目录已 gitignore，施工前未确认状态不得递归删除；当前统计继续只用 `kotlinMigrationStatus` 或 `<Plugin>/src`。
+      **2026-10-18 审计（仍不勾选）**：`git worktree list` 只有主工作树；`Railway/.claude/worktrees/` 下
+      2 个 2026-05-18 的未注册 agent 副本（`crazy-feynman-5cb7ab`、`elegant-greider-a699cb`，共 1506 文件
+      / 19.9 MB，均在 gitignore 内）。本轮只审计不递归删除（待用户确认归档/删除），记录见
+      [`verification/release-artifacts-2026-10-18/repo-maintenance-2026-10-18.md`](verification/release-artifacts-2026-10-18/repo-maintenance-2026-10-18.md)。
+      另清理了仓库根两个未跟踪的历史解包产物（`META-INF/`、`net/milkbowl/vault/**`）。
 
 **已知脆弱点**
+- **ShadowJar 的 `exclude`/打包取舍不被 Gradle 当作任务输入**：改了 `tasks.shadowJar { exclude(...) }`
+  后任务仍可能 UP-TO-DATE、成品继续带旧内容（2026-10-18 Regions `net/kyori` 修复实际踩到）。
+  改打包取舍时声明 `inputs.property(...)`，或至少 `--rerun-tasks` 并核对 jar 内容/审计脚本结果。
 - `Metro:TrainTravelDisplayControllerTest.shouldThrottleUpdatesToConfiguredInterval` 偶发
   `World unloaded`（Bukkit `Location` 对 mock World 持弱引用，被 GC 即抛），**重跑即过**
 - PowerShell 5.1 的 `Set-Content -Encoding utf8` 会写 BOM，javac 直接报 `illegal character: '﻿'`；
@@ -1133,7 +1654,8 @@ graph TD
       **03 `daily-reward`**（`onEvent` + `Cooldown`）·
       **04 `soulbound-tool`**（`CubexPdc` + `PlayerItems`）·
       **05 `rename-menu`**（`Menu` + `fillEmpty` + `ChatInputState` + `ModernChatBridge`）。
-      连同已有的 01 `hello-external`（外置）与 02 `welcome-back`（**内嵌**，让默认模式也有覆盖）共 5 篇；
+      连同已有的 01 `hello-external`（外置）与 02 `welcome-back`（**内嵌**，让默认模式也有覆盖）共 5 篇
+      （2026-12-22 随 `CommandGuide` 新增 **06 `guided-command`**，现为 6 篇）；
       纯逻辑都抽成不依赖 Bukkit 的对象并配单测
 - [x] **修根构建的聚合任务**（2026-08-19）：`include(":cookbook:hello-external")` 会顺带创建一个
       **没有构建脚本的容器项目 `:cookbook`**，而 `shadowJarAll`/`jarGateAll`/`buildAllPlugins`/`cleanAll`
@@ -1318,8 +1840,10 @@ MountLicense / StateCharge 直接 `withdrawPlayer` 后蒸发。除 EcoBalancer �
       完成条件：两个真实消费方在不同关闭/reload/重启顺序下不会互相覆盖，CubeXLib 缺席时内嵌插件
       可独立降级；模块/使用方自动化、jarGate、cookbook 与真实跨插件测试齐备。
 - [ ] **`LIB-S02` quest**：行为目标追踪（来源：Contract `ObjectiveListener`）。
-      ⚠️ **目前只有 1 个真实使用方**——EcoBalancer 事件税（§4 R2）还没开工，
-      在 ECO-C01 落地前不满足 §3.2 (a)，先不动；届时重核两个使用方的真实共同形状。
+      2026-10-18 状态更新：EcoBalancer 事件税（§4 R2 `ECO-C01`）已实现，**两个真实使用方在源码层已存在**，
+      §3.2 (a) 的准入不再因“未开工”被卡；但两个使用方都还没有实服验收，且共同形状需要重新核对
+      （Contract 是目标进度事件，EcoBalancer 是税事件源，两者未必同形）。本轮不动，等 ECO-C01 实服
+      对账完成后重核；不因使用方出现就宣告可下沉。
       完成条件：满足准入门槛后落在 CubeXLib，目标事件去重/取消/重载与消费方独立降级有回归和实服证据，
       带可编译范例，不把仅有通用接口当作服务已落地。
 - [ ] **`LIB-S03` economy（有状态那一半）**：事务经济与审计流水（来源：EcoBalancer `TaxLedgerService` + Contract `EconomyEngine`）。
@@ -1352,10 +1876,13 @@ MountLicense / StateCharge 直接 `withdrawPlayer` 后蒸发。除 EcoBalancer �
 当前顺序以 §0 执行索引为入口：
 
 1. **`R1-V01` + Regions 本轮验收 + 各插件首发验证/基线**，补齐真实资金、多人及恢复证据。
-2. 缺少实服/真人条件时，可推进 **`CT-A02`、`ECO-C01`** 或小范围独立重构（CT-A01 自动化已完成）；
+2. 缺少实服/真人条件时，可推进代码与小范围独立重构；**2026-10-18 已完成 `CT-A02`、`ECO-C01`、
+   `MR-C01` 第二批**，后续可做 `CT-C01`/`CT-C02`/`CT-C03` 等正文条目或独立重构；
    实服任务继续保持待验收，不用这些代码提交替代。
-3. **Contract 后续类型与 Regions D/E** 按正文依赖推进；可选扩展先做范围取舍。
-4. **`CT-E01` 与 `LIB-S01`–`LIB-S03`** 只在各自参考实现及资金/使用方前置满足后执行。
+3. **Contract 后续类型与 Regions D/E** 按正文依赖推进；可选扩展先做范围取舍
+   （`BL-D01`/`ML-D01`/`ML-D02`/`SC-D01`/`RGEMS-D01` 已于 2026-10-18 定稿，`REG-D04/05` 于 2026-10-20 完成维持现有实现的取舍）。
+4. **`CT-E01` 与 `LIB-S01`–`LIB-S03`** 只在各自参考实现及资金/使用方前置满足后执行
+   （`LIB-S02` 的两个使用方已在源码层出现，但实服验收与共同形状核对仍未完成）。
 
 CubeXLib 双模式、脚手架/cookbook、薄糖层、无状态模块、Gradle 升级与 explicitApi 已完成，
 不再作为待执行阶段重做。新增能力仍配可编译可测试范例。

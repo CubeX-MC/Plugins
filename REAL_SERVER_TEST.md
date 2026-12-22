@@ -4,6 +4,11 @@
 > 这份清单只列**必须上服务器才能验的**项；能在构建期验的都已由 `gradlew build jarGateAll` 覆盖。
 >
 > 计划与待办看 [`PLAN.md`](PLAN.md)；这里只写"怎么测、期望看到什么、炸了看哪里"。
+>
+> **2026-10-18 新增证据**：隔离 Paper 26.1.2（另含 Paper 1.18.2 最小版本切片）上对 12 个候选 jar 做过
+> "加载 → 启用 → 命令 → reload → 干净停服"冒烟，并发现/修复 StateCharge 关闭异常与 Regions 打包缺陷；
+> 记录见 [`verification/server-smoke-2026-10-18/`](verification/server-smoke-2026-10-18/)。
+> 它**不替代**本清单的真人/多人/资金项，只作为候选包基线证据。
 
 ## 0. 环境准备
 

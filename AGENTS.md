@@ -26,6 +26,9 @@ Minecraft 插件 monorepo（Gradle + `buildSrc` 约定插件）。产物是 **N 
 .\gradlew.bat :<Plugin>:test --tests "..." # 过滤跑测试
 .\gradlew.bat :<Plugin>:jarGate            # 部署 jar 门禁
 .\gradlew.bat jarGateAll                   # 全部插件的门禁
+.\gradlew.bat compatGateAll                # 部署 jar 对着较新的 paper-api 重新链接，查被删除/改形的 API
+.\gradlew.bat compatGateAll "-PcompatServer=<服务端目录>"  # 改为核对本地某个启动过一次的服务端(ALPHA 版本用这个)
+.\gradlew.bat :<Plugin>:runServer "-PmcVersion=26.3"      # 指定 MC 版本的测试服，Java 版本自动切换
 .\gradlew.bat kotlinMigrationStatus        # 各插件 Java/Kotlin 文件数与 opt-in 状态
 .\gradlew.bat createPlugin -PpluginName=X  # 新插件脚手架(可加 -Pmode=external -Pmodules=core,i18n)
 .\gradlew.bat -p buildSrc test             # 构建逻辑自身的单测(根构建的 build 不含它)
@@ -61,6 +64,11 @@ Linux/CI 上是 `./gradlew`，任务名相同。
   漏第四处，外置模式插件在运行时找不到这个模块，且 `CubeXLib:jarGate` 会报缺模块。
   模块的**包名由名字机械推导**为 `org/cubexmc/<name>/`，所以起名前先 grep 一遍全仓有没有同名包
   （`cubex-economy` 就和 RuleGems 自带的 `org.cubexmc.economy` 撞了，见 `PLAN.md`）。
+- **新 MC 版本只改一处**：`buildSrc/src/main/kotlin/CubexCompat.kt` 登记要核对的 paper-api 版本，然后跑 `compatGateAll`。
+  插件仍按最低 API 编译。白名单 `rewritten` 只收"服务端加载时会自动改写"的引用，加之前要在真实服务端上验证。
+- **可选插件用 `isPluginEnabled("X")` 判断，不用 `getPlugin("X") != null`**：对方装了但自己启动失败时，后者仍返回对象。
+  引用对方类型的监听器也要在确认启用后才注册，否则缺少该插件时会抛 `NoClassDefFoundError`（Metro 1.1.x 无 Vault 即踩中）。
+- **YAML 键不要用裸 `on/off/yes/no`**：会被读成布尔值。`jarGate` 检查所有随包 `.yml`。
 - **提交严格按插件 scope**（`git add -A -- <Plugin>`）：工作区经常有别的项目的并行 WIP，别卷进来。
 - **不要把重构和玩法/配置/文案改动混在一个提交里**。
 - 推 `main` 会触发 CI 与 **10** 个公开镜像仓同步（[`.github/workflows/mirror.yml`](.github/workflows/mirror.yml) 的 `repos` 数组；Reputations、StateCharge 尚无镜像 repo）—— **推送前先跟用户确认**。
@@ -77,6 +85,7 @@ Linux/CI 上是 `./gradlew`，任务名相同。
 - 有状态的 store 实现 `Reloadable` + `Terminable`，直接 `bind(store)`，别再手写 `bind(Runnable { store.flush() })`。
 - reload 用 `ReloadChain`：分阶段命名、`addIf` 表达"上一步失败就别跑这几步"、`ReloadReport` 告诉服主是哪一段炸的。
 - 语言文件所有段（不只 `messages.*`）都走 `I18nService`，值用 MiniMessage。
+- 帮助、用法、纠错和子命令补全走 `CommandGuide` + `CommandGuideView`（`ContractCommandHelp` 是参考写法），不要再手写帮助列表。
 - 根命令补全走 `CubexCommandSuggestions.root(...)`；它统一处理 Paper `BasicCommand` 的空参数数组与 Bukkit 的空首参数形态，调用方不要在根补全门禁前读取 `args[0]`。
 - 可选服务适配器按 Contract 的 Reputations bridge：本地行为先完成、桥失败只降级、不得缓存跨 reload 的 provider；事务型连接另做幂等领域 API。
 

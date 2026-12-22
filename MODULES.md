@@ -15,8 +15,8 @@
 | [`cubex-scheduler`](modules/cubex-scheduler) | 调度器抽象：Paper / Folia / Spigot 跨平台统一调度、生命期绑定 | **7/12** | Contract, EcoBalancer, RuleGems, Metro, Railway, Regions, StateCharge |
 | [`cubex-integrations`](modules/cubex-integrations) | 跨插件连接：无状态 ClassLoader 反射服务连接器 | **2/12** | Contract, Regions |
 | [`cubex-database`](modules/cubex-database) | SQLite 数据库：安全连接工厂、PRAGMA 参数配置、事务闭包 | **3/12** | BookLite, EcoBalancer, RuleGems |
-| [`cubex-command`](modules/cubex-command) | 动态指令：CommandMap 解析、动态指令注册与生命期注销 | **2/12** | FAWEReplacer, RuleGems |
-| [`cubex-gui`](modules/cubex-gui) | 界面交互：基于 Inventory 实例事件路由的 Menu 框架、ItemBuilder、Pagination、ChatInputState | **6/12** | Contract, Metro, Railway, EcoBalancer, Regions, RuleGems |
+| [`cubex-command`](modules/cubex-command) | 指令：同一张指令表给出帮助、用法、纠错与补全（`CommandGuide`）；动态指令注册与注销 | **12/12** | 全部 12 个插件 |
+| [`cubex-gui`](modules/cubex-gui) | 界面交互：基于 Inventory 实例事件路由的 Menu 框架、ItemBuilder、Pagination、ChatInputState | **7/12** | Contract, Metro, Railway, EcoBalancer, Regions, RuleGems, StateCharge |
 | [`cubex-spatial`](modules/cubex-spatial) | 空间索引：Point3D, Range3D (AABB), Octree 八叉树索引 | **2/12** | Metro, Railway |
 | [`cubex-economy`](modules/cubex-economy) | Vault 经济封装 + `economy.account` 入账路由（内循环经济） | **6/12** | StateCharge, RuleGems, MountLicense, Metro, Railway, EcoBalancer |
 
@@ -63,6 +63,9 @@ class MyPlugin : CubexPlugin() {
 ```kotlin
 val suggestions = CubexCommandSuggestions.root(args, listOf("create", "reload", "list"))
 ```
+
+后面的参数用 `matching(candidates, input)`（大小写无关的前缀过滤）；`closest(input, candidates)` 返回最像的候选，
+供"你是不是想输入……"使用，差得太远就返回空列表。指令名的纠错不用自己调它，见 §2.7 的 `CommandGuide`。
 
 #### 事件注册薄糖 (`onEvent`)
 注册完**自动**绑进 `Terminable` 资源栈，插件 disable / reload 时自动注销：
@@ -155,6 +158,9 @@ val report = MigrationRunner(this).run(
 )
 ```
 
+只想更正几条写错的默认文案时用 `ReplaceDefaultTextStep(from, to, description, replacements)`：
+`replacements` 是"键 → (旧默认值 → 新值)"，只有磁盘上的值**逐字等于**某个旧默认值才替换，服主改过的文案不动。
+
 #### 分阶段重载（`ReloadChain`）
 
 ```kotlin
@@ -171,6 +177,7 @@ for (failure in report.failures()) {
 
 `YamlDefaults` 可通过 `DefaultMergeOptions.backupWith(...)` 复用插件既有备份目录，
 并用 `failOnError(true)` 在坏 YAML、缺少资源或备份失败时中止更新；默认合并行为仍兼容已有消费方。
+`preserveExistingSections("path.to.allowlist")` 可把已有配置段作为显式名单保留，不自动补入其子键；配置段完全缺席时仍补默认值，适合公开历史等需要默认拒绝未知项的策略。
 
 ### 2.3 `cubex-i18n`
 支持从 `lang/*.yml` 动态加载语言、支持 MiniMessage 与 Legacy 颜色代码混合解析、提供完善的 Fallback 降级链。
@@ -229,10 +236,24 @@ scheduler.runAtEntity(player) {
 }
 
 // 3. 周期性任务（绑定插件资源栈，自动撤销）
-scheduler.runTimer(delayTicks = 20L, periodTicks = 20L) {
+scheduler.runGlobalTimer(Runnable {
     // 周期任务
-}.bindTo(this)
+}, 20L, 20L)
 ```
+
+需要区分实体已退役和任务已执行时，使用
+`runAtEntityLater(Entity, Runnable, Runnable retired, long delayTicks)`（延迟至少 1 tick）。
+未取消的任务最多执行一次 action 或 retired；retired 只完成纯状态/异步结果，不能读取 Bukkit 状态。
+主动取消不调用二者，调用方须自行结束等待中的 future。缺少 Folia 原生实体调度器时拒绝 Bukkit 回退。
+`ownsEntity(Entity)` / `ownsLocation(Location)` 可在读写前检查所有权；旧 Bukkit 退回主线程检查。
+异步传送完成线程没有目的实体所有权保证，应重新提交实体任务后确认位置或修改速度。
+
+需要服务器 tick 时，复用同一个插件级 scheduler，启动时调用 `ensureTickCounter()`，
+随后读取 `currentTick`（Java 为 `getCurrentTick()`）。优先读取服务端的 `Bukkit.getCurrentTick`
+数字返回值；该方法缺席或不可用时，以 global scheduler 每 tick 推进的计数代替，首次启动前为 0。
+它是服务器 tick，不是墙钟、毫秒或 Folia 各 region 的局部时钟，不用于持久化截止时间。
+重复/并发初始化只启动一个计数任务；调度失败可以重试，`cancelAll()` 撤销计数，重新启动不清零。
+`LegacySchedulerAdapter` 的 tick 接口委托同一原生能力，不再单独持有时钟。
 
 ---
 
@@ -286,6 +307,36 @@ JdbcOps.inTransaction(db.connection) { conn ->
 ---
 
 ### 2.7 `cubex-command`
+
+#### 会解释自己的指令 (`CommandGuide` / `CommandGuideView`)
+
+一张指令表同时供给四件事：`help`（按权限过滤、可点击、玩家端自动分页）、参数写错时只显示那一条的用法、
+未知子命令的纠错建议、子命令补全。它**只描述指令，不负责分发**——`when` 或 Cloud 照旧。
+
+```kotlin
+private val help = CommandGuideView(GUIDE, KEYS) { _, key, values -> plugin.lang().command(key, values) }
+
+when (args.firstOrNull()?.lowercase(Locale.ROOT)) {
+    null, "help" -> help.sendHelp(sender, args.drop(1))      // help / help 2 / help admin give
+    "give" -> if (args.size < 3) help.sendUsage(sender, args.toList()) else give(sender, args)
+    else -> help.sendUnknown(sender, args.toList())           // 未知子命令 + "你是不是想输入 …"
+}
+
+val GUIDE = CommandGuide("demo", listOf(
+    CommandTopic("list", "help.list", "demo.use"),
+    CommandTopic("admin give", "help.give", "demo.admin.give", takesArguments = true),
+))
+```
+
+- `CommandTopic` 的权限（或 `visible` 判断）必须和指令执行时检查的是同一个，否则帮助会列出用不了的指令。
+- 补全直接问指令表：`GUIDE.literals(sender)`、`GUIDE.literals(sender, listOf("admin"))`。
+- 渲染函数返回 `§` 颜色码字符串，所以文案、前缀、语言都留在插件自己的语言文件里。
+- 控制台不分页，也不带点击事件。单行可点击文本用 `ClickableLine.suggest(...)`（填入聊天框）；
+  `ClickableLine.run(...)` 点了就执行，只用于翻页这类无害操作。
+- 完整可编译示例：[`cookbook/guided-command`](cookbook/guided-command)；指令较多的真实写法看 `ContractCommandHelp`。
+
+#### 动态注册与注销 (`CommandRegistrar`)
+
 用于在插件运行时动态注册与卸载 Bukkit/Paper 命令，避免在重载或禁用时留下死指令条目。
 
 ```kotlin
