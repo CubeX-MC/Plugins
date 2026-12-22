@@ -376,6 +376,7 @@ service:
   mode: local
   default-headway-seconds: 120
   heartbeat-interval-ticks: 1
+  # Dispatch/maintenance cadence. Physical movement still updates every server tick.
   metrics-log-interval-ticks: 0
   local:
     activation-radius: 16.0
@@ -390,7 +391,9 @@ service:
 # =============================================
 
 train:
+  # Reactive uses direct position control + PD spacing; Leashed adds a rope visual.
   control-mode: reactive
+  # Applies only to the Kinematic lead. Followers use position control in either case.
   physics-lead-kinematic: true
   physics-lookahead-blocks: 4
   safe-speed-mode: true
@@ -434,5 +437,7 @@ travel-time:
   prior-strength: 3.0
   outlier-sigma: 4.0
   decay-per-day: 0.05
+  # Legacy semantics: daily retention, NOT the fraction discarded.
+  # 1.0 = no decay; 0.95 = retain 95%; 0.05 = retain only 5% each UTC day.
   use-unboarded-samples: false
   unboarded-sample-weight: 0.5

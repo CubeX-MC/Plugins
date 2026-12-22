@@ -33,7 +33,7 @@ class RailwayPlaceholders(
         if (parts.isEmpty()) {
             return ""
         }
-        return when (parts[0].lowercase(Locale.getDefault())) {
+        return when (parts[0].lowercase(Locale.ROOT)) {
             "eta" -> {
                 // %railway_eta_line_l1_stop_s3%
                 val lineId = findValue(parts, "line")

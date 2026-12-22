@@ -96,6 +96,67 @@ class RailwayModernizationResourceTest {
     }
 
     @Test
+    void serviceLanguageMigrationAddsDefaultsAndPreservesCustomText() throws Exception {
+        Metro plugin = pluginWithResource("lang/en_US.yml", """
+                gui:
+                  line_settings:
+                    service_toggle_lore: '<green>Default toggle'
+                    service_edit_lore: '<gray>Default edit'
+                """);
+        YamlConfiguration yaml = yamlOf("""
+                lang-version: 2
+                gui:
+                  line_settings:
+                    service_toggle_lore: '<gold>My custom toggle'
+                """);
+        new RailwayServiceLanguageStep(plugin).migrate(new SimpleMigrationContext("lang/en_US.yml", yaml));
+        assertEquals("<gold>My custom toggle", yaml.getString("gui.line_settings.service_toggle_lore"));
+        assertEquals("<gray>Default edit", yaml.getString("gui.line_settings.service_edit_lore"));
+        assertEquals(2, new MetroLanguageModernizationStep(plugin).toVersion());
+        assertEquals(2, new RailwayServiceLanguageStep(plugin).fromVersion());
+        assertEquals(3, new RailwayServiceLanguageStep(plugin).toVersion());
+        assertEquals(3, new RailwayBrandingLanguageStep().fromVersion());
+        assertEquals(4, new RailwayBrandingLanguageStep().toVersion());
+        assertEquals(4, new RailwayHelpHeaderLanguageStep().fromVersion());
+        assertEquals(MetroMigrations.LANG_VERSION, new RailwayHelpHeaderLanguageStep().toVersion());
+    }
+
+    @Test
+    void brandingMigrationReplacesOnlyUntouchedMetroDefaults() {
+        YamlConfiguration yaml = yamlOf("""
+                lang-version: 3
+                command:
+                  help_header: '<green>===== Metro 管理员命令帮助 ====='
+                gui:
+                  main_menu:
+                    title: '<gold>我的服务器标题'
+                """);
+
+        new RailwayBrandingLanguageStep().migrate(new SimpleMigrationContext("lang/zh_CN.yml", yaml));
+
+        // Official default was left untouched -> upgraded to Railway branding.
+        assertEquals("<green>===== Railway 管理员命令帮助 =====", yaml.getString("command.help_header"));
+        // Operator-customized text must survive the migration untouched.
+        assertEquals("<gold>我的服务器标题", yaml.getString("gui.main_menu.title"));
+    }
+
+    @Test
+    void helpHeaderMigrationRenamesOnlyUntouchedMetroHeaders() {
+        YamlConfiguration yaml = yamlOf("""
+                lang-version: 4
+                line:
+                  help_header: '<green>===== Metro Line Management Commands ====='
+                stop:
+                  help_header: '<gold>Our stops'
+                """);
+
+        new RailwayHelpHeaderLanguageStep().migrate(new SimpleMigrationContext("lang/en_US.yml", yaml));
+
+        assertEquals("<green>===== Railway Line Management Commands =====", yaml.getString("line.help_header"));
+        assertEquals("<gold>Our stops", yaml.getString("stop.help_header"));
+    }
+
+    @Test
     void migrationStepsFormAnUnbrokenChainToTheCurrentConfigVersion() {
         Metro plugin = mock(Metro.class);
 

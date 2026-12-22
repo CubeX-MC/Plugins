@@ -434,7 +434,11 @@ class TrainDisplayController(private val plugin: Metro) : Listener {
         if (movementTask != null) {
             return movementTask.scheduleSessionTask(task, delay, period)
         }
-        return SchedulerUtil.entityRun(plugin, minecart, task, delay, period)
+        return if (period <= 0L) {
+            plugin.taskScheduler.runAtEntityLater(minecart, task, delay)
+        } else {
+            plugin.taskScheduler.runAtEntityTimer(minecart, task, delay, period)
+        }
     }
 
     private fun playWaitingSoundOnce(passenger: Player?) {

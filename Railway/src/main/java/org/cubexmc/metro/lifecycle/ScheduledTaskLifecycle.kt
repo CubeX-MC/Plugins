@@ -89,6 +89,7 @@ class ScheduledTaskLifecycle {
         lineManager?.processAsyncSave()
         stopManager?.processAsyncSave()
         portalManager?.processAsyncSave()
+        plugin.saveTravelTimeEstimates()
     }
 
     private fun migrateLegacyMinecartTags() {

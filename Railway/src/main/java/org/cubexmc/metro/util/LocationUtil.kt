@@ -8,6 +8,8 @@ import org.bukkit.block.Block
 import org.bukkit.block.data.Powerable
 import org.bukkit.block.data.Rail
 import org.bukkit.util.Vector
+import org.cubexmc.metro.physics.RailGeometryFrame
+import org.cubexmc.metro.physics.RailKind
 import java.util.EnumSet
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -82,6 +84,7 @@ object LocationUtil {
     @JvmStatic
     fun isRail(location: Location?): Boolean {
         if (location == null) return false
+        RailGeometryFrame.current()?.let { return it.piece(location) != null }
         val block = location.block
         if (isRailBlock(block.type)) return true
         // Java 版本对 getRelative 的结果做过 null 判断（测试里的 mock Block 会返回 null），保持同样的宽容
@@ -100,6 +103,10 @@ object LocationUtil {
     @JvmStatic
     fun isPoweredAscendingRailPowered(location: Location?): Boolean {
         if (location == null) return false
+        RailGeometryFrame.current()?.let {
+            val piece = it.piece(location)
+            return piece?.kind == RailKind.SLOPE && piece.powered
+        }
         val rail = getRailData(location.block) ?: getRailData(location.block.getRelative(0, -1, 0)) ?: return false
         val shape = rail.shape
         val ascending = shape == Rail.Shape.ASCENDING_EAST ||
@@ -118,6 +125,7 @@ object LocationUtil {
 
     @JvmStatic
     fun isCurveRail(location: Location?): Boolean {
+        RailGeometryFrame.current()?.let { return location != null && it.piece(location)?.kind == RailKind.CURVE }
         val rail = getRailData(location?.block)
             ?: getRailData(location?.block?.getRelative(0, -1, 0))
             ?: return false
@@ -148,6 +156,11 @@ object LocationUtil {
 
     private fun centerRail(candidate: Location?): Location? {
         if (candidate == null) return null
+        RailGeometryFrame.current()?.let {
+            val piece = it.piece(candidate) ?: return center(candidate)
+            return Location(candidate.world, piece.cell.x + 0.5,
+                piece.cell.y + if (piece.kind == RailKind.SLOPE) 0.5 else 0.0, piece.cell.z + 0.5)
+        }
         val block = candidate.block
         val rail = getRailData(block)
         if (rail != null) return computeRailCenter(block, rail)
@@ -160,6 +173,14 @@ object LocationUtil {
     @JvmStatic
     fun getRailType(location: Location?): RailType {
         if (location == null) return RailType.UNKNOWN
+        RailGeometryFrame.current()?.let {
+            return when (it.piece(location)?.kind) {
+                RailKind.STRAIGHT -> RailType.STRAIGHT
+                RailKind.CURVE -> RailType.CURVE
+                RailKind.SLOPE -> RailType.ASCENDING
+                null -> RailType.UNKNOWN
+            }
+        }
         val block = location.block
         var data = block.blockData
         if (data !is Rail) {
@@ -277,6 +298,10 @@ object LocationUtil {
     @JvmStatic
     fun railDirection(location: Location?, fallback: Vector?): Vector? {
         if (location == null) return fallback
+        RailGeometryFrame.current()?.let {
+            val path = it.project(location, fallback ?: Vector(1, 0, 0))
+            return if (path.complete) Vector(path.direction.x, path.direction.y, path.direction.z) else fallback?.clone()
+        }
         val block = location.block
         val data = block.blockData
         val rail = data as? Rail ?: block.getRelative(0, -1, 0).blockData as? Rail

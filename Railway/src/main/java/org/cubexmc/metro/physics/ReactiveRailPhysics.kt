@@ -17,8 +17,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Reactive spacing controller. No teleports; adjusts velocities to maintain spacing like vanilla.
- * Uses PD controller with enhanced sensitivity to maintain consistent spacing.
+ * Position controller with PD spacing along connected rails. Native movement is capped
+ * after each successful position command so the server does not advance it twice.
  */
 open class ReactiveRailPhysics : TrainPhysicsEngine {
 
@@ -29,7 +29,8 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
     }
 
     override fun onDeparture(train: TrainInstance, fromStop: Stop?) {
-        // no-op
+        cartStates.clear()
+        for (cart in train.consist.getCars()) rememberDirection(cart, train.getTravelDirection())
     }
 
     override fun tick(train: TrainInstance, timeFraction: Double, currentTick: Long) {
@@ -43,28 +44,47 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
         val validUuids = HashSet<UUID>()
         for (index in cars.indices) {
             val cart = cartOrNull(cars, index)
-            if (cart != null && !cart.isDead) {
+            if (cart != null && !cart.motionDead) {
                 validUuids.add(cart.uniqueId)
             }
         }
         cartStates.retainAll(validUuids)
 
         val baseSpeed = train.service.cartSpeed
+        val leadForReset = cars.firstOrNull()
+        val previousPosition = leadForReset?.let { cartStates.getPosition(it.uniqueId) }
+        if (leadForReset != null && previousPosition != null &&
+            (previousPosition.world != leadForReset.motionWorld || previousPosition.distanceSquared(leadForReset.motionLocation) > 0.5625)) {
+            cartStates.clear()
+            train.invalidateTravelTimeSample()
+        }
         for (index in cars.indices) {
             val car = cartOrNull(cars, index)
-            if (car != null && !car.isDead) {
-                car.isSlowWhenEmpty = false
-                car.setGravity(false)
-                car.flyingVelocityMod = Vector(0, 0, 0)
-                car.maxSpeed = max(0.05, baseSpeed)
+            if (car != null && !car.motionDead) {
+                car.motionSlowWhenEmpty(false)
+                car.motionGravity(false)
+                car.motionFlyingVelocity(Vector(0, 0, 0))
+                car.motionMaxSpeed = max(0.05, baseSpeed)
             }
         }
 
         val safeMode = train.service.plugin.isSafeSpeedMode
+        // A lead leaving a bend must not accelerate away while the tail is still
+        // subject to a lower track limit. Plan all limits from this frame's snapshot.
+        val safeSpeeds = HashMap<UUID, Double>()
+        for (car in cars) if (!car.motionDead) {
+            val location = requireRailLocation(getCommandedLocation(car), car)
+            safeSpeeds[car.uniqueId] = computeBlendedSafeSpeed(location, getLastDirection(car), baseSpeed, safeMode, plugin)
+        }
+        val consistMaximum = safeSpeeds.values.minOrNull() ?: baseSpeed
+        // Damping compares velocities from the same completed frame. The predecessor
+        // is advanced first below; using its new braking/acceleration velocity would
+        // count that change again after feed-forward and create a derivative kick.
+        val previousAlongSpeeds = cars.associate { it.uniqueId to getCommandedVelocity(it).length() }
 
         // Lead: clamp to safe/base speed in current rail context
         val lead = cartOrNull(cars, 0)
-        if (lead != null && !lead.isDead) {
+        if (lead != null && !lead.motionDead) {
             val leadProjected = requireRailLocation(getCommandedLocation(lead), lead)
             var fallbackDirection: Vector? = getCommandedVelocity(lead)
             if (fallbackDirection == null || fallbackDirection.lengthSquared() < 1.0e-6) {
@@ -82,9 +102,17 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
                 train.getTravelDirection(),
             )
 
-            val maximum = computeBlendedSafeSpeed(leadProjected, direction, baseSpeed, safeMode, plugin)
+            val maximum = min(consistMaximum, computeBlendedSafeSpeed(leadProjected, direction, baseSpeed, safeMode, plugin))
             // Enforce the computed target speed exactly (no blending)
-            val targetSpeed = max(0.0, maximum)
+            var targetSpeed = max(0.0, maximum)
+            val follower = cars.getOrNull(1)
+            if (follower != null && !follower.motionDead) {
+                val gap = ConnectedRailPath.distance(follower.motionLocation, leadProjected, getCommandedVelocity(follower), train.service.trainSpacing * 4 + baseSpeed * 2)
+                if (gap != null && gap > train.service.trainSpacing) {
+                    targetSpeed *= (1.0 - (gap - train.service.trainSpacing) * 0.25).coerceIn(0.3, 1.0)
+                }
+            }
+            targetSpeed = train.navigator.limitSpeedForTarget(leadProjected, direction, targetSpeed, timeFraction)
 
             var targetVelocity = direction.multiply(targetSpeed)
             targetVelocity = alignToRail(lead, leadProjected, targetVelocity, direction)
@@ -95,29 +123,33 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
                 direction
             }
 
-            val displacement = targetVelocity.clone().multiply(timeFraction)
-            var targetLocation = leadProjected.clone().add(displacement.x, displacement.y, displacement.z)
-            targetLocation = requireRailLocation(targetLocation, lead)
+            val path = ConnectedRailPath.walk(leadProjected, facing, targetVelocity.length() * timeFraction)
+            if (!path.complete) { train.finishImmediately(); return }
+            val targetLocation = path.location
 
             rememberDirection(lead, facing)
             rememberVelocity(lead, targetVelocity)
-            snapToProjectedPosition(lead, targetLocation, targetVelocity, facing, plugin)
+            if (!snapToProjectedPosition(lead, targetLocation, targetVelocity, path.direction, plugin)) {
+                train.finishImmediately(); return
+            }
             rememberPosition(lead, targetLocation)
-            maybeBoostAscendingRail(train, lead, baseSpeed)
         }
 
         // Followers: Enhanced PD controller with speed-based dynamic spacing
         for (index in 1 until cars.size) {
             val previous = cartOrNull(cars, index - 1)
             val car = cartOrNull(cars, index)
-            if (previous == null || car == null || previous.isDead || car.isDead) {
+            if (previous == null || car == null || previous.motionDead || car.motionDead) {
                 continue
             }
 
             val previousProjected = requireRailLocation(getCommandedLocation(previous), previous)
             val carProjected = requireRailLocation(getCommandedLocation(car), car)
             val toPrevious = previousProjected.toVector().subtract(carProjected.toVector())
-            val distance = toPrevious.length()
+            val distance = ConnectedRailPath.distance(carProjected, previousProjected,
+                getLastDirection(car), train.service.trainSpacing * 4 + baseSpeed * 2) ?: run {
+                train.finishImmediately(); return
+            }
             if (distance < 1.0e-6) {
                 continue
             }
@@ -134,16 +166,23 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
                 getLastDirection(previous),
                 train.getTravelDirection(),
             )
-            val previousAlong = previousVelocity.dot(direction)
-            val carAlong = carVelocity.dot(direction)
+            // These carts can be on perpendicular pieces of the same connected
+            // track. Arc speeds remain positive through bends; world-vector dot
+            // products incorrectly make a moving predecessor appear stationary.
+            val previousAlong = previousVelocity.length()
+            val carAlong = carVelocity.length()
 
-            val maximum = computeBlendedSafeSpeed(carProjected, direction, baseSpeed, safeMode, plugin)
+            val maximum = safeSpeeds[car.uniqueId] ?: baseSpeed
             val targetAlong = ReactiveSpacingDecisions.followerTargetAlongSpeed(
                 previousAlong,
                 carAlong,
-                distance,
+                // The preceding cart has already advanced in this frame. Remove
+                // that displacement before applying velocity feed-forward and PD.
+                max(0.0, distance - previousVelocity.length() * timeFraction),
                 timeFraction,
                 maximum,
+                train.service.trainSpacing,
+                previousAlongSpeeds[previous.uniqueId] ?: previousAlong,
             )
 
             // Enforce the computed along-track speed exactly (no blending)
@@ -156,20 +195,21 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
                 direction
             }
 
-            val displacement = finalVelocity.clone().multiply(timeFraction)
-            var targetLocation = carProjected.clone().add(displacement.x, displacement.y, displacement.z)
-            targetLocation = requireRailLocation(targetLocation, car)
+            val path = ConnectedRailPath.walk(carProjected, facing, finalVelocity.length() * timeFraction)
+            if (!path.complete) { train.finishImmediately(); return }
+            val targetLocation = path.location
 
             rememberDirection(car, facing)
             rememberVelocity(car, finalVelocity)
-            snapToProjectedPosition(car, targetLocation, finalVelocity, facing, plugin)
+            if (!snapToProjectedPosition(car, targetLocation, finalVelocity, path.direction, plugin)) {
+                train.finishImmediately(); return
+            }
             rememberPosition(car, targetLocation)
-            maybeBoostAscendingRail(train, car, baseSpeed)
         }
     }
 
     override fun onArrival(train: TrainInstance, atStop: Stop?, currentTick: Long) {
-        // no-op
+        cartStates.clear()
     }
 
     override fun cleanup(train: TrainInstance) {
@@ -209,7 +249,9 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
 
         var target = baseline
         for (index in 1..lookahead) {
-            val ahead = reference.clone().add(resolvedDirection.clone().multiply(index))
+            val path = ConnectedRailPath.walk(reference, resolvedDirection, index.toDouble())
+            if (!path.complete) return min(target, 0.1)
+            val ahead = path.location
             val aheadSafe = min(
                 baseSpeed,
                 LocationUtil.getSafeSpeedForRail(LocationUtil.getRailType(ahead), baseSpeed, true),
@@ -225,39 +267,6 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
         return max(0.05, target)
     }
 
-    private fun maybeBoostAscendingRail(train: TrainInstance, cart: Minecart?, baseSpeed: Double) {
-        if (cart == null || cart.isDead) {
-            return
-        }
-        if (!LocationUtil.isPoweredAscendingRailPowered(cart.location)) {
-            return
-        }
-        var fallback = getCommandedVelocity(cart)
-        if (fallback.lengthSquared() < 1.0e-6) {
-            fallback = getLastDirection(cart)
-        }
-        if (fallback.lengthSquared() < 1.0e-6) {
-            val travel = train.getTravelDirection()
-            fallback = travel?.clone() ?: Vector(0, 0, 0)
-        }
-        var direction = LocationUtil.railDirection(cart.location, fallback)
-        if (direction == null || direction.lengthSquared() == 0.0) {
-            direction = if (fallback.lengthSquared() > 1.0e-6) {
-                fallback.clone()
-            } else {
-                val velocity = cart.velocity
-                if (velocity.lengthSquared() == 0.0) {
-                    return
-                }
-                velocity.clone()
-            }
-        }
-        direction.normalize()
-        val minimumSpeed = max(0.4, baseSpeed * 0.75)
-        val boost = direction.multiply(minimumSpeed)
-        MinecartPhysicsUtil.forceVelocity(cart, boost, train.service.plugin)
-    }
-
     private fun getCommandedVelocity(cart: Minecart?): Vector {
         if (cart == null) {
             return Vector(0, 0, 0)
@@ -271,16 +280,21 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
     }
 
     private fun getCommandedLocation(cart: Minecart?): Location? {
-        if (cart == null || cart.isDead) {
+        if (cart == null || cart.motionDead) {
             return null
         }
-        val stored = cartStates.getPosition(cart.uniqueId)
+        val live = cart.motionLocation
+        var stored = cartStates.getPosition(cart.uniqueId)
+        if (stored != null && (stored.world != live.world || stored.distanceSquared(live) > 0.5625)) {
+            cartStates.clear()
+            stored = null
+        }
         if (stored != null) {
             val ensured = requireRailLocation(stored, cart)
             cartStates.rememberPosition(cart.uniqueId, ensured)
             return ensured
         }
-        val projected: Location? = RailPathUtil.project(cart.location)
+        val projected: Location? = RailPathUtil.project(cart.motionLocation)
         val base = requireRailLocation(projected, cart)
         cartStates.rememberPosition(cart.uniqueId, base)
         return base
@@ -389,7 +403,7 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
         if (preferred.lengthSquared() < 1.0e-8) {
             preferred = if (base.lengthSquared() > 1.0e-8) base.clone() else getLastDirection(cart)
         }
-        val snapped = projectedLocation?.clone() ?: RailPathUtil.project(cart.location)
+        val snapped = projectedLocation?.clone() ?: RailPathUtil.project(cart.motionLocation)
         val railDirection: Vector? = RailPathUtil.computeDirection(snapped, preferred)
         if (railDirection != null && railDirection.lengthSquared() > 1.0e-8) {
             val speed = base.length()
@@ -403,7 +417,7 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
             return Vector()
         }
         val result = velocity.clone()
-        val limit = max(0.05, maxSpeed)
+        val limit = max(0.0, maxSpeed)
         val length = result.length()
         if (length > limit) {
             result.multiply(limit / length)
@@ -446,9 +460,9 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
         velocity: Vector?,
         facing: Vector?,
         plugin: Metro?,
-    ) {
-        if (cart == null || cart.isDead || projectedLocation == null) {
-            return
+    ): Boolean {
+        if (cart == null || cart.motionDead || projectedLocation == null) {
+            return false
         }
 
         val resolvedVelocity = velocity?.clone() ?: Vector()
@@ -473,48 +487,11 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
         target.yaw = yaw
         target.pitch = pitch
 
-        val snapped = MinecartNmsUtil.snap(cart, target, resolvedVelocity, yaw, pitch)
-        if (!snapped) {
-            cart.teleport(target)
-            cart.setRotation(yaw, pitch)
-        }
-
-        if (plugin != null) {
-            MinecartPhysicsUtil.forceVelocity(cart, resolvedVelocity, plugin)
-        } else {
-            cart.velocity = resolvedVelocity
-        }
+        return CartPositionControl.snap(cart, target, resolvedVelocity, plugin, true)
     }
 
-    private fun ensureRailLocation(candidate: Location?, reference: Minecart?): Location? {
-        if (candidate == null) {
-            if (reference == null) {
-                return null
-            }
-            return RailPathUtil.project(reference.location)
-        }
-
-        var check = candidate.clone()
-        if (!LocationUtil.isRail(check)) {
-            val snapped = LocationUtil.snapToRail(check, check.world)
-            if (snapped != null && LocationUtil.isRail(snapped)) {
-                check = snapped
-            } else if (reference != null) {
-                val fromCart: Location? = RailPathUtil.project(reference.location)
-                if (fromCart != null && LocationUtil.isRail(fromCart)) {
-                    check = fromCart
-                } else {
-                    val snapCart = LocationUtil.snapToRail(reference.location, reference.world)
-                    if (snapCart != null && LocationUtil.isRail(snapCart)) {
-                        check = snapCart
-                    }
-                }
-            }
-        }
-
-        val projected: Location? = RailPathUtil.project(check)
-        return projected ?: check
-    }
+    private fun ensureRailLocation(candidate: Location?, reference: Minecart?): Location? =
+        RailPathUtil.project(candidate ?: reference?.motionLocation)
 
     private fun requireRailLocation(candidate: Location?, reference: Minecart): Location =
         ensureRailLocation(candidate, reference) ?: throw NullPointerException("rail location")
@@ -523,5 +500,5 @@ open class ReactiveRailPhysics : TrainPhysicsEngine {
     private fun cartOrNull(cars: List<Minecart>, index: Int): Minecart? = cars[index]
 
     /** Preserve the old Java implementation's defensive null check around Bukkit velocity. */
-    private fun velocityOrNull(cart: Minecart): Vector? = cart.velocity
+    private fun velocityOrNull(cart: Minecart): Vector? = cart.motionVelocity
 }

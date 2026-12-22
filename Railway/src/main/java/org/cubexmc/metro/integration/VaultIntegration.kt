@@ -8,10 +8,14 @@ import org.cubexmc.economy.EconomyAccount
 import org.cubexmc.economy.VaultEconomy
 import org.cubexmc.metro.Metro
 import java.util.UUID
+import org.bukkit.event.Listener
+import org.bukkit.event.EventHandler
+import org.bukkit.event.server.ServiceRegisterEvent
+import org.bukkit.event.server.ServiceUnregisterEvent
 
-class VaultIntegration(private val plugin: Metro) {
+class VaultIntegration(private val plugin: Metro) : Listener {
 
-    private var economy: Economy? = null
+    @Volatile private var economy: Economy? = null
 
     /**
      * The shared `cubex-economy` wrapper around the same provider, used for the
@@ -21,18 +25,35 @@ class VaultIntegration(private val plugin: Metro) {
     private var routed: VaultEconomy? = null
 
     private var account: EconomyAccount = EconomyAccount.None
+    private var lastRouteStage: String? = null
 
-    private val enabled: Boolean = setupEconomy()
+    init { refresh() }
 
-    private fun setupEconomy(): Boolean {
-        if (plugin.server.pluginManager.getPlugin("Vault") == null) {
-            return false
-        }
-        val rsp = plugin.server.servicesManager.getRegistration(Economy::class.java) ?: return false
-        val provider = rsp.provider
+    /** Bukkit introspects handlers; the optional Vault API must exist before registration. */
+    fun registerEventsIfAvailable(): Boolean {
+        if (!plugin.server.pluginManager.isPluginEnabled("Vault")) return false
+        plugin.server.pluginManager.registerEvents(this, plugin)
+        return true
+    }
+
+    fun refresh(): Boolean {
+        val provider = if (plugin.server.pluginManager.isPluginEnabled("Vault")) {
+            plugin.server.servicesManager.getRegistration(Economy::class.java)?.provider
+        } else null
+        if (provider === economy) return provider != null
         economy = provider
-        routed = provider?.let { VaultEconomy(it, plugin.log()) }
+        routed = provider?.let { VaultEconomy(it, plugin.log()).also { wrapper -> wrapper.useAccount(account) } }
         return provider != null
+    }
+
+    @EventHandler
+    fun onServiceRegister(event: ServiceRegisterEvent) {
+        if (event.provider.service == Economy::class.java) refresh()
+    }
+
+    @EventHandler
+    fun onServiceUnregister(event: ServiceUnregisterEvent) {
+        if (event.provider.service == Economy::class.java) refresh()
     }
 
     /**
@@ -59,35 +80,48 @@ class VaultIntegration(private val plugin: Metro) {
      * server account is not rolled back (the player already rode the train);
      * `VaultEconomy` logs it so the owner can reconcile.
      */
-    fun chargeToAccount(player: Player, amount: Double): Boolean =
-        routed?.charge(player, BigDecimal.valueOf(amount))?.success() ?: false
+    fun chargeToAccount(player: Player, amount: Double): Boolean {
+        lastRouteStage = null
+        val result = routed?.charge(player, BigDecimal.valueOf(amount)) ?: return false
+        lastRouteStage = when {
+            !result.success() -> "DECLINED"
+            result.depositFailed() -> "SYSTEM_ROUTING_FAILED"
+            account == EconomyAccount.None -> "DESTROYED"
+            else -> "PAID"
+        }
+        return result.success()
+    }
 
-    fun isEnabled(): Boolean = enabled
+    fun lastRouteStage(): String? = lastRouteStage
+
+    fun isEnabled(): Boolean = economy != null
 
     fun getEconomy(): Economy? = economy
 
     fun has(player: Player, amount: Double): Boolean {
         val economy = this.economy
-        if (!enabled || economy == null) return false
-        return economy.has(player, amount)
+        if (economy == null) return false
+        return try { amount.isFinite() && amount >= 0.0 && economy.has(player, amount) } catch (_: Exception) { false }
     }
 
     fun withdraw(player: Player, amount: Double): Boolean {
         val economy = this.economy
-        if (!enabled || economy == null) return false
-        return economy.withdrawPlayer(player, amount).transactionSuccess()
+        if (economy == null) return false
+        return (economy.withdrawPlayer(player, amount)
+            ?: throw IllegalStateException("Vault returned no withdrawal result")).transactionSuccess()
     }
 
     fun deposit(uuid: UUID?, amount: Double): Boolean {
         val economy = this.economy
-        if (!enabled || uuid == null || economy == null) return false
+        if (uuid == null || economy == null) return false
         val offlinePlayer = Bukkit.getOfflinePlayer(uuid)
-        return economy.depositPlayer(offlinePlayer, amount).transactionSuccess()
+        return (economy.depositPlayer(offlinePlayer, amount)
+            ?: throw IllegalStateException("Vault returned no deposit result")).transactionSuccess()
     }
 
     fun format(amount: Double): String {
         val economy = this.economy
-        if (!enabled || economy == null) return amount.toString()
-        return economy.format(amount)
+        if (economy == null) return amount.toString()
+        return economy.format(amount) ?: amount.toString()
     }
 }

@@ -1,4 +1,4 @@
-lang-version: 2
+lang-version: 5
 # Archivo de idioma español del plugin Metro
 
 # Información básica
@@ -6,16 +6,26 @@ plugin:
   enabled: "<green>¡Plugin Metro activado!"
   disabled: "<red>¡Plugin Metro desactivado!"
   reload: "<green>Recarga de configuración completada."
+  reload_failed: "<red>Recarga cancelada en la fase <stage>. Consulta el registro del servidor."
   no_permission: "<red>No tienes permiso para usar este comando."
   players_only: "<red>Este comando solo puede ser usado por jugadores."
 
 # Mensajes relacionados con comandos
 command:
+  guide:
+    unknown: "<red>Subcomando desconocido: <white><input>"
+    did_you_mean: "<gray>¿Querías decir: <yellow><command><gray>? <dark_gray>(clic para escribirlo)"
+    usage: "<red>Faltan argumentos o no son válidos. Uso:"
+    click_hint: "<gray>Clic para escribir <yellow><command>"
+    page: "<gray>Página <page>/<pages> · <yellow>Clic para ver más <dark_gray>(<command>)"
+    invalid_number: "<red>Aquí hace falta un número: <white><input>"
+    failed: "<red>El comando ha fallado. Consulta el registro del servidor."
   # Ayuda del comando principal
-  help_header: "<green>===== Ayuda de Comandos de Administrador Metro ====="
+  help_header: "<green>===== Ayuda de Comandos de Administrador Railway ====="
   help_line: "<green>Comando: <gold>/rw line <white>- Gestionar líneas de metro (usa /rw line para subcomandos)"
   help_stop: "<green>Comando: <gold>/rw stop <white>- Gestionar áreas de parada (usa /rw stop para subcomandos)"
   help_portal: "<green>Comando: <gold>/rw portal <white>- Gestionar portales de vagoneta (usa /rw portal para subcomandos)"
+  help_board: "<green>Command: <gold>/rw board <white>- Board the nearest stopped service train (fallback)"
   help_gui: "<green>Comando: <gold>/rw gui <white>- Abrir panel de gestión GUI"
   help_reload: "<green>Comando: <gold>/rw reload <white>- Recargar configuración"
   help_testendpoint: "<green>Comando: <gold>/rail testendpoint <white>- Probar visualización de estación terminal"
@@ -33,7 +43,7 @@ selection:
 
 # Relacionado con comandos de línea
 line:
-  help_header: "<green>===== Comandos de Gestión de Líneas Metro ====="
+  help_header: "<green>===== Comandos de Gestión de Líneas Railway ====="
 
   help_create: "<gold>/rail line create \\<line_id> \\<nombre_mostrar> <white>- Crear nueva línea"
   help_delete: "<gold>/rail line delete \\<line_id> confirm <white>- Eliminar línea"
@@ -245,7 +255,7 @@ line:
 
 # Relacionado con comandos de portal
 portal:
-  help_header: "<green>===== Comandos de Gestión de Portales Metro ====="
+  help_header: "<green>===== Comandos de Gestión de Portales Railway ====="
 
   help_create: "<gold>/rail portal create \\<portal_id> <white>- Crear una entrada de portal en tu posición o en la vía apuntada"
   help_setdest: "<gold>/rail portal setdest \\<portal_id> <white>- Establecer el destino del portal a tu posición y dirección actuales"
@@ -295,7 +305,7 @@ portal:
 
 # Relacionado con comandos de área de parada
 stop:
-  help_header: "<green>===== Comandos de Gestión de Áreas de Parada Metro ====="
+  help_header: "<green>===== Comandos de Gestión de Áreas de Parada Railway ====="
 
   help_create: "<gold>/rail stop create \\<stop_id> \\<nombre_mostrar> <white>- Crear nueva área de parada"
   help_delete: "<gold>/rail stop delete \\<stop_id> confirm <white>- Eliminar área de parada"
@@ -404,6 +414,7 @@ stop:
   stop_not_found: "<red>Área de parada no encontrada: <stop_id>"
   stoppoint_not_set: "<red>Área de parada <stop_name> no tiene punto de parada establecido."
   tp_success: "<green>Teletransportación a <stop_name> completada."
+  tp_no_point: "<red>La parada <stop_name> aún no tiene punto de parada, no es posible teletransportarse."
   
   # Relacionado con títulos personalizados
   title_type_invalid: "<red>Tipo de título inválido: <title_type>"
@@ -467,7 +478,7 @@ ownership:
 # GUI
 gui:
   main_menu:
-    title: "Gestión Metro"
+    title: "Gestión Railway"
     line_manage: "<aqua>Gestión de Líneas"
     line_manage_lore1: "<gray>Clic para ver todas las líneas"
     line_manage_lore2: "<gray>Gestionar líneas y orden de paradas"
@@ -553,6 +564,9 @@ gui:
     clear_route: "<red>¿Borrar puntos de ruta registrados para <target>?"
 
   line_settings:
+    service_toggle_lore: "<green>Clic para activar o detener el servicio. Detener finaliza los viajes activos."
+    service_edit_lore: "<gray>Clic para editar. Una línea desactivada permanece desactivada."
+    service_mode_lore: "<gray>Clic para cambiar a <mode>."
     title: "<dark_gray>Ajustes de Línea: "
     record_start: "<green>Iniciar Grabación de Ruta"
     record_start_lore: "<gray>Registrar puntos desde el próximo viaje Metro"
@@ -615,6 +629,8 @@ interact:
   stop_no_point: "<red>Esta área de parada aún no tiene punto de parada establecido, no se puede subir."
   terminal_stop: "<red>La estación terminal no puede salir, ve a la estación inicial para subir."
   no_permission: "<red>You don't have permission to ride Metro trains."
+  fallback_no_train: "<red>No stopped service train is within 16 blocks. Wait for the train, then retry or use /rw board."
+  fallback_failed: "<red>Boarding failed because the train moved or is no longer boardable. Please retry."
   
 # Relacionado con vehículos
 vehicle:
@@ -623,6 +639,7 @@ vehicle:
   passenger_exit: "<gold>El jugador se ha bajado, no saldrá automáticamente" 
 
 chat:
+  enter_service_value: "<green>Introduce un entero: intervalo >= 10 segundos, parada >= 20 ticks, vagones 1–32. Escribe cancel para cancelar."
   enter_new_name: "<green>Por favor ingresa el nuevo nombre. Escribe 'cancel' para abortar."
   enter_new_speed: "<green>Por favor ingresa el nuevo valor de velocidad. Escribe 'cancel' para abortar."
   enter_new_price: "<green>Por favor ingresa el nuevo precio del billete. Escribe 'cancel' para abortar."

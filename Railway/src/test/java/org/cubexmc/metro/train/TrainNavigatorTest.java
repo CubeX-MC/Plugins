@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
@@ -39,6 +41,8 @@ class TrainNavigatorTest {
 
         when(train.getService()).thenReturn(service);
         when(train.getPhysicsEngine()).thenReturn(physicsEngine);
+        when(train.getId()).thenReturn(new UUID(1L, 2L));
+        when(train.reserveStoppingFootprint()).thenReturn(true);
         when(service.getStopManager()).thenReturn(stopManager);
         when(service.getBlockSectionManager()).thenReturn(sections);
     }
@@ -52,7 +56,8 @@ class TrainNavigatorTest {
         when(stopManager.getStop("alpha")).thenReturn(fromStop);
         when(stopManager.getStop("beta")).thenReturn(toStop);
         when(service.buildSectionKey("alpha", "beta")).thenReturn("alpha->beta");
-        when(sections.tryEnter("alpha->beta")).thenReturn(true);
+        when(service.sectionTrackKeys("alpha", "beta")).thenReturn(Set.of("track"));
+        when(sections.tryEnter("alpha->beta", train.getId(), Set.of("track"))).thenReturn(true);
 
         List<String> stopIds = List.of("alpha", "beta");
         TrainNavigator navigator = new TrainNavigator(train, stopIds);
@@ -91,7 +96,7 @@ class TrainNavigatorTest {
         navigator.handleArrival(stop, 73L);
 
         verify(consist).zeroVelocity();
-        verify(sections).leave("alpha->beta");
+        verify(train).retainSectionUntilTailClears("alpha->beta");
         verify(train).setState(TrainInstance.TrainState.TERMINATING, 73L);
         verify(train).setReadyToDepart(false);
         verify(physicsEngine).onArrival(train, stop, 73L);
@@ -111,7 +116,7 @@ class TrainNavigatorTest {
 
         navigator.attemptDeparture(9L);
 
-        verify(sections).leave("reserved");
+        verify(sections).leave("reserved", train.getId());
         verify(train).setState(TrainInstance.TrainState.TERMINATING, 9L);
         assertNull(navigator.getSectionKey());
         assertNull(navigator.getTravelDirection());

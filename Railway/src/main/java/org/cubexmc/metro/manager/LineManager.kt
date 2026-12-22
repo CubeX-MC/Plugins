@@ -692,12 +692,12 @@ class LineManager(private val plugin: Metro) : Reloadable, Terminable {
                     snapshot.set("$lineId.service.train_cars", line.trainCars)
                     snapshot.set(
                         "$lineId.service.control_mode",
-                        line.controlMode?.name?.lowercase(Locale.getDefault()),
+                        line.controlMode?.name?.lowercase(Locale.ROOT),
                     )
                 }
                 snapshot.set(
                     "$lineId.entity_type",
-                    line.entityTypeOverride?.lowercase(Locale.getDefault()),
+                    line.entityTypeOverride?.lowercase(Locale.ROOT),
                 )
 
                 val priceRule = line.priceRule

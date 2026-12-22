@@ -86,7 +86,7 @@ internal object KinematicSpacingMath {
     @JvmStatic
     fun clampVelocity(velocity: Vector?, limit: Double): Vector {
         val result = velocity?.clone() ?: Vector()
-        val safeLimit = max(0.05, limit)
+        val safeLimit = if (limit.isFinite()) max(0.0, limit) else 0.0
         val length = result.length()
         if (length > safeLimit) {
             result.multiply(safeLimit / length)

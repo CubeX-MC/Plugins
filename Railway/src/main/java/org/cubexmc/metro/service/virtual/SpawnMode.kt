@@ -38,7 +38,7 @@ enum class SpawnMode {
             if (s.isNullOrEmpty()) {
                 return def
             }
-            return when (s.trim().lowercase(Locale.getDefault()).replace("-", "_").replace(" ", "_")) {
+            return when (s.trim().lowercase(Locale.ROOT).replace("-", "_").replace(" ", "_")) {
                 "mid_segment", "midsegment" -> MID_SEGMENT
                 "previous_stop", "previousstop", "previous" -> PREVIOUS_STOP
                 "platform_boundary", "platformboundary", "boundary" -> PLATFORM_BOUNDARY

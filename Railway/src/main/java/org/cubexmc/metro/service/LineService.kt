@@ -30,8 +30,8 @@ class LineService(
     private val dispatchStrategy: DispatchStrategy?,
 ) {
     private val spawner = TrainSpawner(plugin, this)
-    private val activeTrainStorage = ArrayList<TrainInstance>()
-    private val pendingRemoval: MutableSet<TrainInstance> = LinkedHashSet()
+    private val activeTrainStorage: MutableList<TrainInstance> = java.util.concurrent.CopyOnWriteArrayList()
+    private val pendingRemoval: MutableSet<TrainInstance> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     var headwaySeconds = headwaySeconds
     var dwellTicks = dwellTicks
@@ -39,13 +39,20 @@ class LineService(
         set(value) {
             field = max(1, value)
         }
+    @Volatile
     private var lastDepartureTick = -1L
+    @Volatile
     var totalTicks = 0L
         private set
+    @Volatile
     var totalTrainUpdates = 0L
         private set
+    @Volatile
     var totalSpawns = 0L
         private set
+
+    val runtime: org.cubexmc.metro.runtime.ServiceRuntime
+        get() = plugin.serviceRuntime
 
     val headwayTicks: Int
         get() = max(20, headwaySeconds * 20)
@@ -53,6 +60,8 @@ class LineService(
         get() = manager.getTrainKey()
     val blockSectionManager: BlockSectionManager
         get() = manager.getBlockSectionManager()
+    val chunkTickets: PluginChunkTickets
+        get() = manager.getChunkTickets()
     val stopManager: StopManager
         get() = plugin.stopManager
     val line: Line?
@@ -98,18 +107,78 @@ class LineService(
             return LineTopologyUtil.isLoop(currentLine.orderedStopIds)
         }
 
-    fun tick() {
+    @JvmOverloads
+    fun tick(dispatch: Boolean = true) {
         totalTicks++
         val currentTick = SchedulerUtil.getCurrentTick()
-        dispatchStrategy?.tick(this, currentTick)
+        if (dispatch) dispatchStrategy?.tick(this, currentTick)
         updateActiveTrains(currentTick)
     }
 
     fun shutdown() {
-        for (train in activeTrainStorage) {
-            queueTrainRemoval(train)
+        shutdownInternal(null)
+    }
+
+    /**
+     * Retires every train; [onDone] runs on the service thread once the structural cleanup
+     * of each train has run on its own region (Folia) or inline (Paper).
+     */
+    fun shutdownAsync(onDone: () -> Unit) {
+        shutdownInternal(onDone)
+    }
+
+    private fun shutdownInternal(onDone: (() -> Unit)?) {
+        if (!runtime.isFolia) {
+            for (train in activeTrainStorage) {
+                queueTrainRemoval(train)
+            }
+            flushPendingTrainRemoval()
+            onDone?.invoke()
+            return
         }
-        flushPendingTrainRemoval()
+        val trains = ArrayList(activeTrainStorage)
+        activeTrainStorage.clear()
+        if (trains.isEmpty()) {
+            onDone?.invoke()
+            return
+        }
+        if (!plugin.isEnabled) {
+            // Plugin disable (Folia halted the region schedulers already): entity work cannot
+            // run any more. Leave the tagged carts/models in place for the next startup
+            // reclaim instead of mutating and half-removing entities from the shutdown thread.
+            for (train in trains) {
+                manager.unregisterTrain(train)
+                train.abandonForRestart()
+            }
+            onDone?.invoke()
+            return
+        }
+        val currentTick = SchedulerUtil.getCurrentTick()
+        val remaining = java.util.concurrent.atomic.AtomicInteger(trains.size)
+        for (train in trains) {
+            restoreVirtualAuthorityIfNeeded(train, currentTick)
+            manager.unregisterTrain(train)
+            val action = Runnable {
+                try { train.cleanup() }
+                finally { if (remaining.decrementAndGet() == 0) onDone?.invoke() }
+            }
+            val lead = train.consist.getLeadCar()
+            plugin.debug(
+                "service_spawn",
+                "shutdownAsync line=$lineId train=${train.id} lead=${lead != null} " +
+                    "thread=${Thread.currentThread().name}",
+            )
+            if (lead != null) {
+                val inline = runtime.onEntity(lead, action)
+                plugin.debug(
+                    "service_spawn",
+                    "shutdown cleanup scheduled inline=$inline train=${train.id} " +
+                        "thread=${Thread.currentThread().name}",
+                )
+            } else {
+                action.run()
+            }
+        }
     }
 
     fun refreshStops() {
@@ -153,24 +222,49 @@ class LineService(
     }
 
     fun spawnTrain(currentTick: Long) {
-        spawner.spawnTrainAtFirstStop(currentTick)
+        spawner.requestSpawnTrainAtFirstStop(currentTick) { train ->
+            onServiceThread {
+                if (train != null) {
+                    addTrain(train, currentTick)
+                }
+            }
+        }
     }
 
-    fun spawnTrainForVirtual(
+    /**
+     * Requests a virtual-train materialization. [onComplete] is always invoked on the
+     * service thread: immediately on Paper, and through the global scheduler when the
+     * spawn itself ran in a region thread on Folia.
+     */
+    fun requestSpawnTrainForVirtual(
         currentTick: Long,
         fromStopIndex: Int,
         toStopIndex: Int,
         progress: Double,
         virtualTrainId: UUID,
         targetStopId: String,
-    ): TrainInstance? = spawner.spawnTrainForVirtual(
-        currentTick,
-        fromStopIndex,
-        toStopIndex,
-        progress,
-        virtualTrainId,
-        targetStopId,
-    )
+        onComplete: (TrainInstance?) -> Unit,
+    ) {
+        spawner.requestSpawnTrainForVirtual(
+            currentTick,
+            fromStopIndex,
+            toStopIndex,
+            progress,
+            virtualTrainId,
+            targetStopId,
+        ) { train ->
+            onServiceThread {
+                if (train != null) {
+                    addTrain(train, currentTick)
+                }
+                onComplete(train)
+            }
+        }
+    }
+
+    private fun onServiceThread(action: () -> Unit) {
+        if (runtime.isFolia) runtime.global(Runnable(action)) else action()
+    }
 
     fun requestStop(stopId: String, currentTick: Long) {
         dispatchStrategy?.requestStop(this, stopId, currentTick)
@@ -179,16 +273,48 @@ class LineService(
     private fun updateActiveTrains(currentTick: Long) {
         for (train in activeTrainStorage) {
             totalTrainUpdates++
-            train.update(currentTick)
-            if (train.isFinished) {
-                queueTrainRemoval(train)
+            if (runtime.isFolia) {
+                // The global heartbeat only schedules; the actual per-tick train work runs
+                // on the lead cart's owning region thread.
+                train.requestUpdate(currentTick)
+            } else {
+                updateTrainInline(train, currentTick)
             }
         }
         flushPendingTrainRemoval()
     }
 
+    private fun updateTrainInline(train: TrainInstance, currentTick: Long) {
+        try { train.update(currentTick) }
+        catch (ex: Exception) {
+            plugin.logger.warning("Train ${train.id} failed on $lineId; retiring it: ${ex.message}")
+            train.finishImmediately()
+        }
+        if (train.isFinished) {
+            queueTrainRemoval(train)
+        }
+    }
+
+    /** Called from the train's owning region thread after a scheduled update finished. */
+    fun onTrainScheduledFinished(train: TrainInstance) {
+        plugin.debug(
+            "service_spawn",
+            "scheduled update finished line=$lineId train=${train.id} finished=${train.isFinished} " +
+                "thread=${Thread.currentThread().name}",
+        )
+        queueTrainRemoval(train)
+    }
+
     fun handleTrainDerail(train: TrainInstance?) {
         if (train == null) {
+            return
+        }
+        if (runtime.isFolia) {
+            val lead = train.consist.getLeadCar() ?: return
+            runtime.onEntity(lead, Runnable {
+                train.finishImmediately()
+                queueTrainRemoval(train)
+            })
             return
         }
         train.finishImmediately()
@@ -213,8 +339,19 @@ class LineService(
         for (train in pendingRemoval) {
             restoreVirtualAuthorityIfNeeded(train, currentTick)
             manager.unregisterTrain(train)
-            train.cleanup()
             activeTrainStorage.remove(train)
+            if (runtime.isFolia) {
+                // Entity removal has to run on the region owning each cart; cleanup settles
+                // the remaining journeys first and then schedules the per-cart work.
+                val lead = train.consist.getLeadCar()
+                if (lead != null) {
+                    runtime.onEntity(lead, Runnable { train.cleanup() })
+                } else {
+                    train.cleanup()
+                }
+            } else {
+                train.cleanup()
+            }
         }
         pendingRemoval.clear()
     }
@@ -333,6 +470,59 @@ class LineService(
 
     fun buildSectionKey(fromStopId: String, toStopId: String): String =
         "$lineId:$fromStopId->$toStopId"
+
+    fun sectionTrackKeys(fromId: String, toId: String): Set<String> {
+        val currentLine = line ?: return setOf("unmapped")
+        val from = stopManager.getStop(fromId)?.stopPointLocation
+        val to = stopManager.getStop(toId)?.stopPointLocation
+        val points = currentLine.routePoints
+        val world = from?.world?.name ?: currentLine.worldName ?: "unknown"
+        // Without a trustworthy recording, serialize the world's railway network.
+        // This conservatively conflicts with mapped lines too, rather than claiming
+        // collision protection from unrelated stop IDs.
+        val fallback = setOf("track:$world:*")
+        if (from == null || to == null || points.size < 2) return fallback
+        fun nearest(location: org.bukkit.Location): Int = points.indices.filter { points[it].worldName() == location.world?.name }
+            .minByOrNull { index ->
+                val point = points[index]
+                val dx = point.x() - location.x; val dy = point.y() - location.y; val dz = point.z() - location.z
+                dx * dx + dy * dy + dz * dz
+            } ?: -1
+        val start = nearest(from); val end = nearest(to)
+        if (start < 0 || end < 0) return fallback
+        fun error(index: Int, location: org.bukkit.Location): Double {
+            val point = points[index]
+            return Vector(point.x(), point.y(), point.z()).distanceSquared(location.toVector())
+        }
+        // Squared-distance tolerance: 4.0 means the stop must lie within 2.0 blocks
+        // (inclusive) of the recorded route endpoint; otherwise fall back to the world wildcard.
+        if (error(start, from) > 4.0 || error(end, to) > 4.0) return fallback
+        val indices = if (end >= start) (start..end).toList() else
+            if (isLoopLine) (start until points.size).toList() + (0..end).toList() else (end..start).toList()
+        val keys = HashSet<String>()
+        val selected = indices.map { points[it] }
+        for ((index, point) in selected.withIndex()) {
+            val next = selected.getOrNull(index + 1) ?: point
+            if (next.worldName() != point.worldName()) {
+                keys.add("track:${point.worldName()}:*")
+                keys.add("track:${next.worldName()}:*")
+                continue
+            }
+            val distance = Vector(point.x(), point.y(), point.z()).distance(Vector(next.x(), next.y(), next.z()))
+            if (!distance.isFinite() || distance > 4.0) return fallback
+            val count = max(1, ceil(distance / 0.25).toInt())
+            for (step in 0..count) {
+                val ratio = step.toDouble() / count
+                val x = kotlin.math.floor(point.x() + (next.x() - point.x()) * ratio).toInt()
+                val y = kotlin.math.floor(point.y() + (next.y() - point.y()) * ratio).toInt()
+                val z = kotlin.math.floor(point.z() + (next.z() - point.z()) * ratio).toInt()
+                keys.add("track:${point.worldName()}:$x,$y,$z")
+            }
+        }
+        keys.add("track:${from.world?.name}:${from.blockX},${from.blockY},${from.blockZ}")
+        keys.add("track:${to.world?.name}:${to.blockX},${to.blockY},${to.blockZ}")
+        return keys.ifEmpty { fallback }
+    }
 
     private fun vectorFromYawOrNull(yaw: Float): Vector? = LocationUtil.vectorFromYaw(yaw)
 

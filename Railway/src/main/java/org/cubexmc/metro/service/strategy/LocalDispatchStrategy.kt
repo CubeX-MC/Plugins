@@ -125,12 +125,10 @@ class LocalDispatchStrategy : DispatchStrategy {
             if (virtualTrain.state == VirtualTrain.State.WAITING &&
                 virtualTrain.currentStopIndex == demandIndex
             ) {
-                if (materializeTrain(service, virtualTrain, demandStopId, demandIndex, stops, currentTick)) {
-                    stopDemandExpiryTicks.remove(demandStopId)
-                    lastSpawnTick = currentTick
-                    return
-                }
+                // The cooldown starts when the request is made; the callback only marks
+                // the pool entry and clears demand when the spawn actually succeeded.
                 lastSpawnTick = currentTick
+                materializeTrain(service, virtualTrain, demandStopId, demandIndex, stops, currentTick)
                 return
             }
         }
@@ -230,27 +228,28 @@ class LocalDispatchStrategy : DispatchStrategy {
         targetIndex: Int,
         stops: List<String>,
         currentTick: Long,
-    ): Boolean {
+    ) {
         val plugin = service.plugin
         if (targetIndex >= stops.size - 1 && !service.isLoopLine) {
             plugin.logger.fine("[LocalDispatch] Skipping terminal stop $targetStopId")
-            return false
+            return
         }
         val fromStopIndex = virtualTrain.currentStopIndex
-        val train = service.spawnTrainForVirtual(
+        service.requestSpawnTrainForVirtual(
             currentTick,
             fromStopIndex,
             fromStopIndex,
             0.0,
             virtualTrain.id,
             targetStopId,
-        )
-        if (train != null) {
-            pool?.markMaterialized(virtualTrain.id)
-            return true
+        ) { train ->
+            if (train != null) {
+                pool?.markMaterialized(virtualTrain.id)
+                stopDemandExpiryTicks.remove(targetStopId)
+            } else {
+                plugin.logger.warning("[LocalDispatch] Failed to spawn train at $targetStopId")
+            }
         }
-        plugin.logger.warning("[LocalDispatch] Failed to spawn train at $targetStopId")
-        return false
     }
 
     fun returnTrainToPool(train: TrainInstance, currentTick: Long) {

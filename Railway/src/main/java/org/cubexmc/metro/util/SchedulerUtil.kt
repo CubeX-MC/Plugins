@@ -6,7 +6,9 @@ import org.bukkit.entity.Entity
 import org.bukkit.plugin.Plugin
 import org.bukkit.scheduler.BukkitTask
 import org.cubexmc.scheduler.BukkitImmediateMode
+import org.cubexmc.scheduler.CubexScheduler
 import org.cubexmc.scheduler.LegacySchedulerAdapter
+import org.cubexmc.metro.Metro
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.CompletableFuture
@@ -22,7 +24,7 @@ object SchedulerUtil {
         Collections.synchronizedMap(WeakHashMap())
 
     @Volatile
-    private var tickAdapter: LegacySchedulerAdapter? = null
+    private var tickScheduler: CubexScheduler? = null
     private var warnedUnsafeBukkitFallback = false
 
     @JvmStatic
@@ -30,13 +32,13 @@ object SchedulerUtil {
 
     @JvmStatic
     fun getCurrentTick(): Long {
-        val adapter = tickAdapter
-        if (adapter != null) {
-            return adapter.currentTick
+        val scheduler = tickScheduler
+        if (scheduler != null) {
+            return scheduler.currentTick
         }
         try {
             val method = Bukkit::class.java.getMethod("getCurrentTick")
-            return method.invoke(null) as Long
+            return (method.invoke(null) as Number).toLong()
         } catch (_: Exception) {
         }
         return 0L
@@ -44,9 +46,11 @@ object SchedulerUtil {
 
     @JvmStatic
     fun ensureTickCounter(plugin: Plugin) {
-        val adapter = adapter(plugin)
-        tickAdapter = adapter
-        adapter.ensureTickCounter()
+        val scheduler = tickScheduler?.takeIf { it.plugin() === plugin }
+            ?: (plugin as? Metro)?.taskScheduler
+            ?: CubexScheduler.create(plugin)
+        scheduler.ensureTickCounter()
+        tickScheduler = scheduler
     }
 
     @JvmStatic

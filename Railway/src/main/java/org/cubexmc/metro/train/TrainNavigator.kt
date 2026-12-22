@@ -5,17 +5,23 @@ import org.bukkit.util.Vector
 import org.cubexmc.metro.model.Stop
 import org.cubexmc.metro.util.LocationUtil
 import org.cubexmc.metro.util.MinecartPhysicsUtil
+import org.bukkit.Location
+import org.cubexmc.metro.physics.ConnectedRailPath
+import kotlin.math.min
+import kotlin.math.sqrt
 
 class TrainNavigator(
     private val train: TrainInstance,
     val stopIds: List<String>,
 ) {
-    var currentIndex: Int = 0
-    var targetIndex: Int = -1
-    var sectionKey: String? = null
-    var travelDirection: Vector? = null
+    // Read by dispatch/ETA paths while the train thread advances the journey.
+    @Volatile var currentIndex: Int = 0
+    @Volatile var targetIndex: Int = -1
+    @Volatile var sectionKey: String? = null
+    @Volatile var travelDirection: Vector? = null
 
     fun attemptDeparture(currentTick: Long) {
+        if (train.hasPendingBoardings()) return
         val departure = TrainNavigatorDecisions.resolveDeparture(stopIds.size, currentIndex, targetIndex)
         if (departure.shouldTerminate) {
             beginTermination(currentTick)
@@ -34,7 +40,7 @@ class TrainNavigator(
         }
 
         val section = train.service.buildSectionKey(fromId, toId)
-        if (!train.service.blockSectionManager.tryEnter(section)) {
+        if (!train.service.blockSectionManager.tryEnter(section, train.id, train.service.sectionTrackKeys(fromId, toId))) {
             // Section already occupied -- another train (or a leaked reservation)
             // is holding it. Surface this to debug so a future "stuck train"
             // report can be diagnosed without spelunking.
@@ -46,6 +52,8 @@ class TrainNavigator(
             return
         }
         sectionKey = section
+        train.reuseSection(section)
+        train.releasePlatformAfterDeparture()
 
         var boostDir: Vector? = LocationUtil.vectorFromYaw(fromStop.launchYaw)
         if (boostDir == null || boostDir.lengthSquared() < 1e-6) {
@@ -56,6 +64,7 @@ class TrainNavigator(
 
         train.applyInitialBoost(travelDirection)
         train.physicsEngine.onDeparture(train, fromStop)
+        if (train.isFinished) return
         train.publishDepartureEvents(fromStop, toStop)
         train.setState(TrainInstance.TrainState.MOVING, currentTick)
         train.setReadyToDepart(false)
@@ -75,63 +84,38 @@ class TrainNavigator(
             return
         }
 
+        if (lead.world != stopPointLocation.world) return
         val distSq = lead.location.distanceSquared(stopPointLocation)
         val leadSpeed = lead.velocity.length()
+        if (distSq < 4.0) {
+            train.service.plugin.debug(
+                "service_spawn",
+                "arrival-candidate train=${train.id} stop=${targetStop.id} distSq=$distSq " +
+                    "speed=$leadSpeed lead=${lead.location} target=$targetIndex",
+            )
+        }
 
         if (ArrivalHeuristics.shouldArrive(distSq, leadSpeed)) {
+            train.service.plugin.debug(
+                "service_spawn",
+                "arrival-decision train=${train.id} stop=${targetStop.id} distSq=$distSq speed=$leadSpeed",
+            )
             arriveAtStop(targetStop, currentTick)
         }
     }
 
+    @JvmOverloads
+    fun limitSpeedForTarget(location: Location, direction: Vector, maximum: Double, deltaTicks: Double = 1.0): Double {
+        val stop = getTargetStopId()?.let { train.service.stopManager.getStop(it) } ?: return maximum
+        val target = stop.stopPointLocation ?: return maximum
+        if (location.world != target.world) return maximum
+        val remaining = ConnectedRailPath.distance(location, target, direction, maximum * maximum / 0.2 + maximum + 3)
+            ?: return maximum
+        return min(min(maximum, sqrt(0.2 * remaining.coerceAtLeast(0.0))), remaining / deltaTicks.coerceAtLeast(1.0))
+    }
+
     private fun arriveAtStop(stop: Stop, currentTick: Long) {
-        val arrival = TrainNavigatorDecisions.resolveArrival(
-            stopIds,
-            targetIndex,
-            stop.id,
-            train.service.isLoopLine,
-        )
-        if (!arrival.valid) {
-            return
-        }
-
-        // Release the block-section reservation for the segment we just finished.
-        // Without this the section stays "occupied" in BlockSectionManager forever
-        // and any later train (or the same train re-traversing the segment on a
-        // loop line) will fail tryEnter() on departure -- the symptom being
-        // a freshly spawned train that sits at the platform and never leaves.
-        // The parallel handleArrival/beginTermination/cleanup paths all release
-        // here; this one was the only auto-arrival path missing it.
-        val occupiedSection = sectionKey
-        if (occupiedSection != null) {
-            train.service.blockSectionManager.leave(occupiedSection)
-            sectionKey = null
-        }
-
-        train.setState(arrival.nextState, currentTick)
-        currentIndex = arrival.currentIndex
-        targetIndex = arrival.targetIndex
-        train.setReadyToDepart(false)
-
-        train.consist.zeroVelocity()
-        travelDirection = null
-
-        val stopPointLocation = stop.stopPointLocation
-        if (stopPointLocation != null) {
-            val lead = train.consist.getLeadCar()
-            if (lead != null && !lead.isDead) {
-                val yaw = lead.location.yaw
-                val snapLoc = stopPointLocation.clone()
-                snapLoc.yaw = yaw
-                snapLoc.pitch = lead.location.pitch
-                lead.teleport(snapLoc)
-                MinecartPhysicsUtil.forceVelocity(lead, Vector(0, 0, 0), train.service.plugin)
-            }
-        }
-
-        train.physicsEngine.onArrival(train, stop, currentTick)
-        train.publishArrivalEvents(stop, arrival.terminal)
-
-        train.tryRecordTravelTimeSample(currentTick)
+        handleArrival(stop, currentTick)
     }
 
     fun handleArrival(stop: Stop, currentTick: Long) {
@@ -144,10 +128,36 @@ class TrainNavigator(
             return
         }
 
+        val lead = train.consist.getLeadCar()
+        val point = stop.stopPointLocation
+        if (lead != null && point != null) {
+            if (lead.world != point.world || !ArrivalHeuristics.shouldArrive(lead.location.distanceSquared(point), 0.0)) return
+            val target = point.clone()
+            target.yaw = lead.location.yaw
+            target.pitch = lead.location.pitch
+            if (!org.cubexmc.metro.physics.CartPositionControl.snap(lead, target, Vector(), train.service.plugin, true)) {
+                train.service.plugin.debug(
+                    "service_spawn",
+                    "handleArrival snap failed train=${train.id} stop=${stop.id} " +
+                        "distanceSq=${lead.location.distanceSquared(point)} passengers=${lead.passengers.size}",
+                )
+                train.finishImmediately()
+                return
+            }
+        }
+
+        if (!train.reserveStoppingFootprint()) {
+            train.service.plugin.debug(
+                "service_spawn",
+                "handleArrival reserveStoppingFootprint failed train=${train.id} stop=${stop.id}",
+            )
+            train.finishImmediately()
+            return
+        }
         train.consist.zeroVelocity()
         val occupiedSection = sectionKey
         if (occupiedSection != null) {
-            train.service.blockSectionManager.leave(occupiedSection)
+            train.retainSectionUntilTailClears(occupiedSection)
             sectionKey = null
         }
         travelDirection = null
@@ -167,15 +177,15 @@ class TrainNavigator(
         targetIndex = arrival.targetIndex
 
         train.physicsEngine.onArrival(train, stop, currentTick)
-        train.publishArrivalEvents(stop, arrival.terminal)
-
         train.tryRecordTravelTimeSample(currentTick)
+        train.settleArrivalFares()
+        train.publishArrivalEvents(stop, arrival.terminal)
     }
 
     fun beginTermination(currentTick: Long) {
         val occupiedSection = sectionKey
         if (occupiedSection != null) {
-            train.service.blockSectionManager.leave(occupiedSection)
+            train.service.blockSectionManager.leave(occupiedSection, train.id)
             sectionKey = null
         }
         travelDirection = null
@@ -185,7 +195,7 @@ class TrainNavigator(
     fun cleanup() {
         val occupiedSection = sectionKey
         if (occupiedSection != null) {
-            train.service.blockSectionManager.leave(occupiedSection)
+            train.service.blockSectionManager.leave(occupiedSection, train.id)
             sectionKey = null
         }
     }

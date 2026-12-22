@@ -18,35 +18,17 @@ internal object KinematicLeadStateMath {
 
     @JvmStatic
     fun advanceAndRecover(currentLocation: Location, correctedVelocity: Vector, timeFraction: Double): LeadState {
-        val step = correctedVelocity.clone().multiply(timeFraction)
-
-        var nextX = currentLocation.x + step.x
-        var nextY = currentLocation.y + step.y
-        var nextZ = currentLocation.z + step.z
-
-        var nextLocation = Location(currentLocation.world, nextX, nextY, nextZ)
-        if (!LocationUtil.isRail(nextLocation)) {
-            val snapped = LocationUtil.snapToRail(nextLocation, currentLocation.world)
-            if (snapped != null && snapped.distanceSquared(nextLocation) < 4.0) {
-                nextLocation = snapped
-                nextX = snapped.x
-                nextY = snapped.y
-                nextZ = snapped.z
-            }
-        }
-
-        nextLocation = RailPathUtil.projectRequired(nextLocation)
-        nextX = nextLocation.x
-        nextY = nextLocation.y
-        nextZ = nextLocation.z
+        val path = ConnectedRailPath.walk(currentLocation, correctedVelocity, correctedVelocity.length() * timeFraction)
+        val nextLocation = if (path.complete) path.location else currentLocation.clone()
+        val nextVelocity = if (path.complete) path.direction.clone().multiply(correctedVelocity.length()) else Vector()
 
         return LeadState(
-            nextX,
-            nextY,
-            nextZ,
-            correctedVelocity.x,
-            correctedVelocity.y,
-            correctedVelocity.z,
+            nextLocation.x,
+            nextLocation.y,
+            nextLocation.z,
+            nextVelocity.x,
+            nextVelocity.y,
+            nextVelocity.z,
             nextLocation,
         )
     }

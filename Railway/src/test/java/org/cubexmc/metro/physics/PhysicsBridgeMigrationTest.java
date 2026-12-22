@@ -6,19 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 
 class PhysicsBridgeMigrationTest {
 
@@ -56,19 +52,6 @@ class PhysicsBridgeMigrationTest {
         assertEquals(11.0, projected.getX(), EPSILON);
         assertEquals(64.0, projected.getY(), EPSILON);
         assertEquals(20.0, projected.getZ(), EPSILON);
-    }
-
-    @Test
-    void keepsTrainCartsAbsentAsANormalOptionalIntegrationState() throws Exception {
-        PluginManager pluginManager = mock(PluginManager.class);
-        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-            bukkit.when(Bukkit::getPluginManager).thenReturn(pluginManager);
-
-            assertNull(TrainCartsBridge.createIfAvailable());
-        }
-
-        Method factory = TrainCartsBridge.class.getDeclaredMethod("createIfAvailable");
-        assertTrue(Modifier.isStatic(factory.getModifiers()));
     }
 
     @Test

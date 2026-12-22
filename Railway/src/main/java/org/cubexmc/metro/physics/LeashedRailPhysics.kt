@@ -27,8 +27,10 @@ open class LeashedRailPhysics : ReactiveRailPhysics() {
     override fun tick(train: TrainInstance, timeFraction: Double, currentTick: Long) {
         // Physics settings (setSlowWhenEmpty, setGravity, etc.) are handled by super.tick().
         super.tick(train, timeFraction, currentTick)
-        coupler?.update()
+        if (CartMotionFrame.current() == null) coupler?.update()
     }
+
+    internal fun afterMotionCommit() { coupler?.update() }
 
     override fun cleanup(train: TrainInstance) {
         coupler?.cleanup()

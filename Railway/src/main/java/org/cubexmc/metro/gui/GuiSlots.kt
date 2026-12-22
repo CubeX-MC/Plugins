@@ -14,6 +14,11 @@ object GuiSlots {
     const val LINE_SETTINGS_TERMINUS: Int = 12
     const val LINE_SETTINGS_MAX_SPEED: Int = 13
     const val LINE_SETTINGS_TICKET_PRICE: Int = 14
+    const val LINE_SETTINGS_SERVICE: Int = 15
+    const val LINE_SETTINGS_HEADWAY: Int = 16
+    const val LINE_SETTINGS_DWELL: Int = 24
+    const val LINE_SETTINGS_CARS: Int = 25
+    const val LINE_SETTINGS_MODE: Int = 28
     const val LINE_SETTINGS_ROUTE_RECORDING: Int = 19
     const val LINE_SETTINGS_ROUTE_INFO: Int = 20
     const val LINE_SETTINGS_CLEAR_ROUTE: Int = 21

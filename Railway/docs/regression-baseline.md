@@ -4,7 +4,7 @@ This checklist is used to validate behavior after refactors and hotfixes.
 
 ## Scope
 
-- Boarding flow (`right-click rail` -> minecart spawn -> auto board)
+- Boarding flow (`right-click rail/GUI` -> service request/ETA -> arriving service consist -> click actual vehicle/model)
 - Waiting/departure flow (`waiting title/actionbar/sound` -> movement starts)
 - Arrival flow (`arrive title/sound` -> stop transition)
 - Terminal flow (`terminal title` -> forced dismount -> cleanup)
@@ -13,6 +13,8 @@ This checklist is used to validate behavior after refactors and hotfixes.
 ## Preconditions
 
 - At least one line with 3+ stops configured.
+- New lines start with service disabled: run `/rw line enableservice <line_id>` or use line settings.
+- Record connected route points for shared-track testing; unrecorded/sparse routes conservatively serialize the world's network, including spawn occupancy.
 - Every stop has valid corners and a stop point.
 - `railway.use` is granted for test player.
 - `railway.tp` is granted for command/gui teleport checks.
@@ -61,9 +63,9 @@ Build or keep a small regression world with these named scenarios. The IDs below
 
 ## Manual Regression Steps
 
-1. Right-click a rail in a non-terminal stop; verify only one minecart is pending/spawned.
+1. Right-click a rail in a non-terminal stop; verify a service request and ETA, then board the actual arriving consist. A request alone must not charge or auto-mount.
 2. Verify waiting countdown and waiting sound appear before departure.
-3. Verify minecart departs automatically after `settings.cart_departure_delay`.
+3. Verify the consist departs after the line's service dwell time; a pending mount confirmation must postpone departure.
 4. Verify station entry shows arrival info and station-arrival sound.
 5. Verify terminal stop ejects passenger and removes minecart.
 6. Verify exiting minecart mid-route clears title/actionbar/scoreboard.
@@ -109,9 +111,26 @@ Build or keep a small regression world with these named scenarios. The IDs below
 ### Portal Ride
 
 1. Board at Scenario E `overworld_gate` and ride into the portal trigger.
-2. Verify teleport effects occur after `portals.teleport_delay`.
+2. Verify the complete service consist/model/passenger tree moves together after the configured delay, including configured effects. Reload/cleanup during the delay must cancel the old transfer; effects errors alone must not retire a transferred train.
 3. Verify the same ride session continues after teleport and the scoreboard/Title target the downstream stop.
 4. Temporarily misconfigure the paired portal target, run `/rw reload`, and verify the ride fails cleanly without leaving an active cart or stale scoreboard.
+
+## Repair candidate checks (2026-10-07)
+
+Automated results and the exact candidate hash are in [repair verification](repair-verification-2026-10-07.md).
+The verification record distinguishes engine-only probes, connected headless Java player checks, and remaining graphical/Bedrock checks. Record config, platform/JDK, client, balances, entities, tickets, logs and measured errors; headless checks do not prove rendering or mouse/GUI interaction.
+
+- Run Reactive/Kinematic/Leashed, native/integrated Kinematic lead, 1/4/32 cars, spacing 0.8/1.6/3.0, all rail shapes, S bends, gaps and parallel rails.
+- Test speed 0.2/0.4/1.2/3.0/8.0 and safe modes on/off; measure displacement, station error, arc-spacing error, controller commands and tick cost. High-speed/long/model paths remain experimental until measured.
+- Exercise no permission, full/failed/cancelled mount, duplicate boarding, different passenger entry/exit stops, A→B→C and multiple loop sections; reconcile actual fare totals.
+- Run real Vault withdrawal/payout/refund failures and provider replacement; restart while a journal operation is pending and verify no blind retry. Keep `data/fare-journal.tsv` and provider balance evidence.
+- Test mapped opposite/shared routes and unrecorded fallback, two-world chunk tickets, portal partial failure, reload/disable and 100 spawn/cleanup cycles. Other plugin/admin forced loading must survive. The recorded-route fine-section path and repeated live mode/reload switches are automated by the test-only `rwprobesections` / `rwprobemodes` probes (see `verification-2026-10-17.md`); the tolerance is 2.0 blocks (squared 4.0), not 4 blocks.
+- Enable travel-time learning, verify intermediate/terminal/loop section keys and exactly one sample, exit/portal invalidation, repeated daily access, legacy migration backup and three consistent changed journeys. Actual section samples and elapsed entity time use monotonic wall-clock seconds; include a low-TPS pass and compare with observed wall time.
+- Check Java and Bedrock model boarding, manual exit and moving remount; automated mocks do not establish client smoothness.
+- Verify Folia startup is allowed after RW-R01. The gate is unit-tested
+  (`FoliaStartupGateTest`); the `Metro` hook is `protected open` only for the build-only lifecycle
+  probe under `Railway/build/` and must not be shipped enabled. Regional ownership and multi-region
+  runs remain root PLAN `RW-R01`; do not record rejected startup as Folia support validation.
 
 ### Map Provider Pass
 

@@ -2,17 +2,24 @@ package org.cubexmc.metro.train
 
 import org.bukkit.entity.Minecart
 import org.bukkit.util.Vector
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
+import org.cubexmc.metro.physics.motionDead
+import org.cubexmc.metro.physics.motionVelocity
+import org.cubexmc.metro.physics.motionMaxSpeed
 
 class TrainConsist {
+    var reservationOwner: java.util.UUID? = null
+    var spawnReservation: String? = null
 
-    private val cars: MutableList<Minecart> = ArrayList()
+    // Consist membership is fixed after spawn and cleared on cleanup. A concurrent list
+    // keeps dispatch/registry reads safe while the train thread retires the consist.
+    private val cars: MutableList<Minecart> = CopyOnWriteArrayList()
 
     fun addCar(car: Minecart) {
         cars.add(car)
     }
 
-    fun getCars(): List<Minecart> = Collections.unmodifiableList(cars)
+    fun getCars(): List<Minecart> = cars
 
     fun getLeadCar(): Minecart? = if (cars.isEmpty()) null else cars[0]
 
@@ -20,13 +27,14 @@ class TrainConsist {
 
     fun setVelocity(velocity: Vector) {
         for (car in cars) {
-            if (car.isDead) continue
-            car.velocity = velocity
+            if (car.motionDead) continue
+            car.motionVelocity = velocity
         }
     }
 
     fun zeroVelocity() {
         setVelocity(Vector(0, 0, 0))
+        for (car in cars) if (!car.motionDead) car.motionMaxSpeed = 0.0
     }
 
     fun clear() {

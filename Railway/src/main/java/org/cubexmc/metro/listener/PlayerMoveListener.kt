@@ -17,8 +17,8 @@ import org.cubexmc.metro.Metro
 import org.cubexmc.metro.model.Line
 import org.cubexmc.metro.model.Stop
 import org.cubexmc.metro.util.MetroConstants
-import org.cubexmc.metro.util.SchedulerUtil
 import org.cubexmc.metro.util.TextUtil
+import org.cubexmc.scheduler.CubexTask
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
@@ -32,10 +32,10 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
     private val playerInStopMap: MutableMap<UUID, String> = ConcurrentHashMap()
 
     /** 记录持续显示信息的任务ID */
-    private val continuousInfoTasks: MutableMap<UUID, Any> = ConcurrentHashMap()
+    private val continuousInfoTasks: MutableMap<UUID, CubexTask> = ConcurrentHashMap()
 
     /** 记录专门的ActionBar显示任务ID */
-    private val actionBarTasks: MutableMap<UUID, Any> = ConcurrentHashMap()
+    private val actionBarTasks: MutableMap<UUID, CubexTask> = ConcurrentHashMap()
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     fun onPlayerMove(event: PlayerMoveEvent) {
@@ -238,10 +238,9 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
         val playerId = player.uniqueId
 
         val actionBarTaskId =
-            SchedulerUtil.entityRun(
-                plugin,
+            plugin.taskScheduler.runAtEntityTimer(
                 player,
-                {
+                Runnable {
                     // 检查任务是否仍然存在于Map中，如果不存在说明已被外部取消
                     // 不在这里取消任务，让外部的 PlayerMoveEvent 来处理
                     if (actionBarTasks.containsKey(playerId) && canDisplayAt(player, stop)) {
@@ -251,15 +250,12 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
                 0L,
                 ACTION_BAR_INTERVAL_TICKS,
             )
-        if (actionBarTaskId != null) {
-            actionBarTasks[playerId] = actionBarTaskId
-        }
+        actionBarTasks[playerId] = actionBarTaskId
 
         val titleTaskId =
-            SchedulerUtil.entityRun(
-                plugin,
+            plugin.taskScheduler.runAtEntityTimer(
                 player,
-                {
+                Runnable {
                     if (continuousInfoTasks.containsKey(playerId) && canDisplayAt(player, stop)) {
                         player.sendTitle(
                             translatedTitle(),
@@ -273,9 +269,7 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
                 0L,
                 timings.interval.toLong(),
             )
-        if (titleTaskId != null) {
-            continuousInfoTasks[playerId] = titleTaskId
-        }
+        continuousInfoTasks[playerId] = titleTaskId
     }
 
     private fun startFirstVisitTasks(
@@ -307,8 +301,7 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
 
         val totalDisplayTime = timings.singleStay + timings.singleFadeOut
         val actionBarTaskId =
-            SchedulerUtil.entityRun(
-                plugin,
+            plugin.taskScheduler.runAtEntityTimer(
                 player,
                 object : Runnable {
                     private var count = 0
@@ -328,9 +321,7 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
                 0L,
                 ACTION_BAR_INTERVAL_TICKS,
             )
-        if (actionBarTaskId != null) {
-            actionBarTasks[playerId] = actionBarTaskId
-        }
+        actionBarTasks[playerId] = actionBarTaskId
     }
 
     private fun canDisplayAt(player: Player, stop: Stop): Boolean =
@@ -408,14 +399,14 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
      * 取消显示持续信息的任务
      */
     private fun cancelContinuousInfoTask(playerId: UUID) {
-        continuousInfoTasks.remove(playerId)?.let { SchedulerUtil.cancelTask(it) }
+        continuousInfoTasks.remove(playerId)?.cancel()
     }
 
     /**
      * 取消ActionBar显示任务
      */
     private fun cancelActionBarTask(playerId: UUID) {
-        actionBarTasks.remove(playerId)?.let { SchedulerUtil.cancelTask(it) }
+        actionBarTasks.remove(playerId)?.cancel()
     }
 
     /**
@@ -423,10 +414,10 @@ class PlayerMoveListener(private val plugin: Metro) : Listener {
      */
     fun shutdown() {
         for (taskId in continuousInfoTasks.values) {
-            SchedulerUtil.cancelTask(taskId)
+            taskId.cancel()
         }
         for (taskId in actionBarTasks.values) {
-            SchedulerUtil.cancelTask(taskId)
+            taskId.cancel()
         }
         continuousInfoTasks.clear()
         actionBarTasks.clear()

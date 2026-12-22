@@ -17,8 +17,8 @@ dependencies {
 
     compileOnly(CubexDeps.placeholderApi)
 
-    implementation("net.megavex:scoreboard-library-api:2.7.4")
-    runtimeOnly("net.megavex:scoreboard-library-implementation:2.7.4")
+    implementation("net.megavex:scoreboard-library-api:2.8.2")
+    runtimeOnly("net.megavex:scoreboard-library-implementation:2.8.2")
 
     implementation(platform("net.kyori:adventure-bom:4.25.0"))
     implementation("net.kyori:adventure-api")
@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":modules:cubex-core"))
     implementation(project(":modules:cubex-config"))
     implementation(project(":modules:cubex-i18n"))
+    implementation(project(":modules:cubex-command"))
     implementation(project(":modules:cubex-scheduler"))
     implementation(project(":modules:cubex-spatial"))
     implementation(project(":modules:cubex-gui"))

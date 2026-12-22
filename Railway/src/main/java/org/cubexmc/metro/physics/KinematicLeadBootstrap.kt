@@ -21,13 +21,7 @@ internal object KinematicLeadBootstrap {
         speed: Double,
     ): BootstrapState {
         var resolvedLocation = location?.clone()
-        val world = resolvedLocation?.world
-        if (resolvedLocation != null && world != null) {
-            val snapped = LocationUtil.snapToRail(resolvedLocation, world)
-            if (snapped != null) {
-                resolvedLocation = snapped
-            }
-        }
+        if (resolvedLocation?.world != null) resolvedLocation = RailPathUtil.project(resolvedLocation)
 
         val resolvedVelocity: Vector
         val resolvedFacing: Vector

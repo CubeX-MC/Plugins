@@ -16,7 +16,6 @@ import org.cubexmc.metro.manager.LanguageManager
 import org.cubexmc.metro.model.PriceRule
 import org.cubexmc.metro.model.Stop
 import org.cubexmc.metro.service.TicketService
-import org.cubexmc.metro.util.SchedulerUtil
 
 /**
  * Controls one event-driven train ride from a stop to the next stop.
@@ -42,6 +41,10 @@ class TrainMovementTask @JvmOverloads constructor(
     private val eventPublisher: TrainEventPublisher
     private val scoreboardController: TrainScoreboardController
     private val movementAssistController: TrainMovementAssistController
+    private var lastFareStopId: String? = fromStopId
+    private var cumulativeFareDistance = 0.0
+    private var completedFareIntervals = 0
+    private var settledVariableFare = 0.0
 
     init {
         val line = plugin.lineManager.getLine(lineId)
@@ -92,7 +95,7 @@ class TrainMovementTask @JvmOverloads constructor(
             cancel()
             return
         }
-        SchedulerUtil.entityRun(session.plugin, minecart, Runnable { removeMinecartAndCancel() }, 0L, -1L)
+        session.plugin.taskScheduler.runAtEntity(minecart, Runnable { removeMinecartAndCancel() })
     }
 
     fun transferMinecart(newCart: Minecart) {
@@ -229,20 +232,22 @@ class TrainMovementTask @JvmOverloads constructor(
             return
         }
 
-        val variablePrice =
-            when (rule.getMode()) {
-                PriceRule.PricingMode.DISTANCE -> distance * rule.getPerBlockRate()
-                PriceRule.PricingMode.INTERVAL -> {
-                    val intervals = session.plugin.priceService.countStopIntervals(line, session.entryStopId, stop.id)
-                    intervals * rule.getPerIntervalRate()
-                }
-
-                else -> return
-            }
+        if (rule.getMode() == PriceRule.PricingMode.FLAT) return
+        cumulativeFareDistance += distance
+        session.addDistance(-distance)
+        if (lastFareStopId != stop.id) {
+            completedFareIntervals++
+            lastFareStopId = stop.id
+        }
+        val time = (passenger.world as org.bukkit.World?)?.time ?: 6000L
+        val base = rule.calculatePrice(0.0, 0, time)
+        val totalVariable = (rule.calculatePrice(cumulativeFareDistance, completedFareIntervals, time) - base).coerceAtLeast(0.0)
+        val variablePrice = (totalVariable - settledVariableFare).coerceAtLeast(0.0)
 
         if (variablePrice > 0) {
             val status = session.plugin.ticketService.chargePrice(passenger, line, variablePrice)
             if (status == TicketService.TicketChargeStatus.CHARGED) {
+                settledVariableFare += variablePrice
                 passenger.sendMessage(
                     session.plugin.languageManager.getMessage(
                         "economy.paid_distance",
@@ -256,7 +261,6 @@ class TrainMovementTask @JvmOverloads constructor(
             }
         }
 
-        session.addDistance(-distance)
     }
 
     private fun transitionToMovingInStation(targetStop: Stop) {

@@ -37,6 +37,24 @@ class LineSettingsView(private val plugin: Metro) {
         }
 
         val recording = plugin.routeRecorder.isRecording(lineId)
+        inv.setItem(GuiSlots.LINE_SETTINGS_SERVICE, ItemBuilder(if (line.isServiceEnabled) Material.POWERED_RAIL else Material.RAIL)
+            .name(msg(if (line.isServiceEnabled) "line.serviceinfo.status_enabled" else "line.serviceinfo.status_disabled"))
+            .lore(msg("gui.line_settings.service_toggle_lore")).build())
+        inv.setItem(GuiSlots.LINE_SETTINGS_HEADWAY, ItemBuilder(Material.CLOCK)
+            .name(msg("line.serviceinfo.headway", "seconds", line.headwaySeconds))
+            .lore(msg("gui.line_settings.service_edit_lore")).build())
+        inv.setItem(GuiSlots.LINE_SETTINGS_DWELL, ItemBuilder(Material.REPEATER)
+            .name(msg("line.serviceinfo.dwell", "ticks", line.dwellTicks))
+            .lore(msg("gui.line_settings.service_edit_lore")).build())
+        inv.setItem(GuiSlots.LINE_SETTINGS_CARS, ItemBuilder(Material.CHEST_MINECART)
+            .name(msg("line.serviceinfo.consist", "count", line.trainCars))
+            .lore(msg("gui.line_settings.service_edit_lore")).build())
+        val modes = listOf(null, org.cubexmc.metro.control.TrainControlMode.REACTIVE,
+            org.cubexmc.metro.control.TrainControlMode.KINEMATIC, org.cubexmc.metro.control.TrainControlMode.LEASHED)
+        val next = modes[(modes.indexOf(line.controlMode) + 1) % modes.size]?.name?.lowercase() ?: "default"
+        inv.setItem(GuiSlots.LINE_SETTINGS_MODE, ItemBuilder(Material.COMPARATOR)
+            .name(msg("line.serviceinfo.control", "mode", line.controlMode?.name?.lowercase() ?: "default (${plugin.controlMode})"))
+            .lore(msg("gui.line_settings.service_mode_lore", "mode", next)).build())
         inv.setItem(
             GuiSlots.LINE_SETTINGS_RENAME,
             ItemBuilder(Material.NAME_TAG)

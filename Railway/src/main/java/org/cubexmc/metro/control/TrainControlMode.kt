@@ -14,7 +14,7 @@ enum class TrainControlMode {
             if (raw == null) {
                 return fallback
             }
-            val v = raw.trim().uppercase(Locale.getDefault())
+            val v = raw.trim().uppercase(Locale.ROOT)
             for (mode in values()) {
                 if (mode.name == v) {
                     return mode

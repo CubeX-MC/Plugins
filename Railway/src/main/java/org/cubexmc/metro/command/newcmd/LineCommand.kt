@@ -28,18 +28,19 @@ class LineCommand(
 
     private val guard = CommandGuard(plugin, lineManager, stopManager)
     private val lineService = LineCommandService(lineManager)
+    private val help = MetroCommandHelp(plugin)
     private val view = LineCommandView(plugin, stopManager, guard, CommandDisplayService())
 
     @Command("rw|railway|rail line|l")
     @CommandDescription("Show Line Help Menu")
     fun help(sender: CommandSender) {
-        view.showHelp(sender, 1)
+        help.sendHelp(sender, listOf("line"))
     }
 
-    @Command("rw|railway|rail line|l help [page]")
+    @Command("rw|railway|rail line|l help [topic]")
     @CommandDescription("Show Line Help Menu Page")
-    fun helpPage(sender: CommandSender, @Argument(value = "page", suggestions = "pageNumbers") page: Int?) {
-        view.showHelp(sender, page)
+    fun helpPage(sender: CommandSender, @Greedy @Argument(value = "topic", suggestions = "lineTopics") topic: String?) {
+        help.sendHelp(sender, listOf("line") + topic.orEmpty().split(' ').filter(String::isNotEmpty))
     }
 
     @Command("rw|railway|rail line|l list [page]")
@@ -76,7 +77,7 @@ class LineCommand(
     fun delete(
         player: Player,
         @Argument(value = "lineId", suggestions = "lineIds") id: String,
-        @Argument("confirm") confirm: String?,
+        @Argument(value = "confirm", suggestions = "confirm") confirm: String?,
     ) {
         guard.requireManageableLine(player, id) ?: return
         if (!guard.requireConfirmation(player, confirm, "/rail line delete $id confirm")) {
@@ -330,30 +331,30 @@ class LineCommand(
     @Command("rw|railway|rail line|l portals <lineId> [page]")
     @CommandDescription("List portals enabled for a line")
     fun portals(
-        player: Player,
+        sender: CommandSender,
         @Argument(value = "lineId", suggestions = "lineIds") id: String,
         @Argument(value = "page", suggestions = "pageNumbers") page: Int?,
     ) {
-        val line = guard.requireLine(player, id) ?: return
-        view.sendPortals(player, line, page)
+        val line = guard.requireLine(sender, id) ?: return
+        view.sendPortals(sender, line, page)
     }
 
     @Command("rw|railway|rail line|l stops <lineId> [page]")
     @CommandDescription("List all stops in line")
     fun stops(
-        player: Player,
+        sender: CommandSender,
         @Argument(value = "lineId", suggestions = "lineIds") id: String,
         @Argument(value = "page", suggestions = "pageNumbers") page: Int?,
     ) {
-        val line = guard.requireLine(player, id) ?: return
-        view.sendStops(player, line, page)
+        val line = guard.requireLine(sender, id) ?: return
+        view.sendStops(sender, line, page)
     }
 
     @Command("rw|railway|rail line|l info <lineId>")
     @CommandDescription("Show line details")
-    fun info(player: Player, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
-        val line = guard.requireLine(player, id) ?: return
-        view.sendInfo(player, line)
+    fun info(sender: CommandSender, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
+        val line = guard.requireLine(sender, id) ?: return
+        view.sendInfo(sender, line)
     }
 
     @Command("rw|railway|rail line|l protect <lineId> <mode>")
@@ -427,7 +428,7 @@ class LineCommand(
     fun clearRoute(
         player: Player,
         @Argument(value = "lineId", suggestions = "lineIds") id: String,
-        @Argument("confirm") confirm: String?,
+        @Argument(value = "confirm", suggestions = "confirm") confirm: String?,
     ) {
         val line = guard.requireManageableLine(player, id) ?: return
         if (!guard.requireConfirmation(player, confirm, "/rail line clearroute $id confirm")) {
@@ -447,9 +448,9 @@ class LineCommand(
 
     @Command("rw|railway|rail line|l routeinfo <lineId>")
     @CommandDescription("Show recorded route point status for a line")
-    fun routeInfo(player: Player, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
-        val line = guard.requireLine(player, id) ?: return
-        view.sendRouteInfo(player, line)
+    fun routeInfo(sender: CommandSender, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
+        val line = guard.requireLine(sender, id) ?: return
+        view.sendRouteInfo(sender, line)
     }
 
     private fun parseToggle(mode: String): Boolean? =
@@ -705,9 +706,9 @@ class LineCommand(
 
     @Command("rw|railway|rail line|l priceinfo <lineId>")
     @CommandDescription("View pricing details and active discounts for a line")
-    fun priceInfo(player: Player, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
-        val line = guard.requireLine(player, id) ?: return
-        view.sendPriceInfo(player, line)
+    fun priceInfo(sender: CommandSender, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
+        val line = guard.requireLine(sender, id) ?: return
+        view.sendPriceInfo(sender, line)
     }
 
     @Command("rw|railway|rail line|l setstatus <lineId> <status>")
@@ -744,8 +745,7 @@ class LineCommand(
     ) {
         val line = guard.requireManageableLine(player, id) ?: return
         lineManager.setLineHeadwaySeconds(id, maxOf(10, seconds))
-        lineManager.setLineServiceEnabled(id, true)
-        startOrUpdateService(line)
+        if (line.isServiceEnabled) startOrUpdateService(line)
         val args = LanguageManager.args()
         LanguageManager.put(args, "line_name", line.name)
         LanguageManager.put(args, "seconds", line.headwaySeconds.toString())
@@ -839,30 +839,30 @@ class LineCommand(
 
     @Command("rw|railway|rail line|l serviceinfo <lineId>")
     @CommandDescription("Show service configuration for a line")
-    fun serviceInfo(player: Player, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
-        val line = guard.requireLine(player, id) ?: return
+    fun serviceInfo(sender: CommandSender, @Argument(value = "lineId", suggestions = "lineIds") id: String) {
+        val line = guard.requireLine(sender, id) ?: return
         val language = plugin.languageManager
         val headerArgs = LanguageManager.args()
         LanguageManager.put(headerArgs, "line_name", line.name)
         LanguageManager.put(headerArgs, "line_id", line.id)
-        player.sendMessage(language.getMessage("line.serviceinfo.header", headerArgs))
-        player.sendMessage(
+        sender.sendMessage(language.getMessage("line.serviceinfo.header", headerArgs))
+        sender.sendMessage(
             language.getMessage(
                 if (line.isServiceEnabled) "line.serviceinfo.status_enabled" else "line.serviceinfo.status_disabled",
             ),
         )
-        sendServiceInfoValue(player, "line.serviceinfo.headway", "seconds", line.headwaySeconds)
-        sendServiceInfoValue(player, "line.serviceinfo.dwell", "ticks", line.dwellTicks)
-        sendServiceInfoValue(player, "line.serviceinfo.consist", "count", line.trainCars)
-        sendServiceInfoValue(player, "line.serviceinfo.control", "mode", effectiveControlModeLabel(line))
-        sendServiceInfoValue(player, "line.serviceinfo.entity", "entity", line.getEntityType().lowercase(Locale.ROOT))
-        sendServiceInfoValue(player, "line.serviceinfo.stops", "count", line.orderedStopIds.size)
+        sendServiceInfoValue(sender, "line.serviceinfo.headway", "seconds", line.headwaySeconds)
+        sendServiceInfoValue(sender, "line.serviceinfo.dwell", "ticks", line.dwellTicks)
+        sendServiceInfoValue(sender, "line.serviceinfo.consist", "count", line.trainCars)
+        sendServiceInfoValue(sender, "line.serviceinfo.control", "mode", effectiveControlModeLabel(line))
+        sendServiceInfoValue(sender, "line.serviceinfo.entity", "entity", line.getEntityType().lowercase(Locale.ROOT))
+        sendServiceInfoValue(sender, "line.serviceinfo.stops", "count", line.orderedStopIds.size)
         val direction = if (line.orderedStopIds.size >= 2) "bi-directional" else "N/A"
-        sendServiceInfoValue(player, "line.serviceinfo.direction", "mode", direction)
+        sendServiceInfoValue(sender, "line.serviceinfo.direction", "mode", direction)
     }
 
-    private fun sendServiceInfoValue(player: Player, message: String, key: String, value: Any) {
-        player.sendMessage(
+    private fun sendServiceInfoValue(sender: CommandSender, message: String, key: String, value: Any) {
+        sender.sendMessage(
             plugin.languageManager.getMessage(
                 message,
                 LanguageManager.put(LanguageManager.args(), key, value.toString()),

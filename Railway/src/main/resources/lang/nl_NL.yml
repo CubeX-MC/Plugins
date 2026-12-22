@@ -1,4 +1,4 @@
-lang-version: 2
+lang-version: 5
 # Railway plugin Nederlandse Taalbestand
 
 # Basisinformatie
@@ -6,16 +6,26 @@ plugin:
   enabled: "<green>Railway plugin ingeschakeld!"
   disabled: "<red>Railway plugin uitgeschakeld!"
   reload: "<green>Configuratie herladen voltooid."
+  reload_failed: "<red>Herladen afgebroken in fase <stage>. Zie het serverlogboek."
   no_permission: "<red>Je hebt geen toestemming om dit commando te gebruiken."
   players_only: "<red>Dit commando kan alleen door spelers worden gebruikt."
 
 # Commando gerelateerde berichten
 command:
+  guide:
+    unknown: "<red>Onbekend subcommando: <white><input>"
+    did_you_mean: "<gray>Bedoelde je: <yellow><command> <dark_gray>(klik om in te vullen)"
+    usage: "<red>Argumenten ontbreken of zijn ongeldig. Gebruik:"
+    click_hint: "<gray>Klik om <yellow><command> <gray>in te vullen"
+    page: "<gray>Pagina <page>/<pages> · <yellow>Klik voor meer <dark_gray>(<command>)"
+    invalid_number: "<red>Hier is een getal nodig: <white><input>"
+    failed: "<red>Het commando is mislukt. Zie het serverlogboek."
   # Hoofdcommando hulp
-  help_header: "<green>===== Metro Beheerder Commando Hulp ====="
+  help_header: "<green>===== Railway Beheerder Commando Hulp ====="
   help_line: "<green>Commando: <gold>/rw line <white>- Beheer metrolijnen (gebruik /rw line voor subcommando's)"
   help_stop: "<green>Commando: <gold>/rw stop <white>- Beheer stopgebieden (gebruik /rw stop voor subcommando's)"
   help_portal: "<green>Commando: <gold>/rw portal <white>- Beheer mijnkarportalen (gebruik /rw portal voor subcommando's)"
+  help_board: "<green>Command: <gold>/rw board <white>- Board the nearest stopped service train (fallback)"
   help_gui: "<green>Commando: <gold>/rw gui <white>- Open GUI-beheerpaneel"
   help_reload: "<green>Commando: <gold>/rw reload <white>- Herlaad configuratie"
   help_testendpoint: "<green>Commando: <gold>/rail testendpoint <white>- Test eindstation prompt weergave"
@@ -33,7 +43,7 @@ selection:
 
 # Lijn commando gerelateerd
 line:
-  help_header: "<green>===== Metro Lijnbeheer Commando's ====="
+  help_header: "<green>===== Railway Lijnbeheer Commando's ====="
 
   help_create: "<gold>/rail line create \\<line_id> \\<weergavenaam> <white>- Maak nieuwe lijn"
   help_delete: "<gold>/rail line delete \\<line_id> confirm <white>- Verwijder lijn"
@@ -245,7 +255,7 @@ line:
 
 # Portaal commando gerelateerd
 portal:
-  help_header: "<green>===== Metro Portaalbeheer Commando's ====="
+  help_header: "<green>===== Railway Portaalbeheer Commando's ====="
 
   help_create: "<gold>/rail portal create \\<portal_id> <white>- Maak een portaalingang op je positie of op de aangewezen rail"
   help_setdest: "<gold>/rail portal setdest \\<portal_id> <white>- Stel de portalbestemming in op je huidige positie en richting"
@@ -295,7 +305,7 @@ portal:
 
 # Stopgebied commando gerelateerd
 stop:
-  help_header: "<green>===== Metro Stopgebiedbeheer Commando's ====="
+  help_header: "<green>===== Railway Stopgebiedbeheer Commando's ====="
 
   help_create: "<gold>/rail stop create \\<stop_id> \\<weergavenaam> <white>- Maak nieuw stopgebied"
   help_delete: "<gold>/rail stop delete \\<stop_id> confirm <white>- Verwijder stopgebied"
@@ -404,6 +414,7 @@ stop:
   stop_not_found: "<red>Stopgebied niet gevonden: <stop_id>"
   stoppoint_not_set: "<red>Stopgebied <stop_name> heeft geen stoppunt ingesteld."
   tp_success: "<green>Teleportatie naar <stop_name> voltooid."
+  tp_no_point: "<red>Halte <stop_name> heeft nog geen stoppunt, teleporteren is niet mogelijk."
   
   # Aangepaste Title gerelateerd
   title_type_invalid: "<red>Ongeldige title type: <title_type>"
@@ -467,7 +478,7 @@ ownership:
 # GUI
 gui:
   main_menu:
-    title: "Metro Beheer"
+    title: "Railway Beheer"
     line_manage: "<aqua>Lijnen Beheren"
     line_manage_lore1: "<gray>Klik om alle lijnen te bekijken"
     line_manage_lore2: "<gray>Lijnen en halte volgorde beheren"
@@ -553,6 +564,9 @@ gui:
     clear_route: "<red>Opgenomen routepunten voor <target> wissen?"
 
   line_settings:
+    service_toggle_lore: "<green>Klik om de dienst te starten/stoppen. Stoppen beëindigt actieve reizen."
+    service_edit_lore: "<gray>Klik om te wijzigen. Een uitgeschakelde lijn blijft uitgeschakeld."
+    service_mode_lore: "<gray>Klik om naar <mode> te wisselen."
     title: "<dark_gray>Lijninstellingen: "
     record_start: "<green>Route-opname Starten"
     record_start_lore: "<gray>Routepunten opnemen vanaf de volgende Metro-rit"
@@ -615,6 +629,8 @@ interact:
   stop_no_point: "<red>Dit stopgebied heeft nog geen stoppunt ingesteld, kan niet instappen."
   terminal_stop: "<red>Eindstation kan niet vertrekken, ga naar startstation om in te stappen."
   no_permission: "<red>You don't have permission to ride Metro trains."
+  fallback_no_train: "<red>No stopped service train is within 16 blocks. Wait for the train, then retry or use /rw board."
+  fallback_failed: "<red>Boarding failed because the train moved or is no longer boardable. Please retry."
   
 # Voertuig gerelateerd
 vehicle:
@@ -623,6 +639,7 @@ vehicle:
   passenger_exit: "<gold>Speler is uitgestapt, vertrekt niet automatisch" 
 
 chat:
+  enter_service_value: "<green>Voer een geheel getal in: interval >= 10 seconden, halte >= 20 ticks, wagons 1–32. Typ cancel om te annuleren."
   enter_new_name: "<green>Voer een nieuwe naam in. Typ 'cancel' om te annuleren."
   enter_new_speed: "<green>Voer een nieuwe snelheid in. Typ 'cancel' om te annuleren."
   enter_new_price: "<green>Voer een nieuwe ticketprijs in. Typ 'cancel' om te annuleren."

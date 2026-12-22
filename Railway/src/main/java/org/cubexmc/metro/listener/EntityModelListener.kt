@@ -19,6 +19,7 @@ import org.cubexmc.metro.manager.LanguageManager
 /** Handles player interaction with visual train entities in entity-model mode. */
 class EntityModelListener(private val plugin: Metro) : Listener {
     private val language = plugin.languageManager
+    private val boarding = org.cubexmc.metro.service.ServiceBoarding(plugin)
 
     @EventHandler(priority = EventPriority.NORMAL)
     fun onPlayerInteractEntity(event: PlayerInteractEntityEvent) {
@@ -34,36 +35,7 @@ class EntityModelListener(private val plugin: Metro) : Listener {
 
         val train = plugin.lineServiceManager?.getTrainByMinecart(cart.uniqueId) ?: return
         if (train.isPassenger(player)) return
-        if (train.isMoving) {
-            player.sendMessage(language.getMessage("passenger.cannot_board_moving"))
-            return
-        }
-
-        val line = train.line
-        if (plugin.config.getBoolean("economy.enabled", true) && line != null) {
-            val ticketPrice = line.ticketPrice
-            if (ticketPrice > 0) {
-                val vault = plugin.vaultIntegration
-                if (vault != null && vault.isEnabled()) {
-                    if (!vault.has(player, ticketPrice)) {
-                        player.sendMessage(
-                            language.getMessage(
-                                "economy.insufficient_funds",
-                                LanguageManager.put(LanguageManager.args(), "price", vault.format(ticketPrice)),
-                            ),
-                        )
-                        return
-                    }
-                    vault.withdraw(player, ticketPrice)
-                    player.sendMessage(
-                        language.getMessage(
-                            "economy.paid_boarding",
-                            LanguageManager.put(LanguageManager.args(), "price", vault.format(ticketPrice)),
-                        ),
-                    )
-                }
-            }
-        }
+        if (!boarding.canBoard(train, player)) return
 
         if (controller.isMultiPassenger()) {
             if (!clicked.addPassenger(player)) return
@@ -75,20 +47,9 @@ class EntityModelListener(private val plugin: Metro) : Listener {
             if (!clicked.addPassenger(player)) return
         }
 
-        train.addPassenger(player, cart)
-        if (line != null) {
-            val colorized = ChatColor.translateAlternateColorCodes('&', line.color)
-            player.sendMessage(
-                language.getMessage(
-                    "passenger.boarded",
-                    LanguageManager.put(
-                        LanguageManager.put(LanguageManager.args(), "color_code", colorized),
-                        "line_name",
-                        line.name,
-                    ),
-                ),
-            )
-        }
+        // Fare/registry mutations are owned by the train thread; the mount was confirmed
+        // synchronously above on this (player/entity) thread.
+        boarding.commitDeferred(train, player, cart, clicked)
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
@@ -99,7 +60,9 @@ class EntityModelListener(private val plugin: Metro) : Listener {
         if (!controller.isModelEntity(dismounted.uniqueId)) return
 
         val cart = controller.getCartByModelEntity(dismounted.uniqueId) ?: return
-        plugin.lineServiceManager?.getTrainByMinecart(cart.uniqueId)?.removePassenger(player)
+        val train = plugin.lineServiceManager?.getTrainByMinecart(cart.uniqueId)
+        if (train?.isRelocating == true) return
+        train?.runOnTrainThread(Runnable { train.removePassenger(player) })
         plugin.scoreboardManager?.clearPlayerDisplay(player)
     }
 

@@ -83,13 +83,13 @@ internal class KinematicTrailBuffer {
         }
 
         val lead = cars[0]
-        if (lead == null || lead.isDead) {
+        if (lead == null || lead.motionDead) {
             return
         }
 
-        var leadProjected = RailPathUtil.project(lead.location)
+        var leadProjected = RailPathUtil.project(lead.motionLocation)
         if (leadProjected == null) {
-            leadProjected = lead.location
+            leadProjected = lead.motionLocation
         }
 
         val points = ArrayList<TrailPoint>()
@@ -110,13 +110,13 @@ internal class KinematicTrailBuffer {
         val fallbackVelocity = leadVelocity.clone()
         for (index in 1 until cars.size) {
             val car = cars[index]
-            if (car == null || car.isDead) {
+            if (car == null || car.motionDead) {
                 continue
             }
 
-            var projected = RailPathUtil.project(car.location)
+            var projected = RailPathUtil.project(car.motionLocation)
             if (projected == null) {
-                projected = car.location
+                projected = car.motionLocation
             }
 
             val gap = projected.distance(previousLocation)
@@ -142,6 +142,31 @@ internal class KinematicTrailBuffer {
         for (index in points.size - 1 downTo 0) {
             trail.addFirst(points[index])
         }
+    }
+
+    /** Build the initial history from connected geometry, including every bend. */
+    fun seedConnectedConsist(cars: List<Minecart>, leadVelocity: Vector, spacing: Double): Boolean {
+        clear()
+        if (cars.isEmpty() || cars.any { it.motionDead }) return false
+        val lead = cars.first().motionLocation
+        if (cars.size == 1) {
+            addPoint(lead.x, lead.y, lead.z, leadVelocity.x, leadVelocity.y, leadVelocity.z)
+            return true
+        }
+        val backward = leadVelocity.clone().multiply(-1)
+        if (backward.lengthSquared() < 1e-8) return false
+        val maximum = (cars.size - 1) * max(0.1, spacing) * 2 + 4.0
+        var tailDistance = 0.0
+        for (car in cars.drop(1)) {
+            val distance = ConnectedRailPath.distance(lead, car.motionLocation, backward, maximum) ?: return false
+            if (distance <= tailDistance) return false
+            tailDistance = distance
+        }
+        val path = ConnectedRailPath.walk(lead, backward, tailDistance)
+        if (!path.complete) return false
+        for (point in path.points.asReversed())
+            addPoint(point.x, point.y, point.z, leadVelocity.x, leadVelocity.y, leadVelocity.z)
+        return true
     }
 
     fun sampleState(distanceBehind: Double, world: World?, fallbackDirection: Vector?): TrailSample? {
@@ -174,7 +199,7 @@ internal class KinematicTrailBuffer {
 
         val head = trail.peekFirst()
         val targetDistance = head.cumulativeDistance - distanceBehind
-        if (targetDistance < 0) {
+        if (targetDistance < trail.peekLast().cumulativeDistance) {
             return trail.peekLast()
         }
 

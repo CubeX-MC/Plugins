@@ -39,8 +39,9 @@ if (api == null) {
   are advanced and unstable.
 - `getLine()`, `getStop()`, `getPortal()`, and list query methods return live
   model objects. Use snapshot methods for read-only integration data.
-- Methods touching Bukkit `Player`, `Location`, worlds, or entities should be
-  called from the correct server thread or Folia region context.
+- Methods touching Bukkit `Player`, `Location`, worlds, or entities must be
+  called from the Bukkit/Paper server thread. This repair candidate rejects Folia;
+  an available scheduler adapter does not establish regional ownership.
 
 ## Lifecycle
 
@@ -208,7 +209,20 @@ portal id, owner, and admins.
 
 | Method | Description |
 | :-- | :-- |
-| `TicketService.TicketCheck checkCanBoard(Player player, String lineId)` | Checks whether a player can board a line and returns the price/check status. |
+| `TicketService.TicketCheck checkCanBoard(Player player, String lineId)` | Checks line/fare eligibility and returns the price/check status; does not reserve a seat, confirm a mount, or charge. |
+
+Actual service boarding also validates `railway.use`, service state, station,
+terminal status and the successful mount through `ServiceBoarding`. Payment runs
+after confirmation. A `TicketTransaction` is one-shot, including failed/unknown
+results; creating another transaction does not bypass a persisted unresolved
+payment for that payer. See [fare reconciliation](fare-reconciliation.md).
+
+Service journeys freeze the fare rule/owner/boarding-time period, accumulate
+actual distance and completed sections, and charge only the unpaid increment.
+`calculatePrice` remains a pricing query and does not settle a ride. Journey,
+physics, chunk-ticket and portal classes are internal runtime implementation,
+not stable cross-plugin contracts. Embedded consumers must retain the repository's
+provider-classloader/reflection boundary rather than shading Railway API types.
 
 For missing lines, Railway returns an insufficient-funds check with price `0`.
 

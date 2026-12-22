@@ -14,6 +14,9 @@ class LineSettingsController(private val plugin: Metro) {
 
     private val lineService = LineCommandService(plugin.lineManager)
     private val permissionGuard = GuiPermissionGuard(plugin)
+    private val serviceCommands by lazy {
+        org.cubexmc.metro.command.newcmd.LineCommand(plugin, plugin.lineManager, plugin.stopManager)
+    }
 
     fun handleClick(player: Player, holder: GuiHolder, slot: Int) {
         val lineId = holder.getData<String>("lineId")
@@ -25,6 +28,33 @@ class LineSettingsController(private val plugin: Metro) {
 
         val previousView = holder.getPreviousView()
         when (slot) {
+            GuiSlots.LINE_SETTINGS_SERVICE -> {
+                if (!permissionGuard.requireManageLine(player, line)) return
+                if (line.isServiceEnabled) serviceCommands.disableService(player, line.id)
+                else serviceCommands.enableService(player, line.id)
+                plugin.guiManager.openLineSettings(player, lineId, previousView)
+            }
+            GuiSlots.LINE_SETTINGS_MODE -> {
+                if (!permissionGuard.requireManageLine(player, line)) return
+                val modes = listOf(null, org.cubexmc.metro.control.TrainControlMode.REACTIVE,
+                    org.cubexmc.metro.control.TrainControlMode.KINEMATIC, org.cubexmc.metro.control.TrainControlMode.LEASHED)
+                val next = modes[(modes.indexOf(line.controlMode) + 1) % modes.size]?.name?.lowercase() ?: "default"
+                serviceCommands.setControlMode(player, line.id, next)
+                plugin.guiManager.openLineSettings(player, lineId, previousView)
+            }
+            GuiSlots.LINE_SETTINGS_HEADWAY, GuiSlots.LINE_SETTINGS_DWELL, GuiSlots.LINE_SETTINGS_CARS -> {
+                if (!permissionGuard.requireManageLine(player, line)) return
+                requestInput(player, "chat.enter_service_value", line.id, previousView) { input ->
+                    val value = input.toIntOrNull()
+                    if (value == null) player.sendMessage(plugin.languageManager.getMessage("stop.setpoint_yaw_invalid"))
+                    else when (slot) {
+                        GuiSlots.LINE_SETTINGS_HEADWAY -> serviceCommands.setHeadway(player, line.id, value)
+                        GuiSlots.LINE_SETTINGS_DWELL -> serviceCommands.setDwell(player, line.id, value)
+                        else -> serviceCommands.setCarts(player, line.id, value)
+                    }
+                    plugin.guiManager.openLineSettings(player, lineId, previousView)
+                }
+            }
             GuiSlots.LINE_SETTINGS_ROUTE_RECORDING -> {
                 if (!permissionGuard.requireManageLine(player, line)) {
                     player.closeInventory()

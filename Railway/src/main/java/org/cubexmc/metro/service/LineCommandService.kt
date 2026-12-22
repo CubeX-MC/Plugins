@@ -200,7 +200,7 @@ class LineCommandService(lineManager: LineManager?) {
         }
 
         val pricingMode = try {
-            PriceRule.PricingMode.valueOf(mode.uppercase(Locale.getDefault()))
+            PriceRule.PricingMode.valueOf(mode.uppercase(Locale.ROOT))
         } catch (exception: IllegalArgumentException) {
             return WriteStatus.INVALID_VALUE
         }

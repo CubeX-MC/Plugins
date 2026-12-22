@@ -1,11 +1,14 @@
 package org.cubexmc.metro.train
 
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import org.bukkit.entity.HumanEntity
 import org.bukkit.entity.Minecart
 
 internal class TrainPassengerRegistry {
-    private val passengers = HashMap<UUID, PassengerRecord>()
+    // Read by LineServiceManager.getTrainByPassenger from event threads while the train
+    // thread mutates it during boarding, reconciliation and cleanup.
+    private val passengers = ConcurrentHashMap<UUID, PassengerRecord>()
 
     fun add(player: HumanEntity?, cart: Minecart?): Boolean {
         if (player != null) {
@@ -39,6 +42,7 @@ internal class TrainPassengerRegistry {
     }
 
     fun snapshotPassengerIds(): Set<UUID> = HashSet(passengers.keys)
+    fun snapshotPassengers(): List<HumanEntity> = passengers.values.map { it.player }
 
     fun clear() {
         passengers.clear()

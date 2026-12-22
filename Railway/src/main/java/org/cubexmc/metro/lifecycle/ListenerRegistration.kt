@@ -5,6 +5,7 @@ import org.cubexmc.metro.Metro
 import org.cubexmc.metro.gui.GuiListener
 import org.cubexmc.metro.listener.PlayerInteractListener
 import org.cubexmc.metro.listener.PlayerMoveListener
+import org.cubexmc.metro.listener.PlayerPositionListener
 import org.cubexmc.metro.listener.VehicleListener
 import org.cubexmc.metro.manager.RailProtectionManager
 import org.cubexmc.metro.train.TrainDisplayController
@@ -20,12 +21,14 @@ class ListenerRegistration(
         val playerInteractListener = PlayerInteractListener(plugin)
         val vehicleListener = VehicleListener(plugin)
         val playerMoveListener = PlayerMoveListener(plugin)
+        val playerPositionListener = PlayerPositionListener(plugin)
         val guiListener = GuiListener(plugin)
         val trainDisplayController = TrainDisplayController(plugin)
 
         Bukkit.getPluginManager().registerEvents(playerInteractListener, plugin)
         Bukkit.getPluginManager().registerEvents(vehicleListener, plugin)
         Bukkit.getPluginManager().registerEvents(playerMoveListener, plugin)
+        Bukkit.getPluginManager().registerEvents(playerPositionListener, plugin)
         Bukkit.getPluginManager().registerEvents(guiListener, plugin)
         Bukkit.getPluginManager().registerEvents(trainDisplayController, plugin)
         Bukkit.getPluginManager().registerEvents(railProtectionManager, plugin)

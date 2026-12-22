@@ -42,6 +42,6 @@ internal object KinematicLeadSpeedPlanner {
             targetSpeed = minSpeedAhead
         }
 
-        return max(0.05, targetSpeed)
+        return min(max(0.0, baseSpeed), max(0.0, targetSpeed))
     }
 }

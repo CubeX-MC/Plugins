@@ -75,7 +75,7 @@ class TrainInstanceTest {
 
         train.finishImmediately();
 
-        verify(sections).leave("alpha->beta");
+        verify(sections).leave("alpha->beta", train.getId());
         assertNull(train.getNavigator().getSectionKey());
         assertTrue(train.isFinished());
     }

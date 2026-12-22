@@ -71,11 +71,10 @@ internal object KinematicLeadMotionPlanner {
             return lookaheadTypes
         }
 
-        val ahead = currentLocation.clone()
-        val lookaheadStep = railDirection.clone()
         for (index in 1..lookaheadBlocks) {
-            ahead.add(lookaheadStep)
-            lookaheadTypes.add(LocationUtil.getRailType(ahead))
+            val path = ConnectedRailPath.walk(currentLocation, railDirection, index.toDouble())
+            if (!path.complete) break
+            lookaheadTypes.add(LocationUtil.getRailType(path.location))
         }
         return lookaheadTypes
     }

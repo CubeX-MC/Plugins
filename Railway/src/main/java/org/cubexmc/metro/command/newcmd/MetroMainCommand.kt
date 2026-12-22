@@ -4,6 +4,8 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.cubexmc.metro.Metro
 import org.cubexmc.metro.util.OwnershipUtil
+import org.incendo.cloud.annotation.specifier.Greedy
+import org.incendo.cloud.annotations.Argument
 import org.incendo.cloud.annotations.Command
 import org.incendo.cloud.annotations.CommandDescription
 import org.incendo.cloud.annotations.Permission
@@ -11,6 +13,8 @@ import org.incendo.cloud.annotations.Permission
 class MetroMainCommand(
     private val plugin: Metro,
 ) {
+
+    private val help = MetroCommandHelp(plugin)
 
     @Command("rw|railway|rail")
     @CommandDescription("Railway Main Command")
@@ -21,13 +25,20 @@ class MetroMainCommand(
     @Command("rw|railway|rail help")
     @CommandDescription("Show Metro Help Menu")
     fun help(sender: CommandSender) {
-        val lang = plugin.languageManager
-        sender.sendMessage(lang.getMessage("command.help_header"))
-        sender.sendMessage(lang.getMessage("command.help_gui"))
-        sender.sendMessage(lang.getMessage("command.help_reload"))
-        sender.sendMessage(lang.getMessage("command.help_line"))
-        sender.sendMessage(lang.getMessage("command.help_stop"))
-        sender.sendMessage(lang.getMessage("command.help_portal"))
+        help.sendHelp(sender, emptyList())
+    }
+
+    @Command("rw|railway|rail help <topic>")
+    @CommandDescription("Show Help For One Command")
+    fun helpTopic(sender: CommandSender, @Greedy @Argument(value = "topic", suggestions = "helpTopics") topic: String) {
+        help.sendHelp(sender, topic.split(' ').filter(String::isNotEmpty))
+    }
+
+    @Command("rw|railway|rail board")
+    @CommandDescription("Board the nearest stopped service train (fallback for region-boundary clicks)")
+    @Permission("railway.use")
+    fun board(player: Player) {
+        plugin.boardingFallback.request(player)
     }
 
     @Command("rw|railway|rail gui")
@@ -46,10 +57,24 @@ class MetroMainCommand(
             return
         }
 
+        if (plugin.isFoliaRuntime()) {
+            // Folia has no single server thread: services are quiesced on their train
+            // threads and the report is delivered when the chain finishes.
+            plugin.reloadRailwayAsync { report ->
+                if (!report.ok()) {
+                    val stage = report.failures().first().stage()
+                    sender.sendMessage(plugin.languageManager.getMessage("plugin.reload_failed", mapOf("stage" to stage)))
+                    return@reloadRailwayAsync
+                }
+                sender.sendMessage(plugin.languageManager.getMessage("plugin.reload"))
+            }
+            return
+        }
+
         val report = plugin.reloadRailway()
         if (!report.ok()) {
             val stage = report.failures().first().stage()
-            sender.sendMessage("§cRailway reload aborted at stage '$stage'; see the console for details.")
+            sender.sendMessage(plugin.languageManager.getMessage("plugin.reload_failed", mapOf("stage" to stage)))
             return
         }
 

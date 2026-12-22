@@ -48,6 +48,9 @@ import org.cubexmc.metro.train.TrainDisplayController
 import org.cubexmc.metro.train.TrainMovementTask
 import org.cubexmc.metro.update.DataFileUpdater
 import org.cubexmc.metro.update.MetroMigrations
+import org.cubexmc.metro.runtime.FoliaStartupGate
+import org.cubexmc.metro.runtime.PlayerPositionCache
+import org.cubexmc.metro.runtime.ServiceRuntime
 import org.cubexmc.metro.util.MetroConstants
 import org.cubexmc.metro.util.SchedulerUtil
 import org.cubexmc.metro.util.VersionUtil
@@ -55,9 +58,26 @@ import org.cubexmc.scheduler.CubexScheduler
 import org.incendo.cloud.annotations.AnnotationParser
 import java.io.File
 
-class Metro : CubexPlugin() {
+/**
+ * Railway plugin entry point.
+ *
+ * Open (and with a protected Folia gate) so a test-only lifecycle probe under
+ * `Railway/build/` can exercise the real enable/reload/disable path on Folia without
+ * shipping test code in the release jar. The release descriptor stays
+ * `folia-supported: false` until PLAN RW-R01 passes its runtime matrix.
+ */
+open class Metro : CubexPlugin() {
 
     internal val taskScheduler: CubexScheduler by lazy { CubexScheduler.create(this) }
+
+    /**
+     * Thread-ownership boundary for the service runtime. Kept lazy so the synchronous
+     * unit-test runtime can be used without a Bukkit server.
+     */
+    internal val serviceRuntime: ServiceRuntime by lazy { ServiceRuntime.of(this) }
+
+    /** Player positions captured on their own region threads; used by the Folia demand path. */
+    internal val playerPositionCache = PlayerPositionCache()
 
     lateinit var lineManager: LineManager
         private set
@@ -124,6 +144,12 @@ class Metro : CubexPlugin() {
 
     lateinit var ticketService: TicketService
         private set
+    lateinit var serviceBoarding: org.cubexmc.metro.service.ServiceBoarding
+        private set
+    lateinit var boardingFallback: org.cubexmc.metro.service.BoardingFallback
+        private set
+    var journeyStore: org.cubexmc.metro.service.JourneyStore? = null
+        private set
 
     lateinit var priceService: PriceService
         private set
@@ -151,8 +177,19 @@ class Metro : CubexPlugin() {
      */
     fun isConfigFacadeReady(): Boolean = ::configFacade.isInitialized
 
+    /**
+     * Startup gate for Folia.
+     *
+     * After RW-R01 the gate always allows startup (the release descriptor declares
+     * `folia-supported: true`). The hook is kept `protected open` as the single audited
+     * decision point and so build-only probes can override it if needed.
+     */
+    protected open fun foliaUnsupportedReason(): String? =
+        FoliaStartupGate.rejectionReason(VersionUtil.isFolia())
+
     @Throws(Exception::class)
     override fun enablePlugin() {
+        foliaUnsupportedReason()?.let { abortEnable(it) }
         // Terminables close in reverse bind order: this message is bound first so it is logged last.
         bindDisabledMessage()
 
@@ -176,13 +213,13 @@ class Metro : CubexPlugin() {
         MetroMigrations.ensureLanguageResources(this)
         MetroMigrations.migrateBundledLanguages(this)
         languageManager = LanguageManager(this)
-        saveCoordinator = SaveCoordinator(logger) { command -> SchedulerUtil.asyncRun(this, command, 0L) }
+        saveCoordinator = SaveCoordinator(logger) { command -> taskScheduler.runAsync(command) }
         // Bound before the stores, so it closes after them and waits for their last async writes.
         bind(Runnable { saveCoordinator.flushAll() })
 
         // 初始化管理器。数据 store 都是 Terminable，bind() 负责关服时存盘
         lineManager = bind(LineManager(this))
-        val protectionManager = RailProtectionManager(this)
+        val protectionManager = bind(RailProtectionManager(this))
         railProtectionManager = protectionManager
         protectionManager.rebuildAll()
         stopManager = bind(StopManager(this))
@@ -195,8 +232,6 @@ class Metro : CubexPlugin() {
         // Paper 上再补一条现代聊天事件监听(Spigot 上是空操作),两条链路都能接住。
         chatInputManager.registerModernChat()
 
-        lineServiceManager = LineServiceManager(this)
-
         // 初始化传送门管理器
         val portals = bind(PortalManager(this))
         portalManager = portals
@@ -207,13 +242,22 @@ class Metro : CubexPlugin() {
         // 初始化经济集成
         val economy = VaultIntegration(this)
         vaultIntegration = economy
+        economy.registerEventsIfAvailable()
         if (economy.isEnabled()) {
             logger.info("Vault economy integration enabled.")
         } else {
             logger.info("Vault economy not found or disabled.")
         }
         applyEconomyAccount()
-        ticketService = TicketService({ vaultIntegration }, { config.getBoolean("economy.enabled", true) })
+        val fareJournal = org.cubexmc.metro.service.FareJournal(File(dataFolder, "data/fare-journal.tsv"))
+        ticketService = TicketService({ vaultIntegration }, { config.getBoolean("economy.enabled", true) }, fareJournal)
+        serviceBoarding = org.cubexmc.metro.service.ServiceBoarding(this)
+        boardingFallback = org.cubexmc.metro.service.BoardingFallback(this)
+        val journeys = org.cubexmc.metro.service.JourneyStore(File(dataFolder, "data/journeys.yml"))
+        journeys.load()
+        val interrupted = journeys.recoverInterrupted(fareJournal)
+        journeyStore = bind(journeys)
+        if (interrupted > 0) logger.warning("Recovered $interrupted interrupted journey(s); outstanding fares require reconciliation")
 
         priceService = PriceService()
         lineStatusService = LineStatusService(this, lineManager)
@@ -231,7 +275,8 @@ class Metro : CubexPlugin() {
         scoreboardManager = ScoreboardManager(this)
         MetroConstants.initialize(this)
 
-        entityModelController = EntityModelController(this).also { it.reload() }
+        entityModelController = EntityModelController(this, serviceRuntime).also { it.reload() }
+        bind { entityModelController?.shutdown() }
 
         val commandRegistration =
             CommandRegistration(this, lineManager, stopManager, portals).register() ?: return
@@ -258,8 +303,18 @@ class Metro : CubexPlugin() {
         // 注册bstats
         Metrics(this, BSTATS_PLUGIN_ID)
 
-        travelTimeEstimator = TravelTimeEstimator(this)
-        travelTimeEstimator.load()
+        val estimator = TravelTimeEstimator(this)
+        estimator.load()
+        travelTimeEstimator = bind(estimator)
+
+        lineServiceManager = LineServiceManager(this, serviceRuntime)
+        bind { lineServiceManager.shutdown() }
+        val entityLifecycle = org.cubexmc.metro.listener.RailwayEntityLifecycleListener(this)
+        Bukkit.getPluginManager().registerEvents(entityLifecycle, this)
+        entityLifecycle.reclaimLoadedOnBukkit()
+        SchedulerUtil.ensureTickCounter(this)
+        lineServiceManager.start()
+        lineServiceManager.reclaimPersistedTrainLocations()
 
         val scheduledTasks = ScheduledTaskLifecycle(this, lineManager, stopManager, portals)
         scheduledTaskLifecycle = scheduledTasks
@@ -270,8 +325,6 @@ class Metro : CubexPlugin() {
         mapIntegrations.enable()
 
         MetroAPI.initialize(this)
-
-        SchedulerUtil.ensureTickCounter(this)
 
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             try {
@@ -287,6 +340,10 @@ class Metro : CubexPlugin() {
 
     override fun disablePlugin() {
         // 关闭动作全部经 bind() 注册：bindRuntimeShutdown() → 各 store → SaveCoordinator → 停用消息
+    }
+
+    fun saveTravelTimeEstimates() {
+        if (::travelTimeEstimator.isInitialized) travelTimeEstimator.save()
     }
 
     private fun bindDisabledMessage() {
@@ -431,6 +488,11 @@ class Metro : CubexPlugin() {
     fun isPlayerWithinStopRadius(stop: Stop?, radiusSquared: Double): Boolean {
         val base: Location = stop?.stopPointLocation ?: return false
         val world = base.world ?: return false
+        if (serviceRuntime.isFolia) {
+            // The global heartbeat must not iterate live players on Folia; use the
+            // region-thread snapshots maintained by PlayerPositionListener.
+            return playerPositionCache.isPlayerNear(stop, base, radiusSquared)
+        }
         for (player in Bukkit.getOnlinePlayers()) {
             if (player.world != world) continue
             val playerLocation = player.location
@@ -466,6 +528,7 @@ class Metro : CubexPlugin() {
      * @return `false` when a store still holds changes that could not be written.
      */
     fun flushPersistentData(): Boolean {
+        journeyStore?.flush()
         lineManager.forceSaveSync()
         stopManager.forceSaveSync()
         portalManager.forceSaveSync()
@@ -489,10 +552,42 @@ class Metro : CubexPlugin() {
      * Returns the report so the command can tell the operator which stage failed.
      */
     fun reloadRailway(): ReloadReport {
-        var flushed = true
+        val report = runReloadChain(startQuiesced = false)
+        logReloadReport(report)
+        return report
+    }
 
-        val report = ReloadChain.create()
-            .failurePolicy(ReloadFailurePolicy.ABORT)
+    /**
+     * Reload entry for Folia.
+     *
+     * The command may run on a player/region thread, so the whole operation is posted to the
+     * global region. Services are quiesced asynchronously on their train threads and the
+     * remaining chain (unchanged apart from the quiesce/rebuild split) then runs on the
+     * global thread. Paper delegates to the historical synchronous [reloadRailway].
+     */
+    fun reloadRailwayAsync(onComplete: (ReloadReport) -> Unit) {
+        if (!serviceRuntime.isFolia) {
+            onComplete(reloadRailway())
+            return
+        }
+        serviceRuntime.global(Runnable {
+            lineServiceManager.quiesceAsync {
+                val report = runReloadChain(startQuiesced = true)
+                logReloadReport(report)
+                onComplete(report)
+            }
+        })
+    }
+
+    fun isFoliaRuntime(): Boolean = serviceRuntime.isFolia
+
+    private fun runReloadChain(startQuiesced: Boolean): ReloadReport {
+        var flushed = true
+        val builder = ReloadChain.create().failurePolicy(ReloadFailurePolicy.ABORT)
+        if (!startQuiesced) {
+            builder.add("quiesce-services", Reloadable { lineServiceManager.quiesce() })
+        }
+        return builder
             .add("flush-data", Reloadable {
                 flushed = flushPersistentData()
                 if (!flushed) {
@@ -500,6 +595,7 @@ class Metro : CubexPlugin() {
                         "Reload: line/stop/portal changes could not be saved; " +
                             "keeping them in memory and skipping the data stages.",
                     )
+                    throw IllegalStateException("Persistent data flush failed; services remain stopped")
                 }
             })
             .add("default-files", Reloadable { ensureDefaultConfigs() })
@@ -512,6 +608,7 @@ class Metro : CubexPlugin() {
             .add("config", Reloadable {
                 reloadConfig()
                 configFacade.reload()
+                vaultIntegration?.refresh()
                 applyEconomyAccount()
             })
             .addIf("data-migrations", { flushed }, Reloadable { DataFileUpdater.migrateAll(this) })
@@ -520,18 +617,23 @@ class Metro : CubexPlugin() {
             .addIf("portals", { flushed }, portalManager)
             .add("rail-protection", Reloadable { railProtectionManager?.rebuildAll() })
             .add("language", languageManager)
-            .add("line-services", Reloadable { lineServiceManager.rebuildFromLines() })
+            .add("travel-time", travelTimeEstimator)
             .add("entity-models", Reloadable { entityModelController?.reload() })
             .add("map-integrations", Reloadable { refreshMapIntegrations() })
+            .add("line-services", Reloadable {
+                if (startQuiesced) lineServiceManager.rebuildFromLinesAfterQuiesce()
+                else lineServiceManager.rebuildFromLines()
+            })
             .run()
+    }
 
+    private fun logReloadReport(report: ReloadReport) {
         for (summary in report.failureSummaries()) {
             log().severe("Railway reload stage failed - $summary")
         }
         if (report.skipped().isNotEmpty()) {
             log().warn("Railway reload skipped stages: ${report.skipped().joinToString(", ")}")
         }
-        return report
     }
 
     // Railway service configuration. Kotlin properties retain the original Java getter names.

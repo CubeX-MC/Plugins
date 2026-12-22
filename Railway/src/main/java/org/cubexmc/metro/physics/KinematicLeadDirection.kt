@@ -36,11 +36,10 @@ internal object KinematicLeadDirection {
         }
 
         resolved.normalize()
-        if (currentSpeed < 0.2 && travelDirection != null && travelDirection.lengthSquared() > 1.0e-6 &&
-            resolved.dot(travelDirection) < 0.0
-        ) {
-            resolved.multiply(-1.0)
-        }
+        // Departure heading seeds lastLeadDirection in initialize(). It cannot
+        // orient later pieces after the route turns back toward its origin.
+        // Integrated carts also publish zero native velocity every frame, which
+        // does not mean they are stationary or need to restart in that heading.
 
         val isSlope = railType == LocationUtil.RailType.ASCENDING || railType == LocationUtil.RailType.DESCENDING
         val blendFactor = if (isSlope) 0.85 else 0.4

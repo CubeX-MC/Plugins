@@ -2,7 +2,7 @@ package org.cubexmc.metro.train
 
 internal object ArrivalHeuristics {
 
-    private const val THRESHOLD_BLOCKS = 2.0
+    private const val THRESHOLD_BLOCKS = 0.25
 
     @JvmStatic
     fun shouldArrive(distanceSquared: Double, speedBlocksPerTick: Double): Boolean {

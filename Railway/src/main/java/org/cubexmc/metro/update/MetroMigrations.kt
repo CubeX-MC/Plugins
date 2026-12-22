@@ -10,7 +10,7 @@ import org.cubexmc.metro.Metro
 object MetroMigrations {
 
     const val CONFIG_VERSION = 3
-    const val LANG_VERSION = 2
+    const val LANG_VERSION = 5
 
     @JvmField
     val BUNDLED_LANGUAGES: List<String> =
@@ -69,7 +69,10 @@ object MetroMigrations {
                 .missingVersion(1)
                 .targetVersion(LANG_VERSION)
                 .failurePolicy(MigrationFailurePolicy.ABORT)
-                .addStep(MetroLanguageModernizationStep(plugin)),
+                .addStep(MetroLanguageModernizationStep(plugin))
+                .addStep(RailwayServiceLanguageStep(plugin))
+                .addStep(RailwayBrandingLanguageStep())
+                .addStep(RailwayHelpHeaderLanguageStep()),
         )
     }
 

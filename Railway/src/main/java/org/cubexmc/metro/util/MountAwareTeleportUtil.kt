@@ -3,7 +3,7 @@ package org.cubexmc.metro.util
 import org.bukkit.Location
 import org.bukkit.entity.Minecart
 import org.bukkit.entity.Player
-import org.bukkit.plugin.Plugin
+import org.cubexmc.metro.Metro
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -17,7 +17,7 @@ object MountAwareTeleportUtil {
     private const val BEDROCK_REMOUNT_DELAY_TICKS = 8L
 
     @JvmStatic
-    fun teleportPlayer(plugin: Plugin?, player: Player?, destination: Location?): CompletableFuture<Boolean> {
+    fun teleportPlayer(plugin: Metro?, player: Player?, destination: Location?): CompletableFuture<Boolean> {
         if (plugin == null || player == null || destination == null || !player.isOnline) {
             return CompletableFuture.completedFuture(false)
         }
@@ -27,19 +27,17 @@ object MountAwareTeleportUtil {
 
         vehicle.removePassenger(player)
         val result = CompletableFuture<Boolean>()
-        SchedulerUtil.entityRun(
-            plugin,
+        plugin.taskScheduler.runAtEntityLater(
             player,
-            { SchedulerUtil.teleportEntity(player, destination).thenAccept { success -> result.complete(success) } },
+            Runnable { SchedulerUtil.teleportEntity(player, destination).thenAccept { success -> result.complete(success) } },
             mountedTeleportDelay(player),
-            -1L,
         )
         return result
     }
 
     @JvmStatic
     fun teleportAndMountPassenger(
-        plugin: Plugin?,
+        plugin: Metro?,
         passenger: Player?,
         destination: Location?,
         targetCart: Minecart?,
@@ -53,18 +51,16 @@ object MountAwareTeleportUtil {
         passenger.vehicle?.removePassenger(passenger)
 
         val result = CompletableFuture<Boolean>()
-        SchedulerUtil.entityRun(
-            plugin,
+        plugin.taskScheduler.runAtEntityLater(
             passenger,
-            { teleportThenMount(plugin, passenger, destination, targetCart, result) },
+            Runnable { teleportThenMount(plugin, passenger, destination, targetCart, result) },
             mountedTeleportDelay(passenger),
-            -1L,
         )
         return result
     }
 
     private fun teleportThenMount(
-        plugin: Plugin,
+        plugin: Metro,
         passenger: Player,
         destination: Location,
         targetCart: Minecart,
@@ -81,10 +77,9 @@ object MountAwareTeleportUtil {
                 return@thenAccept
             }
 
-            SchedulerUtil.regionRun(
-                plugin,
+            plugin.taskScheduler.runAtLocationLater(
                 destination,
-                {
+                Runnable {
                     if (!passenger.isOnline || !targetCart.isValid) {
                         result.complete(false)
                     } else {
@@ -92,7 +87,6 @@ object MountAwareTeleportUtil {
                     }
                 },
                 remountDelay(passenger),
-                -1L,
             )
         }
     }

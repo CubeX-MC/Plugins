@@ -111,6 +111,11 @@ internal object RailPathUtil {
         if (location == null) {
             return fallback?.clone() ?: Vector()
         }
+        RailGeometryFrame.current()?.let { frame ->
+            val path = frame.project(location, fallback ?: Vector(1, 0, 0))
+            return if (path.complete) Vector(path.direction.x, path.direction.y, path.direction.z)
+            else fallback?.clone() ?: Vector()
+        }
 
         var block = location.block
         var spec = resolve(block)
@@ -139,6 +144,11 @@ internal object RailPathUtil {
     fun project(location: Location?): Location? {
         if (location == null) {
             return null
+        }
+        RailGeometryFrame.current()?.let { frame ->
+            val path = frame.project(location)
+            return if (path.complete) Location(location.world, path.position.x, path.position.y, path.position.z)
+            else location.clone()
         }
 
         var block = location.block
@@ -169,6 +179,20 @@ internal object RailPathUtil {
         return CACHED_SPECS[rail.shape]
     }
 
+    fun pointsFor(block: Block): List<Vector>? = resolve(block)?.pointsFor(block)
+
+    fun pieceFor(shape: Rail.Shape, cell: RailCell, powered: Boolean = false): RailPiece {
+        val kind = when (shape) {
+            Rail.Shape.NORTH_SOUTH, Rail.Shape.EAST_WEST -> RailKind.STRAIGHT
+            Rail.Shape.NORTH_EAST, Rail.Shape.NORTH_WEST, Rail.Shape.SOUTH_EAST, Rail.Shape.SOUTH_WEST -> RailKind.CURVE
+            else -> RailKind.SLOPE
+        }
+        val points = requireNotNull(CACHED_SPECS[shape]).relativePoints.map {
+            RailPoint(cell.x + it[0], cell.y + it[1], cell.z + it[2])
+        }
+        return RailPiece(cell, points, kind, powered)
+    }
+
     private fun railData(block: Block?): Rail? {
         if (block == null) {
             return null
@@ -181,7 +205,11 @@ internal object RailPathUtil {
     private fun blockDataOrNull(block: Block): BlockData? = block.blockData
 
     /** Stateless path specification calculated from relative points and a block offset. */
-    class PathSpec internal constructor(private val relativePoints: Array<DoubleArray>) {
+    class PathSpec internal constructor(internal val relativePoints: Array<DoubleArray>) {
+
+        fun pointsFor(block: Block): List<Vector> = relativePoints.map {
+            Vector(block.x + it[0], block.y + it[1], block.z + it[2])
+        }
 
         fun bestSegmentDirection(location: Location, block: Block): Vector? {
             val locationX = location.x

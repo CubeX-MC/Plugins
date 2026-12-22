@@ -11,7 +11,7 @@ enum class OperationMode {
         @JvmStatic
         fun from(s: String?, def: OperationMode?): OperationMode? {
             if (s == null) return def
-            return when (s.trim().lowercase(Locale.getDefault())) {
+            return when (s.trim().lowercase(Locale.ROOT)) {
                 "local" -> LOCAL
                 "global" -> GLOBAL
                 else -> def

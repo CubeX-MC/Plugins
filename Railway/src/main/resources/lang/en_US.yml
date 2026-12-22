@@ -1,4 +1,4 @@
-lang-version: 2
+lang-version: 5
 # Railway plugin English Language File
 
 # Basic Information
@@ -6,16 +6,26 @@ plugin:
   enabled: "<green>Railway plugin enabled!"
   disabled: "<red>Railway plugin disabled!"
   reload: "<green>Configuration reloaded successfully."
+  reload_failed: "<red>Reload aborted at stage <stage>. See the server log."
   no_permission: "<red>You don't have permission to use this command."
   players_only: "<red>This command can only be used by players."
 
 # Command Related Messages
 command:
+  guide:
+    unknown: "<red>Unknown subcommand: <white><input>"
+    did_you_mean: "<gray>Did you mean: <yellow><command> <dark_gray>(click to fill in)"
+    usage: "<red>Missing or invalid arguments. Usage:"
+    click_hint: "<gray>Click to fill in <yellow><command>"
+    page: "<gray>Page <page>/<pages> · <yellow>Click for more <dark_gray>(<command>)"
+    invalid_number: "<red>A number is needed here: <white><input>"
+    failed: "<red>The command failed. See the server log for details."
   # Main command help
   help_header: "<green>===== Railway Admin Command Help ====="
   help_line: "<green>Command: <gold>/rw line <white>- Manage metro lines (use /rw line for subcommands)"
   help_stop: "<green>Command: <gold>/rw stop <white>- Manage stops (use /rw stop for subcommands)"
   help_portal: "<green>Command: <gold>/rw portal <white>- Manage minecart portals (use /rw portal for subcommands)"
+  help_board: "<green>Command: <gold>/rw board <white>- Board the nearest stopped service train (fallback for region-boundary clicks)"
   help_gui: "<green>Command: <gold>/rw gui <white>- Open GUI management panel"
   help_reload: "<green>Command: <gold>/rw reload <white>- Reload configuration"
   help_testendpoint: "<green>Command: <gold>/rail testendpoint <white>- Test terminal station prompt display"
@@ -33,7 +43,7 @@ selection:
 
 # Line Command Related
 line:
-  help_header: "<green>===== Metro Line Management Commands ====="
+  help_header: "<green>===== Railway Line Management Commands ====="
 
   help_create: "<gold>/rail line create \\<line_id> \\<display_name> <white>- Create new line"
   help_delete: "<gold>/rail line delete \\<line_id> confirm <white>- Delete line"
@@ -244,7 +254,7 @@ line:
 
 # Portal Command Related
 portal:
-  help_header: "<green>===== Metro Portal Management Commands ====="
+  help_header: "<green>===== Railway Portal Management Commands ====="
 
   help_create: "<gold>/rail portal create \\<portal_id> <white>- Create a portal entrance at your position or targeted rail"
   help_setdest: "<gold>/rail portal setdest \\<portal_id> <white>- Set the portal destination to your current position and direction"
@@ -294,7 +304,7 @@ portal:
 
 # Stop Command Related
 stop:
-  help_header: "<green>===== Metro Stop Management Commands ====="
+  help_header: "<green>===== Railway Stop Management Commands ====="
 
   help_create: "<gold>/rail stop create \\<stop_id> \\<display_name> <white>- Create new stop"
   help_delete: "<gold>/rail stop delete \\<stop_id> confirm <white>- Delete stop"
@@ -403,6 +413,7 @@ stop:
   stop_not_found: "<red>Stop not found: <stop_id>"
   stoppoint_not_set: "<red>Stop <stop_name> has no stopping point set."
   tp_success: "<green>Teleported to <stop_name>."
+  tp_no_point: "<red>Stop <stop_name> has no stop point yet, so you cannot teleport there."
   
   # Custom Title Related
   title_type_invalid: "<red>Invalid title type: <title_type>"
@@ -456,7 +467,7 @@ ownership:
 # GUI related
 gui:
   main_menu:
-    title: "Metro Management"
+    title: "Railway Management"
     line_manage: "<aqua>Line Management"
     line_manage_lore1: "<gray>Click to view all lines"
     line_manage_lore2: "<gray>Manage lines and stop order"
@@ -542,6 +553,9 @@ gui:
     clear_route: "<red>Clear recorded route points for <target>?"
 
   line_settings:
+    service_toggle_lore: "<green>Click to enable or stop service. Stopping ends active journeys."
+    service_edit_lore: "<gray>Click to edit. A disabled line stays disabled."
+    service_mode_lore: "<gray>Click to switch to <mode>."
     title: "<dark_gray>Line Settings: "
     record_start: "<green>Start Route Recording"
     record_start_lore: "<gray>Record route points from the next Metro ride"
@@ -614,6 +628,8 @@ interact:
   stop_no_point: "<red>This stop has no stopping point set, cannot board."
   terminal_stop: "<red>Cannot depart from terminal station, please go to starting station to board."
   no_permission: "<red>You don't have permission to ride Metro trains."
+  fallback_no_train: "<red>No stopped service train is within 16 blocks. Wait for the train to arrive, then click it again or use /rw board."
+  fallback_failed: "<red>Boarding failed because the train moved or is no longer boardable. Please retry."
   
 # Vehicle Related
 vehicle:
@@ -622,6 +638,7 @@ vehicle:
   passenger_exit: "<gold>Player has alighted, will not auto depart"
 
 chat:
+  enter_service_value: "<green>Enter an integer: headway >= 10 seconds, dwell >= 20 ticks, cars 1–32. Type cancel to cancel."
   enter_new_name: "<green>Please enter the new name. Type 'cancel' to cancel."
   enter_new_speed: "<green>Please enter the new speed. Type 'cancel' to cancel."
   enter_new_price: "<green>Please enter the new ticket price. Type 'cancel' to cancel."

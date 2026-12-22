@@ -1,4 +1,4 @@
-lang-version: 2
+lang-version: 5
 # Railway plugin Türkçe Dil Dosyası AdnanPSD tarafından çevrilmiştir
 
 # Temel Bilgiler
@@ -6,16 +6,26 @@ plugin:
   enabled: "<green>Metro eklentisi etkinleştirildi!"
   disabled: "<red>Metro eklentisi devre dışı bırakıldı!"
   reload: "<green>Yapılandırma başarıyla yeniden yüklendi."
+  reload_failed: "<red>Yeniden yükleme <stage> aşamasında durduruldu. Sunucu günlüğüne bakın."
   no_permission: "<red>Bu komutu kullanmak için izniniz yok."
   players_only: "<red>Bu komut sadece oyuncular tarafından kullanılabilir."
 
 # Komut Mesajları
 command:
+  guide:
+    unknown: "<red>Bilinmeyen alt komut: <white><input>"
+    did_you_mean: "<gray>Bunu mu demek istediniz: <yellow><command> <dark_gray>(yazmak için tıklayın)"
+    usage: "<red>Eksik veya geçersiz argüman. Kullanım:"
+    click_hint: "<gray>Yazmak için tıklayın: <yellow><command>"
+    page: "<gray>Sayfa <page>/<pages> · <yellow>Devamı için tıklayın <dark_gray>(<command>)"
+    invalid_number: "<red>Burada bir sayı gerekli: <white><input>"
+    failed: "<red>Komut başarısız oldu. Ayrıntılar için sunucu günlüğüne bakın."
   # Ana komut yardımı
-  help_header: "<green>===== Metro Admin Komut Yardımı ====="
+  help_header: "<green>===== Railway Admin Komut Yardımı ====="
   help_line: "<green>Komut: <gold>/rw line <white>- Metro hatlarını yönetin (alt komutlar için /rw line kullanın)"
   help_stop: "<green>Komut: <gold>/rw stop <white>- Durakları yönetin (alt komutlar için /rw stop kullanın)"
   help_portal: "<green>Komut: <gold>/rw portal <white>- Maden arabası portallarını yönetin (alt komutlar için /rw portal kullanın)"
+  help_board: "<green>Command: <gold>/rw board <white>- Board the nearest stopped service train (fallback)"
   help_gui: "<green>Komut: <gold>/rw gui <white>- Arayüz (GUI) yönetim panelini açın"
   help_reload: "<green>Komut: <gold>/rw reload <white>- Yapılandırmayı yeniden yükleyin"
   help_testendpoint: "<green>Komut: <gold>/rail testendpoint <white>- Son durak bildirim gösterimini test edin"
@@ -33,7 +43,7 @@ selection:
 
 # Hat Komutları
 line:
-  help_header: "<green>===== Metro Hat Yönetim Komutları ====="
+  help_header: "<green>===== Railway Hat Yönetim Komutları ====="
 
   help_create: "<gold>/rail line create \\<hat_id> \\<görünen_ad> <white>- Yeni hat oluştur"
   help_delete: "<gold>/rail line delete \\<hat_id> confirm <white>- Hattı sil"
@@ -245,7 +255,7 @@ line:
 
 # Portal Komutları
 portal:
-  help_header: "<green>===== Metro Portal Yönetim Komutları ====="
+  help_header: "<green>===== Railway Portal Yönetim Komutları ====="
 
   help_create: "<gold>/rail portal create \\<portal_id> <white>- Bulunduğunuz konumda veya hedeflenen rayda bir portal girişi oluşturun"
   help_setdest: "<gold>/rail portal setdest \\<portal_id> <white>- Portal hedefini mevcut konumunuza ve yönünüze ayarlayın"
@@ -295,7 +305,7 @@ portal:
 
 # Durak Komutları
 stop:
-  help_header: "<green>===== Metro Durak Yönetim Komutları ====="
+  help_header: "<green>===== Railway Durak Yönetim Komutları ====="
 
   help_create: "<gold>/rail stop create \\<durak_id> \\<görünen_ad> <white>- Yeni durak oluştur"
   help_delete: "<gold>/rail stop delete \\<durak_id> confirm <white>- Durağı sil"
@@ -404,6 +414,7 @@ stop:
   stop_not_found: "<red>Durak bulunamadı: <stop_id>"
   stoppoint_not_set: "<red><stop_name> durağı için durma noktası ayarlanmamış."
   tp_success: "<green><stop_name> durağına ışınlanıldı."
+  tp_no_point: "<red><stop_name> durağının henüz bir durma noktası yok, ışınlanılamaz."
 
   # Özel Başlık
   title_type_invalid: "<red>Geçersiz başlık türü: <title_type>"
@@ -457,7 +468,7 @@ ownership:
 # Arayüz (GUI)
 gui:
   main_menu:
-    title: "Metro Yönetimi"
+    title: "Railway Yönetimi"
     line_manage: "<aqua>Hat Yönetimi"
     line_manage_lore1: "<gray>Tüm hatları görmek için tıklayın"
     line_manage_lore2: "<gray>Hatları ve durak sırasını yönetin"
@@ -543,6 +554,9 @@ gui:
     clear_route: "<red><target> için kaydedilmiş rota noktalarını temizlemek istiyor musunuz?"
 
   line_settings:
+    service_toggle_lore: "<green>Seferi açmak/durdurmak için tıklayın. Durdurmak aktif yolculukları bitirir."
+    service_edit_lore: "<gray>Düzenlemek için tıklayın. Kapalı hat kapalı kalır."
+    service_mode_lore: "<gray><mode> moduna geçmek için tıklayın."
     title: "<dark_gray>Hat Ayarları: "
     record_start: "<green>Rota Kaydını Başlat"
     record_start_lore: "<gray>Bir sonraki Metro yolculuğundan rota noktalarını kaydet"
@@ -615,6 +629,8 @@ interact:
   stop_no_point: "<red>Bu durağın bir durma noktası ayarlanmamış, binilemez."
   terminal_stop: "<red>Son duraktan hareket edilemez, lütfen binmek için başlangıç durağına gidin."
   no_permission: "<red>You don't have permission to ride Metro trains."
+  fallback_no_train: "<red>No stopped service train is within 16 blocks. Wait for the train, then retry or use /rw board."
+  fallback_failed: "<red>Boarding failed because the train moved or is no longer boardable. Please retry."
 
 # Araç Mesajları
 vehicle:
@@ -623,6 +639,7 @@ vehicle:
   passenger_exit: "<gold>Oyuncu indi, otomatik kalkış yapılmayacak"
 
 chat:
+  enter_service_value: "<green>Tam sayı girin: sefer aralığı >= 10 saniye, duraklama >= 20 tick, vagon 1–32. İptal için cancel yazın."
   enter_new_name: "<green>Lütfen yeni adı girin. İptal etmek için 'cancel' yazın."
   enter_new_speed: "<green>Lütfen yeni hızı girin. İptal etmek için 'cancel' yazın."
   enter_new_price: "<green>Lütfen yeni bilet fiyatını girin. İptal etmek için 'cancel' yazın."

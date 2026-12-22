@@ -18,6 +18,7 @@ import org.bukkit.event.vehicle.VehicleEntityCollisionEvent
 import org.bukkit.event.vehicle.VehicleEnterEvent
 import org.bukkit.event.vehicle.VehicleExitEvent
 import org.bukkit.event.vehicle.VehicleMoveEvent
+import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.persistence.PersistentDataType
 import org.cubexmc.core.hasFlag
 import org.bukkit.util.Vector
@@ -38,6 +39,7 @@ import org.cubexmc.metro.util.SchedulerUtil
  */
 class VehicleListener(private val plugin: Metro) : Listener {
 
+
     private val currentStopKey = NamespacedKey(plugin, "current_stop_id")
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -46,48 +48,27 @@ class VehicleListener(private val plugin: Metro) : Listener {
         val player = event.entered as? Player ?: return
         val train = findServiceTrain(minecart) ?: return
         if (train.isPassenger(player)) return
-        if (!train.isWaiting) {
-            event.isCancelled = true
-            player.sendMessage(plugin.languageManager.getMessage("passenger.cannot_board_moving"))
-            return
-        }
+        if (!plugin.serviceBoarding.canBoard(train, player)) event.isCancelled = true
+    }
 
-        val line = train.line
-        val ticketCheck = plugin.ticketService.checkCanBoard(player, line)
-        if (!ticketCheck.canBoard()) {
-            event.isCancelled = true
-            sendTicketCheckFailure(player, ticketCheck)
-            return
-        }
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onServiceTrainMountConfirmed(event: VehicleEnterEvent) {
+        val cart = event.vehicle as? Minecart ?: return
+        val player = event.entered as? Player ?: return
+        val train = findServiceTrain(cart) ?: return
+        if (!train.isPassenger(player)) plugin.serviceBoarding.confirmMountLater(train, player, cart)
+    }
 
-        val transaction = plugin.ticketService.createTransaction(player, line)
-        val chargeStatus = plugin.ticketService.charge(transaction)
-        if (!isSuccessfulCharge(chargeStatus)) {
-            event.isCancelled = true
-            sendTicketChargeFailure(player, chargeStatus, transaction)
-            return
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onServicePassengerQuit(event: PlayerQuitEvent) {
+        val train = plugin.lineServiceManager.getTrainByPassenger(event.player) ?: return
+        val player = event.player
+        // Journey settlement and registry removal belong to the train's owning thread.
+        if (train.isFoliaRuntime()) {
+            train.runOnTrainThread(Runnable { train.removePassenger(player) })
+        } else {
+            train.removePassenger(player)
         }
-        if (chargeStatus == TicketService.TicketChargeStatus.CHARGED) {
-            player.sendMessage(
-                plugin.languageManager.getMessage(
-                    "economy.paid_boarding",
-                    LanguageManager.put(LanguageManager.args(), "price", plugin.ticketService.format(transaction.price)),
-                ),
-            )
-        }
-
-        train.addPassenger(player, minecart)
-        val colorized = ChatColor.translateAlternateColorCodes('&', line.color)
-        player.sendMessage(
-            plugin.languageManager.getMessage(
-                "passenger.boarded",
-                LanguageManager.put(
-                    LanguageManager.put(LanguageManager.args(), "color_code", colorized),
-                    "line_name",
-                    line.name,
-                ),
-            ),
-        )
     }
 
     /**
@@ -101,7 +82,12 @@ class VehicleListener(private val plugin: Metro) : Listener {
 
         val serviceTrain = findServiceTrain(minecart)
         if (serviceTrain != null) {
-            serviceTrain.removePassenger(player)
+            if (serviceTrain.isRelocating) return
+            if (serviceTrain.isFoliaRuntime()) {
+                serviceTrain.runOnTrainThread(Runnable { serviceTrain.removePassenger(player) })
+            } else {
+                serviceTrain.removePassenger(player)
+            }
             plugin.scoreboardManager?.clearPlayerDisplay(player)
             return
         }
@@ -121,16 +107,14 @@ class VehicleListener(private val plugin: Metro) : Listener {
                 1L
             }
 
-        SchedulerUtil.regionRun(
-            plugin,
+        plugin.taskScheduler.runAtLocationLater(
             location,
-            {
+            Runnable {
                 if (!minecart.isDead) {
                     minecart.remove()
                 }
             },
             despawnDelay,
-            -1L,
         )
     }
 
@@ -350,10 +334,24 @@ class VehicleListener(private val plugin: Metro) : Listener {
         isMetroMinecart(minecart) || findServiceTrain(minecart) != null
 
     private fun handleServiceTrainMove(train: TrainInstance, minecart: Minecart, to: Location) {
-        if (!train.isLead(minecart)) return
+        if (!train.isLead(minecart) || train.isRelocating || train.isFinished) return
         if (!LocationUtil.isOnRail(to)) {
             train.service.handleTrainDerail(train)
             return
+        }
+
+        if (train.isMoving && plugin.configFacade.isPortalsEnabled()) {
+            val trigger = plugin.configFacade.getPortalTriggerBlock()
+            if (to.block.type.name == trigger || to.block.getRelative(BlockFace.DOWN).type.name == trigger ||
+                to.block.getRelative(0, -2, 0).type.name == trigger) {
+                val portal = plugin.portalManager?.getPortalAt(to)
+                    ?: plugin.portalManager?.getPortalAt(to.clone().subtract(0.0, 1.0, 0.0))
+                if (portal != null && train.line.portalIds.contains(portal.id) &&
+                    SchedulerUtil.getCurrentTick() >= train.portalCooldownUntil) {
+                    org.cubexmc.metro.service.ServicePortalTransfer.request(train, portal, SchedulerUtil.getCurrentTick())
+                    return
+                }
+            }
         }
 
         val targetStopId = train.getTargetStopId() ?: return
@@ -365,7 +363,18 @@ class VehicleListener(private val plugin: Metro) : Listener {
             } else {
                 targetStop.isInStop(to)
             }
-        if (arrived) train.handleArrival(targetStop, SchedulerUtil.getCurrentTick())
+        if (arrived) {
+            val currentTick = SchedulerUtil.getCurrentTick()
+            // Arrival mutates navigator/journey/passenger state: route it to the train
+            // thread instead of running it on whichever region fired this move event.
+            if (train.isFoliaRuntime()) {
+                train.runOnTrainThread(Runnable {
+                    if (!train.isFinished) train.handleArrival(targetStop, currentTick)
+                })
+            } else {
+                train.handleArrival(targetStop, currentTick)
+            }
+        }
     }
 
     private fun findServiceTrain(minecart: Minecart?): TrainInstance? {

@@ -23,7 +23,6 @@ import org.cubexmc.metro.model.Portal
 import org.cubexmc.metro.train.TrainMovementTask
 import org.cubexmc.metro.util.MetroConstants
 import org.cubexmc.metro.util.MountAwareTeleportUtil
-import org.cubexmc.metro.util.SchedulerUtil
 
 /**
  * 管理矿车传送门的加载、保存、查询和传送逻辑。
@@ -272,8 +271,7 @@ class PortalManager(private val plugin: Metro) : Reloadable, Terminable {
         }
         val teleportDelay = plugin.configFacade.getPortalTeleportDelay()
 
-        SchedulerUtil.entityRun(
-            plugin,
+        plugin.taskScheduler.runAtEntityLater(
             sourceCart,
             Runnable {
                 if (sourceCart.isValid) {
@@ -281,11 +279,9 @@ class PortalManager(private val plugin: Metro) : Reloadable, Terminable {
                 }
             },
             teleportDelay.toLong(),
-            -1L,
         )
 
-        SchedulerUtil.regionRun(
-            plugin,
+        plugin.taskScheduler.runAtLocationLater(
             destination,
             Runnable {
                 val destinationWorld = worldOf(destination) ?: return@Runnable
@@ -304,8 +300,7 @@ class PortalManager(private val plugin: Metro) : Reloadable, Terminable {
                 if (passenger != null && passenger.isOnline) {
                     MountAwareTeleportUtil.teleportAndMountPassenger(plugin, passenger, destination, newCart)
                         .thenAccept { success ->
-                            SchedulerUtil.regionRun(
-                                plugin,
+                            plugin.taskScheduler.runAtLocationLater(
                                 destination,
                                 Runnable {
                                     if (!success) {
@@ -328,7 +323,6 @@ class PortalManager(private val plugin: Metro) : Reloadable, Terminable {
                                     }
                                 },
                                 2L,
-                                -1L,
                             )
                         }
                 } else {
@@ -341,7 +335,6 @@ class PortalManager(private val plugin: Metro) : Reloadable, Terminable {
                 playEffects(destination)
             },
             teleportDelay.toLong(),
-            -1L,
         )
 
         if (passenger != null && teleportDelay > 0) {
@@ -363,7 +356,7 @@ class PortalManager(private val plugin: Metro) : Reloadable, Terminable {
         cart.velocity = direction.multiply(plugin.configFacade.getCartSpeed())
     }
 
-    private fun playEffects(location: Location?) {
+    fun playEffects(location: Location?) {
         val world = worldOf(location)
         if (location == null || world == null) {
             return

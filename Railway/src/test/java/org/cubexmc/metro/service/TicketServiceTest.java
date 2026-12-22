@@ -191,6 +191,97 @@ class TicketServiceTest {
         return vault;
     }
 
+    @Test
+    void shouldRefundFailedOwnerPayoutAndNeverRetrySameTransaction() {
+        VaultIntegration vault = enabledVault();
+        Player player = player();
+        UUID playerId = UUID.randomUUID();
+        UUID owner = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(playerId);
+        when(vault.has(player, 7)).thenReturn(true);
+        when(vault.withdraw(player, 7)).thenReturn(true);
+        when(vault.deposit(owner, 7)).thenReturn(false);
+        when(vault.deposit(playerId, 7)).thenReturn(true);
+        FareJournal journal = new FareJournal();
+        TicketService service = new TicketService(() -> vault, () -> true, journal);
+        Line line = line(7);
+        line.setOwner(owner);
+        TicketService.TicketTransaction transaction = service.createTransaction(player, line);
+        assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.charge(transaction));
+        assertEquals("REFUNDED", journal.get(transaction.getOperationId()).getStage());
+        assertFalse(journal.hasUnresolved(playerId));
+        assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.charge(transaction));
+        verify(vault).withdraw(player, 7);
+        verify(vault).deposit(playerId, 7);
+    }
+
+    @Test
+    void shouldKeepUnknownDepositForReviewWithoutRefundOrSecondWithdrawal() {
+        VaultIntegration vault = enabledVault();
+        Player player = player();
+        UUID playerId = UUID.randomUUID();
+        UUID owner = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(playerId);
+        when(vault.has(player, 7)).thenReturn(true);
+        when(vault.withdraw(player, 7)).thenReturn(true);
+        when(vault.deposit(owner, 7)).thenThrow(new IllegalStateException("result unknown"));
+        FareJournal journal = new FareJournal();
+        TicketService service = new TicketService(() -> vault, () -> true, journal);
+        Line line = line(7);
+        line.setOwner(owner);
+        assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.chargePrice(player, line, 7));
+        assertTrue(journal.hasUnresolved(playerId));
+        assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.chargePrice(player, line, 7));
+        verify(vault).withdraw(player, 7);
+        verify(vault, never()).deposit(playerId, 7);
+    }
+
+    @Test
+    void shouldKeepThrowingWithdrawalForReviewWithoutTryingPayout() {
+        VaultIntegration vault = enabledVault();
+        Player player = player();
+        UUID playerId = UUID.randomUUID();
+        UUID owner = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(playerId);
+        when(vault.has(player, 7)).thenReturn(true);
+        when(vault.withdraw(player, 7)).thenThrow(new IllegalStateException("result unknown"));
+        FareJournal journal = new FareJournal();
+        TicketService service = new TicketService(() -> vault, () -> true, journal);
+        Line line = line(7); line.setOwner(owner);
+        assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.chargePrice(player, line, 7));
+        assertTrue(journal.hasUnresolved(playerId));
+        assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.chargePrice(player, line, 7));
+        verify(vault).withdraw(player, 7);
+        verify(vault, never()).deposit(owner, 7);
+        verify(vault, never()).deposit(playerId, 7);
+    }
+
+    @Test
+    void shouldBlockNewChargesWhenRefundIsDeclinedOrThrows() {
+        for (boolean throwing : new boolean[] {false, true}) {
+            VaultIntegration vault = enabledVault();
+            Player player = player();
+            UUID playerId = UUID.randomUUID();
+            UUID owner = UUID.randomUUID();
+            when(player.getUniqueId()).thenReturn(playerId);
+            when(vault.has(player, 7)).thenReturn(true);
+            when(vault.withdraw(player, 7)).thenReturn(true);
+            when(vault.deposit(owner, 7)).thenReturn(false);
+            if (throwing) when(vault.deposit(playerId, 7)).thenThrow(new IllegalStateException("result unknown"));
+            else when(vault.deposit(playerId, 7)).thenReturn(false);
+            FareJournal journal = new FareJournal();
+            TicketService service = new TicketService(() -> vault, () -> true, journal);
+            Line line = line(7); line.setOwner(owner);
+            TicketService.TicketTransaction transaction = service.createTransaction(player, line);
+            assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.charge(transaction));
+            assertEquals("REVIEW_REQUIRED", journal.get(transaction.getOperationId()).getStage());
+            assertTrue(journal.hasUnresolved(playerId));
+            assertEquals(TicketChargeStatus.TRANSACTION_FAILED, service.chargePrice(player, line, 7));
+            verify(vault).withdraw(player, 7);
+            verify(vault).deposit(playerId, 7);
+        }
+    }
+
     private Player player() {
         return mock(Player.class);
     }

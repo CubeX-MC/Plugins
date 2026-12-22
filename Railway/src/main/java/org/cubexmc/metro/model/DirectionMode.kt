@@ -15,7 +15,7 @@ enum class DirectionMode {
                 return def
             }
             return try {
-                valueOf(s.uppercase(Locale.getDefault()))
+                valueOf(s.uppercase(Locale.ROOT))
             } catch (_: IllegalArgumentException) {
                 def
             }

@@ -1,4 +1,4 @@
-lang-version: 2
+lang-version: 5
 # Metro 插件繁體中文語言檔案
 
 # 基本資訊
@@ -6,16 +6,26 @@ plugin:
   enabled: "<green>地鐵插件已啟用！"
   disabled: "<red>地鐵插件已禁用！"
   reload: "<green>設定檔重新載入完成。"
+  reload_failed: "<red>重新載入在 <stage> 階段中止，詳情請查看伺服器日誌。"
   no_permission: "<red>你沒有權限使用此指令。"
   players_only: "<red>此指令僅限玩家使用。"
 
 # 指令相關訊息
 command:
+  guide:
+    unknown: "<red>未知子指令: <white><input>"
+    did_you_mean: "<gray>你是不是想輸入: <yellow><command> <dark_gray>(點擊填入)"
+    usage: "<red>參數不完整或格式不對，正確用法："
+    click_hint: "<gray>點擊填入 <yellow><command>"
+    page: "<gray>第 <page>/<pages> 頁 · <yellow>點擊翻頁 <dark_gray>(<command>)"
+    invalid_number: "<red>這裡需要一個數字: <white><input>"
+    failed: "<red>指令執行出錯，詳情請查看伺服器日誌。"
   # 主指令幫助
-  help_header: "<green>===== Metro 管理員指令幫助 ====="
+  help_header: "<green>===== Railway 管理員指令幫助 ====="
   help_line: "<green>指令: <gold>/rw line <white>- 管理地鐵路線 (使用 /rw line 查看子指令)"
   help_stop: "<green>指令: <gold>/rw stop <white>- 管理停靠區 (使用 /rw stop 查看子指令)"
   help_portal: "<green>指令: <gold>/rw portal <white>- 管理礦車傳送門 (使用 /rw portal 查看子指令)"
+  help_board: "<green>Command: <gold>/rw board <white>- Board the nearest stopped service train (fallback)"
   help_gui: "<green>指令: <gold>/rw gui <white>- 開啟圖形管理介面"
   help_reload: "<green>指令: <gold>/rw reload <white>- 重新載入設定"
   help_testendpoint: "<green>指令: <gold>/rail testendpoint <white>- 測試終點站提示顯示"
@@ -33,7 +43,7 @@ selection:
 
 # 路線指令相關
 line:
-  help_header: "<green>===== Metro 路線管理指令 ====="
+  help_header: "<green>===== Railway 路線管理指令 ====="
 
   help_create: "<gold>/rail line create \\<路線ID> \\<顯示名稱> <white>- 建立新路線"
   help_delete: "<gold>/rail line delete \\<路線ID> confirm <white>- 刪除路線"
@@ -245,7 +255,7 @@ line:
 
 # 傳送門指令相關
 portal:
-  help_header: "<green>===== Metro 傳送門管理指令 ====="
+  help_header: "<green>===== Railway 傳送門管理指令 ====="
 
   help_create: "<gold>/rail portal create \\<portal_id> <white>- 在目前位置或視線中的鐵軌上建立傳送門入口"
   help_setdest: "<gold>/rail portal setdest \\<portal_id> <white>- 將目前位置與朝向設定為傳送門目標"
@@ -295,7 +305,7 @@ portal:
 
 # 停靠區指令相關
 stop:
-  help_header: "<green>===== Metro 停靠區管理指令 ====="
+  help_header: "<green>===== Railway 停靠區管理指令 ====="
 
   help_create: "<gold>/rail stop create \\<停靠區ID> \\<顯示名稱> <white>- 建立新停靠區"
   help_delete: "<gold>/rail stop delete \\<停靠區ID> confirm <white>- 刪除停靠區"
@@ -404,6 +414,7 @@ stop:
   stop_not_found: "<red>未找到停靠區: <stop_id>"
   stoppoint_not_set: "<red>停靠區 <stop_name> 未設定停靠點。"
   tp_success: "<green>已傳送至 <stop_name>。"
+  tp_no_point: "<red>停靠區 <stop_name> 尚未設定停靠點，無法傳送。"
   
   # 自訂標題相關
   title_type_invalid: "<red>無效的標題類型: <title_type>"
@@ -482,6 +493,8 @@ interact:
   stop_no_point: "<red>該停靠區尚未設定停靠點，無法上車。"
   terminal_stop: "<red>終點站無法發車，請前往起點站乘車。"
   no_permission: "<red>你沒有權限搭乘 Metro 列車。"
+  fallback_no_train: "<red>No stopped service train is within 16 blocks. Wait for the train, then retry or use /rw board."
+  fallback_failed: "<red>Boarding failed because the train moved or is no longer boardable. Please retry."
   
 # 車輛相關
 vehicle:
@@ -496,7 +509,7 @@ ownership:
 # GUI 相關
 gui:
   main_menu:
-    title: "Metro 管理"
+    title: "Railway 管理"
     line_manage: "<aqua>路線管理"
     line_manage_lore1: "<gray>點擊查看所有路線"
     line_manage_lore2: "<gray>管理路線和站點順序"
@@ -581,6 +594,9 @@ gui:
     remove_stop_from_line: "<red>從此路線移除站點 <target>？"
     clear_route: "<red>清空 <target> 的路線記錄點？"
   line_settings:
+    service_toggle_lore: "<green>點擊啟用或停用路線服務。停用會結束目前旅程。"
+    service_edit_lore: "<gray>點擊輸入新值；不會自動啟用未開通的路線。"
+    service_mode_lore: "<gray>點擊切換為 <mode>。"
     title: "<dark_gray>路線設定: "
     record_start: "<green>開始路線錄製"
     record_start_lore: "<gray>從下一次 Metro 乘車開始記錄路線點"
@@ -620,6 +636,7 @@ gui:
     delete: "<red>刪除站點"
     delete_lore: "<gray>點擊永久刪除此站點"
 chat:
+  enter_service_value: "<green>輸入整數：班距至少 10 秒，停站至少 20 tick，編組 1–32 節。輸入 cancel 取消。"
   enter_new_name: "<green>請輸入新的名稱。輸入 'cancel' 或 '取消' 取消操作。"
   enter_new_speed: "<green>請輸入新的速度數值。輸入 'cancel' 或 '取消' 取消操作。"
   enter_new_price: "<green>請輸入新的票價數值。輸入 'cancel' 或 '取消' 取消操作。"

@@ -14,12 +14,12 @@ import org.cubexmc.metro.model.PriceRule
  * Coordinates ticket price checks and delayed economy charges.
  *
  * The flow is: [checkCanBoard] -> [createTransaction] -> [charge]. This
- * two-phase design (check before boarding, charge on spawn) avoids locking
- * economy funds during the spawn delay.
+ * two-phase design checks before boarding and charges after a confirmed mount.
  */
-class TicketService(
+class TicketService @JvmOverloads constructor(
     vaultSupplier: Supplier<VaultIntegration?>,
     economyEnabledSupplier: BooleanSupplier,
+    private val journal: FareJournal = FareJournal(),
 ) {
     private val vaultSupplier: Supplier<VaultIntegration?> = Objects.requireNonNull(vaultSupplier, "vaultSupplier")
     private val economyEnabledSupplier: BooleanSupplier =
@@ -98,6 +98,10 @@ class TicketService(
         val line: Line,
         val price: Double,
     ) {
+        val operationId: UUID = UUID.randomUUID()
+        val owner: UUID? = line.owner
+        var result: TicketChargeStatus? = null
+            internal set
         var isCharged: Boolean = false
             @JvmSynthetic
             internal set
@@ -117,7 +121,8 @@ class TicketService(
      * This is the first phase of the two-phase boarding flow.
      */
     fun checkCanBoard(player: Player, line: Line?): TicketCheck {
-        val price = getEstimatedMinimumPrice(line)
+        val price = line?.priceRule?.calculatePrice(1.0, 1,
+            (player.world as org.bukkit.World?)?.time ?: 6000L) ?: getEstimatedMinimumPrice(line)
         val formattedPrice = format(price)
         if (!economyEnabledSupplier.asBoolean) {
             return TicketCheck(TicketCheckStatus.ECONOMY_DISABLED, price, formattedPrice)
@@ -141,17 +146,21 @@ class TicketService(
      * The actual withdrawal happens later via [charge].
      */
     fun createTransaction(player: Player, line: Line): TicketTransaction =
-        TicketTransaction.create(player, line, getTicketPrice(line))
+        TicketTransaction.create(player, line, line.priceRule?.calculatePrice(0.0, 0,
+            (player.world as org.bukkit.World?)?.time ?: 6000L) ?: getTicketPrice(line))
 
     /**
      * Executes the actual economy withdrawal (second phase).
-     * This is called at minecart spawn time, after the boardability
+     * This is called after a confirmed mount, after the boardability
      * check in [checkCanBoard].
      */
+    @Synchronized
     fun charge(transaction: TicketTransaction?): TicketChargeStatus {
         if (transaction == null) {
             return TicketChargeStatus.TRANSACTION_FAILED
         }
+        transaction.result?.let { return it }
+        if (!transaction.price.isFinite()) return TicketChargeStatus.TRANSACTION_FAILED
         if (!economyEnabledSupplier.asBoolean) {
             return TicketChargeStatus.ECONOMY_DISABLED
         }
@@ -169,9 +178,10 @@ class TicketService(
         if (!vault.has(transaction.player, transaction.price)) {
             return TicketChargeStatus.INSUFFICIENT_FUNDS
         }
-        val owner: UUID? = transaction.line.owner
-        if (!collectFare(vault, transaction.player, owner, transaction.price)) {
-            return TicketChargeStatus.TRANSACTION_FAILED
+        val status = executeFare(vault, transaction.player, transaction.owner, transaction.price, transaction.operationId)
+        transaction.result = status
+        if (status != TicketChargeStatus.CHARGED) {
+            return status
         }
 
         transaction.isCharged = true
@@ -188,15 +198,44 @@ class TicketService(
      *
      * @return `true` when the fare was collected
      */
-    private fun collectFare(vault: VaultIntegration, player: Player, owner: UUID?, price: Double): Boolean {
-        if (owner == null) {
-            return vault.chargeToAccount(player, price)
+    private fun executeFare(vault: VaultIntegration, player: Player, owner: UUID?, price: Double, operation: UUID): TicketChargeStatus {
+        val playerId: UUID? = player.uniqueId
+        journal.get(operation)?.let { previous ->
+            if (previous.player != playerId || previous.owner != owner || previous.amount != price)
+                return TicketChargeStatus.TRANSACTION_FAILED
+            return if (previous.stage in setOf("PAID", "DESTROYED", "SYSTEM_ROUTING_FAILED"))
+                TicketChargeStatus.CHARGED else TicketChargeStatus.TRANSACTION_FAILED
         }
-        if (!vault.withdraw(player, price)) {
-            return false
+        if (journal.hasUnresolved(playerId)) return TicketChargeStatus.TRANSACTION_FAILED
+        val provider = vault.getEconomy()
+        fun mark(stage: String) = journal.record(operation, playerId, owner, price, stage)
+        try {
+            mark("WITHDRAW_PENDING") // durable before calling a provider that may mutate then throw
+            if (owner == null) {
+                val charged = vault.chargeToAccount(player, price)
+                mark(if (!charged) "DECLINED" else vault.lastRouteStage() ?: "PAID")
+                return if (charged) TicketChargeStatus.CHARGED else TicketChargeStatus.TRANSACTION_FAILED
+            }
+            if (!vault.withdraw(player, price)) {
+                mark("DECLINED")
+                return TicketChargeStatus.TRANSACTION_FAILED
+            }
+            mark("WITHDRAWN")
+            if (provider !== vault.getEconomy()) { mark("REVIEW_REQUIRED"); return TicketChargeStatus.TRANSACTION_FAILED }
+            mark("DEPOSIT_PENDING")
+            if (vault.deposit(owner, price)) {
+                mark("PAID")
+                return TicketChargeStatus.CHARGED
+            }
+            mark("REFUND_PENDING")
+            if (provider !== vault.getEconomy()) { mark("REVIEW_REQUIRED"); return TicketChargeStatus.TRANSACTION_FAILED }
+            mark(if (vault.deposit(playerId, price)) "REFUNDED" else "REVIEW_REQUIRED")
+            return TicketChargeStatus.TRANSACTION_FAILED
+        } catch (_: Exception) {
+            // The last durable pending stage remains reviewable even if this write fails.
+            try { mark("REVIEW_REQUIRED") } catch (_: Exception) { }
+            return TicketChargeStatus.TRANSACTION_FAILED
         }
-        vault.deposit(owner, price)
-        return true
     }
 
     /**
@@ -238,7 +277,9 @@ class TicketService(
      * One-shot charge convenience method (bypasses the two-phase flow).
      * Use for direct charges that don't go through the boarding lifecycle.
      */
+    @Synchronized
     fun chargePrice(player: Player?, line: Line?, priceToCharge: Double): TicketChargeStatus {
+        if (!priceToCharge.isFinite()) return TicketChargeStatus.TRANSACTION_FAILED
         if (player == null || line == null || priceToCharge <= 0.0) {
             return TicketChargeStatus.FREE
         }
@@ -252,14 +293,37 @@ class TicketService(
         if (!vault.has(player, priceToCharge)) {
             return TicketChargeStatus.INSUFFICIENT_FUNDS
         }
-        if (!collectFare(vault, player, line.owner, priceToCharge)) {
-            return TicketChargeStatus.TRANSACTION_FAILED
-        }
-        return TicketChargeStatus.CHARGED
+        return executeFare(vault, player, line.owner, priceToCharge, UUID.randomUUID())
     }
 
     private fun getEnabledVault(): VaultIntegration? {
         val vault = vaultSupplier.get()
         return if (vault != null && vault.isEnabled()) vault else null
+    }
+
+    fun preserveUnsettledJourney(store: JourneyStore, checkpoint: JourneyStore.Checkpoint) {
+        store.completeUnsettled(checkpoint, journal)
+    }
+
+    @Synchronized
+    @JvmOverloads
+    fun chargeDueFare(player: Player, line: Line, amount: Double, operation: UUID = UUID.randomUUID()): TicketChargeStatus {
+        journal.get(operation)?.let { previous ->
+            return if (previous.player == player.uniqueId && previous.owner == line.owner && previous.amount == amount &&
+                previous.stage in setOf("PAID", "DESTROYED", "SYSTEM_ROUTING_FAILED")) TicketChargeStatus.CHARGED
+            else TicketChargeStatus.TRANSACTION_FAILED
+        }
+        val result = if (!amount.isFinite()) TicketChargeStatus.TRANSACTION_FAILED
+            else if (amount <= 0) TicketChargeStatus.FREE
+            else if (!economyEnabledSupplier.asBoolean) TicketChargeStatus.ECONOMY_DISABLED
+            else getEnabledVault()?.let { vault ->
+                if (vault.has(player, amount)) executeFare(vault, player, line.owner, amount, operation)
+                else TicketChargeStatus.INSUFFICIENT_FUNDS
+            } ?: TicketChargeStatus.VAULT_UNAVAILABLE
+        if (amount.isFinite() && amount > 0.0 && result !in setOf(TicketChargeStatus.CHARGED,
+                TicketChargeStatus.FREE, TicketChargeStatus.ECONOMY_DISABLED) && !journal.hasUnresolved(player.uniqueId)) {
+            journal.record(operation, player.uniqueId, line.owner, amount, "DEBT_DUE")
+        }
+        return result
     }
 }

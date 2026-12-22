@@ -12,7 +12,7 @@ import org.cubexmc.metro.util.MetroTextRenderer
 class MetroLanguageModernizationStep(private val plugin: Metro) : MigrationStep {
     override fun fromVersion(): Int = 1
 
-    override fun toVersion(): Int = MetroMigrations.LANG_VERSION
+    override fun toVersion(): Int = 2
 
     override fun description(): String = "Convert Railway language text to MiniMessage and merge v2 defaults."
 
@@ -42,7 +42,7 @@ class MetroLanguageModernizationStep(private val plugin: Metro) : MigrationStep 
         }
     }
 
-    private fun mergeCurrentDefaults(context: MigrationContext) {
+    internal fun mergeCurrentDefaults(context: MigrationContext) {
         try {
             plugin.getResource(context.resourcePath()).use { inputStream ->
                 if (inputStream == null) {
