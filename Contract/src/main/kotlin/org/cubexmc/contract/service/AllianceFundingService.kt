@@ -12,6 +12,7 @@ import org.cubexmc.contract.model.ContractType
 import org.cubexmc.contract.model.Participant
 import org.cubexmc.contract.model.ParticipantRole
 import org.cubexmc.contract.storage.ContractStorage
+import org.cubexmc.contract.storage.ContractReviewStore
 import org.cubexmc.contract.storage.EventLog
 import org.cubexmc.contract.storage.PendingTransactionStore
 import org.cubexmc.contract.storage.PendingTransactionStore.FundingPhase
@@ -20,12 +21,13 @@ import java.math.RoundingMode
 import java.util.UUID
 
 /** Called only under ContractService's monitor. This slice funds signatures; it never settles. */
-internal class AllianceFundingService(
+internal class AllianceFundingService @JvmOverloads constructor(
     private val plugin: ContractPlugin,
     private val storage: ContractStorage,
     private val economy: EconomyService,
     private val pending: PendingTransactionStore,
     private val eventLog: EventLog,
+    private val reviews: ContractReviewStore? = null,
 ) {
     fun create(creator: Player, creatorStake: BigDecimal, allyStakes: Map<String, BigDecimal>, days: Int,
                title: String, description: String): ServiceResult {
@@ -55,7 +57,8 @@ internal class AllianceFundingService(
             allies.add(Participant(ParticipantRole.ALLY, ally.uniqueId, ally.name ?: name, listOf(Asset.money(amount))))
         }
         val openCount = storage.all().count { it.ownerUuid() == creator.uniqueId && it.status().countsAsOwnerActive() }
-        if (openCount >= config.getInt("limits.max-open-contracts", 3)) return fail("err-alliance-open-limit")
+        if (openCount >= OpenContractLimits.forPlayer(config, reviews, creator.uniqueId) &&
+            !creator.hasPermission("contract.bypass.limit")) return fail("err-alliance-open-limit")
         val now = System.currentTimeMillis()
         val contract = Contract.createAlliance(UUID.randomUUID().toString(),
             Participant(ParticipantRole.OWNER, creator.uniqueId, creator.name, listOf(Asset.money(ownerAmount))),

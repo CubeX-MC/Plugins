@@ -1,4 +1,4 @@
-lang-version: 7
+lang-version: 9
 prefix: "<#F4D03F>[Contract]<#F1F5F9> "
 
 status:
@@ -102,6 +102,37 @@ objective-prompts:
   default: "<#FFE066>请输入目标"
 
 ui:
+  loan-invalid: "<#E63946>借贷参与者、整分金额、期限或文本无效。"
+  loan-limit: "<#E63946>已达到你的进行中合同数量上限。"
+  loan-funds: "<#E63946>余额不足以执行这笔借贷交易。"
+  loan-party: "<#E63946>只有当前借贷的相关参与者可以执行此操作。"
+  loan-state: "<#E63946>当前借贷状态不能执行此操作。已经放款的本金不能从托管再次退款。"
+  loan-review: "<#E63946>借贷已保留等待核对。请检查转账日志与经济记录，不要重试结果不确定的付款。"
+  loan-offline: "<#FFE066>准备扣款的账户所有者需先上线，才能继续尚未执行的扣款。"
+  review-no-permission: '<#E63946>你没有提交合同评价的权限。'
+  review-contract-missing: '<#E63946>该合同已不可用。'
+  review-completed-only: '<#E63946>只能评价已完成的合同。'
+  review-participants-only: '<#E63946>请选择本合同的另一名参与者；中间人不能参与互评。'
+  review-invalid-rating: '<#E63946>请输入 1 到 5 的整数星级。'
+  review-invalid-comment: '<#E63946>评价最多 200 字，不能包含换行或控制字符。'
+  review-duplicate: '<#E63946>你已经在本合同中评价过该参与者。'
+  review-unresolved: '<#E63946>结算记录仍待核对，处理完毕后才能评价。'
+  review-save-failed: '<#E63946>评价保存失败，本次未提交；请在存储问题修复后重试。'
+  review-success: '<#69DB7C>评价已保存。'
+  review-no-targets: '<#FFE066>该合同中已没有你可评价的参与者。'
+  review-action: '<#69DB7C>评价参与者'
+  review-permanent: '<#FFE066>每份已完成合同对每名参与者只能评价一次，提交后不可修改或撤回。'
+  review-target-title: '评价合同 #<id>'
+  review-target-detail: '<#CFD8DC>选择该参与者，再选星级并确认。'
+  review-next: '<#69DB7C>下一页'
+  review-stars-title: '选择星级'
+  review-stars: '<#FFE066><rating> 星'
+  review-comment: '<#69DB7C>编辑可选评价'
+  review-comment-value: '<#CFD8DC>评价：<#FFFFFF><comment>'
+  review-comment-prompt: '<#FFE066>请输入最多 200 字的评价；clear 清空，cancel 返回。'
+  review-preview: '<#CFD8DC>合同 #<id> · <#FFFFFF><name> · <rating>/5 星'
+  review-confirm: '确认永久评价'
+  review-summary: '<#CFD8DC>评价 <count> 条 · 均分 <average>/5 · 积分 <points> · 发布上限 <limit>'
   err-alliance-create-permission: "你没有创建联盟合同的权限。"
   err-alliance-action-permission: "你没有执行此联盟操作的权限。"
   err-alliance-action-member: "只有该联盟已注资的成员可以执行此操作。"
@@ -124,6 +155,85 @@ ui:
   err-alliance-invalid: "联盟条款或签署记录异常，请联系管理员核对。"
   err-alliance-member-only: "只有本合同中受邀的盟友可以签署。"
   err-alliance-already-signed: "你已经签署并托管过押金，不会再次扣款。"
+  # ---- ALLIANCE 玩家入口 -------------------------------------------------------
+  err-alliance-ally-format: "请使用 <name>:<stake> 格式,例如 Bob:20.00。"
+  err-alliance-duplicate-member: "<name> 已经在该联盟成员名单中。"
+  err-alliance-roster-self: "你已经是联盟创建者，不能再邀请自己。"
+  err-alliance-breach-member: "<name> 不是该联盟的已注资成员。"
+  err-alliance-pay-blocked: "联盟没有直接付款通道；请使用退款或具名违约裁决。"
+  err-alliance-draft-changed: "预览后联盟草稿已变化，请重新核对并签署。"
+  wizard-type-alliance: "<#69DB7C>ALLIANCE 联盟"
+  wizard-type-alliance-1: "<#CFD8DC>三名或更多成员各自托管自己的本金"
+  wizard-type-alliance-2: "<#CFD8DC>所有成员先签署，再全员审批后结算"
+  field-alliance-roster: "<#FFE066>联盟成员"
+  field-alliance-add: "<#69DB7C>添加盟友"
+  field-alliance-add-detail: "<#CFD8DC>在聊天中依次输入玩家名和押金,例如 Bob:20.00"
+  field-alliance-remove: "<#E63946>移除盟友"
+  field-alliance-remove-detail: "<#CFD8DC>选择一名已邀请的盟友移除"
+  field-alliance-empty: "<#CFD8DC>还没有添加盟友；至少需要两名"
+  field-alliance-member: "<#CFD8DC>- <#FFFFFF><name>: <#69DB7C><stake>"
+  prompt-alliance-ally: "<#FFE066>请输入盟友名字和押金,例如 <#FFFFFF>Bob:20.00<#FFE066>。"
+  alliance-ally-added: "<#69DB7C>已添加 <#FFE066><name><#69DB7C>,押金 <#FFE066><stake><#69DB7C>。"
+  alliance-ally-removed: "<#69DB7C>已将 <#FFE066><name><#69DB7C> 移出联盟。"
+  alliance-remove-button: "<#E63946>移除 <#FFFFFF><name>"
+  preview-alliance-incomplete: "<#CFD8DC>填完成员、押金和期限后即可预览联盟条款"
+  preview-alliance-roster: "<#FFE066>成员与押金:"
+  preview-alliance-member: "<#CFD8DC>- <role> <#FFFFFF><name><#CFD8DC>: <#69DB7C><stake>"
+  preview-alliance-total: "<#FFE066>本金合计: <#69DB7C><value>"
+  preview-alliance-creator-escrow: "<#E63946>签署时立刻托管你的 <value>；每名盟友签署时各自托管自己的押金。"
+  preview-alliance-note: "<#CFD8DC>全员签署前取消，只退已注资成员。"
+  detail-alliance-progress: "<#CFD8DC>签署: <#FFFFFF><signed>/<total> <#CFD8DC>· 审批: <#FFFFFF><approved>/<total>"
+  detail-alliance-member: "<#CFD8DC>   <name>: <#69DB7C><stake> <#CFD8DC>(<state>)"
+  detail-alliance-total: "<#CFD8DC>本金合计: <#69DB7C><value>"
+  action-alliance-sign: "<#69DB7C>签署并托管我的押金"
+  action-alliance-sign-amount: "<#CFD8DC>你的押金: <#69DB7C><value>"
+  action-alliance-sign-detail: "<#CFD8DC>资金保留至全员签署并审批完成"
+  action-alliance-signed: "<#69DB7C>你已签署"
+  action-alliance-signed-waiting: "<#CFD8DC>还需 <remaining> 人签署"
+  action-alliance-approve: "<#69DB7C>审批联盟结果"
+  action-alliance-approve-detail: "<#CFD8DC>最后一人审批后返还全部成员本金"
+  action-alliance-approved: "<#69DB7C>你已审批"
+  action-alliance-approved-waiting: "<#CFD8DC>还需 <remaining> 人审批"
+  inbox-alliance-sign: "签署并托管你的联盟押金"
+  inbox-alliance-approve: "审批联盟结果"
+  inbox-alliance-settled: "联盟已结算，已返还注资成员本金"
+  progress-alliance-signatures: "等待签署: <signed>/<total> 名成员已注资"
+  progress-alliance-approvals: "等待审批: <approved>/<total> 名成员已审批"
+  confirm-alliance-create-title: "创建联盟"
+  confirm-alliance-create-lead: "即将创建由 <count> 名成员组成的 ALLIANCE 联盟合同。"
+  confirm-alliance-sign-title: "签署联盟 #<id>"
+  confirm-alliance-sign-1: "签署会立刻托管你的押金 <value>。"
+  confirm-alliance-sign-2: "若截止前未全员签署，联盟关闭，只退已注资成员的押金。"
+  confirm-alliance-sign-last: "这是最后一份签署:联盟随即生效，之后需要全员审批。"
+  confirm-alliance-approve-title: "审批联盟 #<id>"
+  confirm-alliance-approve-1: "记录你对联盟结果的审批。"
+  confirm-alliance-approve-2: "最后一人审批后，你取回本金 <value>。"
+  confirm-alliance-approve-last: "这是最后一份审批:现在返还包括你在内的全部本金。"
+  confirm-alliance-cancel-title: "取消联盟 #<id>"
+  confirm-alliance-cancel-pending-1: "只退已注资成员；未签署的受邀盟友不会被扣款。"
+  confirm-alliance-cancel-pending-2: "联盟将关闭，取消后不能再签署。"
+  confirm-alliance-cancel-active-1: "全员已签署，取消不再直接退款。"
+  confirm-alliance-cancel-active-2: "联盟转入争议，需管理员退款或进行具名违约裁决。"
+  alliance-cancel-dispute: "<#FFE066>全员已签署，取消已把联盟转入争议；需管理员结算。"
+  admin-alliance-refund: "<#E63946>退还全部已注资本金"
+  admin-alliance-refund-detail: "<#CFD8DC>按各自本金退款并关闭联盟"
+  admin-alliance-breach: "<#E63946>具名违约裁决"
+  admin-alliance-breach-detail: "<#CFD8DC>选择违约成员，其本金将由其余成员均分"
+  admin-alliance-breach-blocked: "<#CFD8DC>只在全员已签署且已进入争议的联盟可用"
+  admin-alliance-close-blocked: "<#CFD8DC>联盟必须经退款或具名违约结算，不能直接关闭"
+  admin-alliance-picker-title: "联盟 #<id> 的具名违约"
+  admin-alliance-picker-lead: "<#E63946>选择要被没收押金的违约成员"
+  admin-alliance-member-lore: "<#CFD8DC>押金: <#69DB7C><value>"
+  admin-alliance-picker-more: "<#CFD8DC>另有 <count> 名成员不在本页"
+  confirm-admin-alliance-refund-title: "管理员退款:联盟 #<id>"
+  confirm-admin-alliance-refund-1: "按各自本金退还每名已注资成员。"
+  confirm-admin-alliance-refund-2: "仅限已签署成员；从未签署的邀请对象不会被扣款。"
+  confirm-alliance-breach-title: "具名违约裁决: <name>"
+  confirm-alliance-breach-1: "<name> 的本金 <value> 将分给其余成员。"
+  confirm-alliance-breach-2: "<name> 不会获得退款，联盟随即完成结算。"
+  info-alliance-progress: "<#FFE066>签署: <#FFFFFF><signed>/<total> <#CFD8DC>· 审批: <#FFFFFF><approved>/<total>"
+  info-alliance-member: "    <#CFD8DC>- <#FFE066><name><#CFD8DC>: <#69DB7C><stake> <#CFD8DC>(<state>)"
+  info-alliance-total: "<#FFE066>本金合计: <#69DB7C><value>"
   # ---- 通用取值 ----------------------------------------------------------------
   value-unset: "未填"
   value-none: "无"
@@ -515,12 +625,6 @@ ui:
   objective-settle-failed: "<#E63946>目标已达成,但自动结算失败: <#FFFFFF><reason>"
 
   # ---- 命令输出 ----------------------------------------------------------------
-  usage-service: "/contract service \\<奖金|item> \\<天> [--count \\<份数>] [--repeat \\<unlimited|once|cooldown>] [--cooldown \\<小时>] [--mediator \\<中间人>] [--objective \\<类型> \\<目标> \\<数量>] \\<标题>|\\<描述>"
-  usage-wager: "/contract wager \\<对方> \\<押注> \\<天> \\<仲裁者> \\<标题>|\\<描述>"
-  usage-partner: "/contract partner \\<对方> \\<我押注> \\<对方押注> \\<天> [--mediator \\<中间人>] \\<标题>|\\<描述>"
-  usage-sale: "/contract sale \\<买家> \\<价格> \\<天> [--mediator \\<中间人>] \\<标题>|\\<描述>"
-  usage-dispute: "/contract dispute \\<id> \\<原因>"
-  usage-admin: "<#FFE066>/contract admin reload|pay|refund|close \\<id>"
   rep-empty: "<#FFE066><name> 暂无合同履约记录。"
   rep-header: "<#F4D03F><name> 的履约档案:"
   rep-line: "<#CFD8DC>完成 <#69DB7C><completed> <#CFD8DC>· 取消 <#FFE066><cancelled> <#CFD8DC>· 逾期 <#E63946><expired> <#CFD8DC>· 争议 <#E63946><disputed>"
@@ -765,6 +869,8 @@ terms:
   approved-roles: "已确认角色"
   mediator-pending: "待中间人接受"
   mediator-accepted: "中间人已接受"
+  alliance-signed: "已签署"
+  alliance-pending: "待签署"
 
 messages:
   player-only: "<prefix><#E63946>这个命令只能由玩家执行。"
@@ -775,7 +881,6 @@ messages:
   reload-skipped: "<prefix><#FFE066>已跳过的重载阶段: <#FFFFFF><stages>"
   not-found: "<prefix><#E63946>找不到这个合同，或 ID 前缀不唯一。"
   invalid-number: "<prefix><#E63946>数字格式不正确。"
-  invalid-usage: "<prefix><#FFE066>用法: <usage>"
   create-success: "<prefix><#69DB7C>合同已发布: <#FFE066>#<id> <#F1F5F9>已托管 <#69DB7C><amount><#F1F5F9>。"
   batch-create-success: "<prefix><#69DB7C>已批量发布 <#FFE066><count> <#69DB7C>份委托，首份合同: <#FFE066>#<id><#69DB7C>。"
   wager-create-success: "<prefix><#69DB7C>对赌已开,等待 <#FFE066><opponent><#69DB7C> 接受: <#FFE066>#<id> <#F1F5F9>押注 <#69DB7C><stake><#F1F5F9>。"
@@ -793,6 +898,15 @@ messages:
   admin-pay-success: "<prefix><#69DB7C>已强制支付合同 <#FFE066>#<id><#69DB7C>。"
   admin-refund-success: "<prefix><#69DB7C>已强制退款合同 <#FFE066>#<id><#69DB7C>。"
   admin-close-success: "<prefix><#69DB7C>已关闭合同 <#FFE066>#<id><#69DB7C>，未移动任何资金。"
+  admin-alliance-refund-success: "<prefix><#69DB7C>联盟已退款，已向注资成员返还 <#FFE066><amount><#69DB7C>。"
+  alliance-create-success: "<prefix><#69DB7C>联盟 <#FFE066>#<id><#69DB7C> 已创建，你已托管 <#FFE066><amount><#69DB7C>；等待 <#FFE066><count><#69DB7C> 名盟友签署。"
+  alliance-sign-success: "<prefix><#69DB7C>已签署并托管 <#FFE066><amount><#69DB7C>；还需 <#FFE066><remaining><#69DB7C> 人签署。"
+  alliance-sign-complete-success: "<prefix><#69DB7C>已签署并托管 <#FFE066><amount><#69DB7C>；全员已签署，现在需要全员审批。"
+  alliance-approve-success: "<prefix><#69DB7C>已记录审批；还需 <#FFE066><remaining><#69DB7C> 人审批。"
+  alliance-settled-success: "<prefix><#69DB7C>联盟已结算，已向注资成员返还本金合计 <#FFE066><amount><#69DB7C>。"
+  alliance-refund-success: "<prefix><#69DB7C>联盟已关闭，已向注资成员退款合计 <#FFE066><amount><#69DB7C>。"
+  alliance-breach-success: "<prefix><#69DB7C>已裁定 <#FFE066><name><#69DB7C> 具名违约，已向其余成员支付 <#FFE066><amount><#69DB7C>。"
+  alliance-dispute-success: "<prefix><#FFE066>已发起联盟争议；管理员可以退款或进行具名违约裁决。"
   cannot-create: "<prefix><#E63946>无法创建合同: <reason>"
   operation-failed: "<prefix><#E63946>操作失败: <reason>"
   description-input-start: "<prefix><#FFE066>请在聊天输入合同描述；输入 <#E63946>cancel <#FFE066>取消，输入 <#E63946>clear <#FFE066>清空。"
@@ -820,28 +934,48 @@ messages:
     <approval>
     <#FFE066>接单截止: <#FFFFFF><deadline>
     <#FFE066>描述: <#F1F5F9><description>
-  help: |
-    <#F4D03F>==== Contract ====
-    <#FFE066>/contract <#F1F5F9>- 打开合同大厅
-    <#FFE066>/contract service \<奖金|item> \<天> \<标题>|\<描述> <#F1F5F9>- 发布雇佣合同，item 表示托管主手物品作为奖励
-    <#CFD8DC>批量: <#FFE066>/contract service \<奖金|item> \<天> --count \<份数> --repeat \<unlimited|once|cooldown> [--cooldown \<小时>] \<标题>|\<描述>
-    <#CFD8DC>可选: <#FFE066>--mediator \<中间人>
-    <#CFD8DC>系统验收: <#FFE066>/contract service \<奖金|item> \<天> --objective \<类型> \<目标> \<数量> \<标题>|\<描述>
-    <#CFD8DC>目标类型: <#FFE066>craft_item/block_break/fish/block_place/kill_entity/kill_player/consume_item/deliver_item/deliver_money/enchant_item/shear/breed/tame/chat/block_interact/run_command/use_item
-    <#FFE066>/contract wager \<对方> \<押注> \<天> \<仲裁> \<标题>|\<描述> <#F1F5F9>- 发起对赌
-    <#FFE066>/contract partner \<对方> \<我押注> \<对方押注> \<天> \<标题>|\<描述> <#F1F5F9>- 发起合作
-    <#CFD8DC>可选: <#FFE066>/contract partner \<对方> \<我押注> \<对方押注> \<天> --mediator \<中间人> \<标题>|\<描述>
-    <#FFE066>/contract sale \<买家> \<价格> \<天> \<标题>|\<描述> <#F1F5F9>- 预览并签署主手物品交易
-    <#FFE066>/contract resolve \<id> \<a|b> <#F1F5F9>- 仲裁者裁决对赌
-    <#FFE066>/contract mediate \<id> \<accept|pay|refund|owner|contractor> <#F1F5F9>- 中间人接受职责或裁决
-    <#FFE066>/contract list [页码] <#F1F5F9>- 查看公开合同
-    <#FFE066>/contract my <#F1F5F9>- 查看我的合同
-    <#FFE066>/contract rep [玩家] <#F1F5F9>- 查看履约档案/信誉
-    <#FFE066>/contract info \<id> <#F1F5F9>- 查看详情
-    <#FFE066>/contract accept \<id> <#F1F5F9>- 接单
-    <#FFE066>/contract submit \<id> <#F1F5F9>- 提交完成/交付系统物品或货币
-    <#FFE066>/contract claim \<id> <#F1F5F9>- 领取合同暂存的交付物品或奖励物品
-    <#FFE066>/contract approve \<id> <#F1F5F9>- 雇主确认并付款
-    <#FFE066>/contract cancel \<id> <#F1F5F9>- 取消可取消的合同
-    <#FFE066>/contract dispute \<id> \<原因> <#F1F5F9>- 发起争议
-    <#FFE066>/contract withdraw \<id> <#F1F5F9>- 撤销你发起的争议
+
+# /contract help 与用法提示。每行按权限显示，玩家点击即可填入命令；details 只在查看单条命令时出现。
+commands:
+  header: '<#F4D03F>==== Contract ===='
+  help:
+    gui: '<#FFE066>/contract gui <#F1F5F9>- 打开合同大厅（直接输入 /contract 也可以）'
+    list: '<#FFE066>/contract list [页码] <#F1F5F9>- 查看公开合同'
+    my: '<#FFE066>/contract my <#F1F5F9>- 查看我的合同'
+    info: '<#FFE066>/contract info \<id> <#F1F5F9>- 查看合同详情'
+    accept: '<#FFE066>/contract accept \<id> <#F1F5F9>- 接单，或签署别人发来的邀请'
+    submit: '<#FFE066>/contract submit \<id> <#F1F5F9>- 提交完成，或交付系统要求的物品/货币'
+    claim: '<#FFE066>/contract claim \<id> <#F1F5F9>- 领取合同暂存的物品'
+    approve: '<#FFE066>/contract approve \<id> <#F1F5F9>- 确认完成并付款'
+    cancel: '<#FFE066>/contract cancel \<id> <#F1F5F9>- 取消可取消的合同'
+    dispute: '<#FFE066>/contract dispute \<id> \<原因> <#F1F5F9>- 发起争议'
+    withdraw: '<#FFE066>/contract withdraw \<id> <#F1F5F9>- 撤销你发起的争议'
+    review: '<#FFE066>/contract review \<id> \<玩家> \<1-5> [评价] <#F1F5F9>- 评价已完成合同的参与者（永久）'
+    rep: '<#FFE066>/contract rep [玩家] <#F1F5F9>- 查看履约档案'
+    service: '<#FFE066>/contract service \<奖金|item> \<天> \<标题>|\<描述> <#F1F5F9>- 发布雇佣合同；item 表示用主手物品当奖励'
+    sale: '<#FFE066>/contract sale \<买家> \<价格> \<天> \<标题>|\<描述> <#F1F5F9>- 出售主手物品'
+    wager: '<#FFE066>/contract wager \<对方> \<押注> \<天> \<仲裁者> \<标题>|\<描述> <#F1F5F9>- 发起对赌'
+    partner: '<#FFE066>/contract partner \<对方> \<我押注> \<对方押注> \<天> \<标题>|\<描述> <#F1F5F9>- 发起合作'
+    alliance: '<#FFE066>/contract alliance \<天> \<我的押金> --ally \<名字>:\<押金> --ally \<名字>:\<押金> \<标题>|\<描述> <#F1F5F9>- 创建联盟，每名成员各自注资'
+    resolve: '<#FFE066>/contract resolve \<id> \<a|b> <#F1F5F9>- 仲裁者裁决对赌'
+    mediate: '<#FFE066>/contract mediate \<id> \<accept|pay|refund|owner|contractor> <#F1F5F9>- 中间人接受职责或裁决'
+    all: '<#FFE066>/contract all [页码] <#F1F5F9>- 查看全部合同（管理）'
+    admin-pay: '<#FFE066>/contract admin pay \<id> <#F1F5F9>- 强制付款结算（管理）'
+    admin-refund: '<#FFE066>/contract admin refund \<id> <#F1F5F9>- 强制退款（管理）'
+    admin-close: '<#FFE066>/contract admin close \<id> <#F1F5F9>- 强制关闭合同（管理）'
+    admin-breach: '<#FFE066>/contract admin breach \<id> \<违约者> <#F1F5F9>- 判定联盟成员违约并没收其押金（管理）'
+    admin-reload: '<#FFE066>/contract admin reload <#F1F5F9>- 重新加载配置、语言与数据（管理）'
+  details:
+    service-batch: '<#CFD8DC>批量：在天数后加 <#FFE066>--count \<份数> --repeat \<unlimited|once|cooldown> [--cooldown \<小时>]'
+    service-mediator: '<#CFD8DC>中间人：加 <#FFE066>--mediator \<玩家>'
+    service-objective: '<#CFD8DC>系统自动验收：加 <#FFE066>--objective \<类型> \<目标> \<数量>'
+    service-types: '<#CFD8DC>目标类型：<#F1F5F9>craft_item, block_break, fish, block_place, kill_entity, kill_player, consume_item, deliver_item, deliver_money, enchant_item, shear, breed, tame, chat, block_interact, run_command, use_item'
+    partner-mediator: '<#CFD8DC>中间人：在天数后加 <#FFE066>--mediator \<玩家>'
+    sale-mediator: '<#CFD8DC>中间人：在天数后加 <#FFE066>--mediator \<玩家>'
+    alliance-flow: '<#CFD8DC>盟友用 <#FFE066>/contract accept \<id> <#CFD8DC>签署，完成后全员用 <#FFE066>/contract approve \<id> <#CFD8DC>确认。'
+  unknown: '<prefix><#E63946>未知子命令：<#FFFFFF><input>'
+  did-you-mean: '<#CFD8DC>你是不是想输入：<#FFE066><command> <dark_gray>（点击填入）'
+  usage: '<prefix><#E63946>参数不完整或格式不对，正确用法：'
+  click-hint: '<#CFD8DC>点击填入 <#FFE066><command>'
+  page: '<#CFD8DC>第 <page>/<pages> 页 · <#FFE066>点击翻页 <dark_gray>(<command>)'
+  list-hint: '<#CFD8DC>点击查看详情'

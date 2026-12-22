@@ -15,6 +15,7 @@ import org.cubexmc.contract.model.ContractEvent
 import org.cubexmc.contract.model.ContractObjective
 import org.cubexmc.contract.model.ContractStatus
 import org.cubexmc.contract.model.ContractType
+import org.cubexmc.contract.model.LoanAgreement
 import org.cubexmc.contract.model.Participant
 import org.cubexmc.contract.model.ParticipantRole
 import org.cubexmc.contract.model.PayoutCondition
@@ -89,7 +90,7 @@ class ContractStorage : Reloadable, Terminable {
         }
         try {
             return parseContracts(loadStrict(file))
-        } catch (invalid: InvalidAllianceDataException) {
+        } catch (invalid: InvalidFinancialDataException) {
             // Never replace a funded-signature error with an older snapshot that may omit members.
             throw invalid
         } catch (primary: Exception) {
@@ -126,8 +127,11 @@ class ContractStorage : Reloadable, Terminable {
                 val contract = readContract(id, section)
                 result[contract.id()] = contract
             } catch (ex: RuntimeException) {
+                if (section.getString("type") == ContractType.LOAN.name) {
+                    throw InvalidFinancialDataException("Invalid loan $id; refusing to infer disbursed principal or collateral", ex)
+                }
                 if (section.getString("type") == ContractType.ALLIANCE.name) {
-                    throw InvalidAllianceDataException("Invalid alliance $id; refusing to discard funded signatures", ex)
+                    throw InvalidFinancialDataException("Invalid alliance $id; refusing to discard funded signatures", ex)
                 }
                 logger.warn("Skipping malformed contract $id: ${ex.message}")
             }
@@ -280,6 +284,13 @@ class ContractStorage : Reloadable, Terminable {
             readRewardItems(section),
         )
 
+        if (type == ContractType.SERVICE) {
+            // These fields were the actual SERVICE pools in older saves. An absent/empty pool can
+            // mean it was already claimed, even when the old participant still has a stale stack.
+            contract.deliveryItems(readDeliveryItems(section))
+            contract.rewardItems(readRewardItems(section))
+        }
+
         val meta = section.getConfigurationSection("metadata")
         if (meta != null) {
             for (key in meta.getKeys(false)) {
@@ -294,6 +305,10 @@ class ContractStorage : Reloadable, Terminable {
             val members = contract.participants().map { requireNotNull(it.uuid()) { "Unnamed alliance member" } }
             val creator = requireNotNull(contract.ownerUuid()) { "Alliance creator is missing" }
             contract.allianceAgreement(AllianceAgreement.fromMap(members, creator, agreement.getValues(false)))
+        }
+        if (type == ContractType.LOAN) {
+            val loan = requireNotNull(section.getConfigurationSection("loan")) { "Loan transfer state is missing" }
+            contract.loanAgreement(LoanAgreement.fromMap(loan.getValues(false)))
         }
         return contract
     }
@@ -387,6 +402,11 @@ class ContractStorage : Reloadable, Terminable {
     }
 
     private fun writeContract(section: ConfigurationSection, contract: Contract) {
+        if (contract.type() == ContractType.LOAN) requireNotNull(contract.loanAgreement()) { "Loan transfer state is missing" }
+        contract.loanAgreement()?.let {
+            it.validate(contract)
+            section.createSection("loan", it.toMap())
+        }
         section["type"] = contract.type().name
         section["title"] = contract.title()
         section["description"] = contract.description()
@@ -394,7 +414,7 @@ class ContractStorage : Reloadable, Terminable {
 
         val participants = ArrayList<Map<String, Any?>>()
         for (p in contract.participants()) {
-            participants.add(p.toMap())
+            participants.add(if (contract.type() == ContractType.SERVICE) p.toItemTermsMap() else p.toMap())
         }
         section["participants"] = participants
 
@@ -560,7 +580,7 @@ class ContractStorage : Reloadable, Terminable {
     private fun nullableLong(section: ConfigurationSection, path: String): Long? =
         if (section.contains(path)) section.getLong(path) else null
 
-    private class InvalidAllianceDataException(message: String, cause: RuntimeException) :
+    private class InvalidFinancialDataException(message: String, cause: RuntimeException) :
         IllegalStateException(message, cause)
 
     /** Reload stage: re-read the backing file. */

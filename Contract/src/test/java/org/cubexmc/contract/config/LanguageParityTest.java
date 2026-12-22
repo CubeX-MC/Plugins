@@ -166,7 +166,7 @@ class LanguageParityTest {
      * and each locale names them in its own language.
      */
     private boolean isCommandSyntax(String key) {
-        return key.startsWith("ui.usage-") || key.equals("messages.help") || key.equals("messages.list-footer");
+        return key.startsWith("commands.help.") || key.startsWith("commands.details.") || key.equals("messages.list-footer");
     }
 
     private Set<String> placeholders(String value) {

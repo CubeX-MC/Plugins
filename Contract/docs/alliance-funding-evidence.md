@@ -1,6 +1,7 @@
 # ALLIANCE 注资与恢复验证 · 2026-08-27
 
-> 后续 CT-A01 终态 service（2026-10-01）见 [`alliance-settlement-evidence.md`](alliance-settlement-evidence.md)。
+> 后续 CT-A01 终态 service（2026-10-01）见 [`alliance-settlement-evidence.md`](alliance-settlement-evidence.md)；
+> CT-A02 玩家命令/GUI 入口（2026-10-18）见 [`alliance-player-entry-evidence.md`](alliance-player-entry-evidence.md)。
 > 本文保留注资切片的历史结果；当前执行入口仍是根 PLAN。
 
 ## Task / starting state

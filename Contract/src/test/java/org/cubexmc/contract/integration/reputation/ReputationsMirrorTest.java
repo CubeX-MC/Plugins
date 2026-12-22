@@ -39,7 +39,8 @@ class ReputationsMirrorTest {
 
         assertTrue(mirror.available());
         assertEquals(
-            List.of("Contract:completed", "Contract:cancelled", "Contract:expired", "Contract:disputed"),
+            List.of("Contract:completed", "Contract:cancelled", "Contract:expired", "Contract:disputed",
+                "Contract:review-count", "Contract:review-total", "Contract:review-points"),
             service.fields.stream().map(ReputationField::key).toList()
         );
         assertTrue(service.fields.get(0).higherIsBetter());
@@ -49,7 +50,7 @@ class ReputationsMirrorTest {
         mirror.add(player, "completed", 1.0);
 
         assertEquals(List.of(new Delta(player, "Contract:completed", 1.0)), service.deltas);
-        assertEquals(4, service.fields.size(), "the same service binding must not re-register fields");
+        assertEquals(7, service.fields.size(), "the same service binding must not re-register fields");
     }
 
     @Test

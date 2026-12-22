@@ -1,22 +1,30 @@
 package org.cubexmc.contract.command
 
+import org.bukkit.Bukkit
+import org.bukkit.OfflinePlayer
 import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
 import org.bukkit.command.TabCompleter
 import org.bukkit.entity.Player
+import org.cubexmc.command.ClickableLine
 import org.cubexmc.contract.ContractPlugin
 import org.cubexmc.gui.Pagination
+import org.cubexmc.contract.gui.AllianceDraft
 import org.cubexmc.contract.model.Contract
 import org.cubexmc.contract.model.BatchRepeatPolicy
 import org.cubexmc.contract.model.ContractObjective
 import org.cubexmc.contract.model.ContractStatus
+import org.cubexmc.contract.model.ContractType
 import org.cubexmc.contract.model.ObjectiveType
 import org.cubexmc.contract.model.Participant
 import org.cubexmc.contract.model.PayoutCondition
 import org.cubexmc.contract.model.PayoutRecipient
 import org.cubexmc.contract.model.PayoutRule
 import org.cubexmc.contract.service.ServiceResult
+import org.cubexmc.contract.service.ContractReviewService
+import org.cubexmc.contract.service.OpenContractLimits
+import org.cubexmc.core.CubexCommandSuggestions
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
@@ -25,18 +33,20 @@ import java.util.Locale
 import java.util.Optional
 
 class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, TabCompleter {
+    private val help = ContractCommandHelp(plugin::lang)
+
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         if (args.isEmpty()) {
             if (sender is Player && sender.hasPermission("contract.use")) {
                 plugin.gui().open(sender)
             } else {
-                send(sender, plugin.lang().message("help"))
+                help.sendHelp(sender)
             }
             return true
         }
 
         if (args[0].equals("help", ignoreCase = true)) {
-            send(sender, plugin.lang().message("help"))
+            help.sendHelp(sender, args.drop(1))
             return true
         }
 
@@ -47,11 +57,13 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             "mediate" -> mediate(sender, args)
             "partner" -> partner(sender, args)
             "sale" -> sale(sender, args)
+            "alliance" -> alliance(sender, args)
             "gui" -> gui(sender)
             "list" -> list(sender, args, false)
             "all" -> list(sender, args, true)
             "my" -> my(sender)
             "rep" -> rep(sender, args)
+            "review" -> review(sender, args)
             "info" -> info(sender, args)
             "accept" -> accept(sender, args)
             "submit" -> submit(sender, args)
@@ -62,7 +74,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             "withdraw" -> withdraw(sender, args)
             "admin" -> admin(sender, args)
             else -> {
-                send(sender, plugin.lang().message("help"))
+                help.sendUnknown(sender, args.toList())
                 true
             }
         }
@@ -83,7 +95,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         if (args.size < 6) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-wager"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val opponentName = args[1]
@@ -96,7 +108,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         }
         val text = parseContractText(args, 5, false)
         if (text == null) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-wager"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val result = plugin.contracts().createWager(
@@ -127,7 +139,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         if (args.size < 6) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-partner"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val partnerName = args[1]
@@ -140,7 +152,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         }
         val text = parseContractText(args, 5, true)
         if (text == null) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-partner"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val result = plugin.contracts().createPartnership(
@@ -170,7 +182,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         val player = requirePlayer(sender)
         if (player == null || !requirePermission(player, "contract.create")) return true
         if (args.size < 5) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-sale"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val price = parseDouble(args[2])
@@ -181,7 +193,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         }
         val text = parseContractText(args, 4, true)
         if (text == null) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-sale"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         plugin.gui().confirmSaleCommand(
@@ -196,13 +208,87 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         return true
     }
 
+    /**
+     * `/contract alliance <days> <my stake> --ally <name>:<stake> ... <title>|<description>`
+     *
+     * Parsing only. The roster is resolved to canonical player names, then handed to the same GUI
+     * confirmation page the wizard uses; the service re-checks permissions, limits, funds and the
+     * full roster, so nothing here can bypass the funding gates.
+     */
+    private fun alliance(sender: CommandSender, args: Array<String>): Boolean {
+        val player = requirePlayer(sender)
+        if (player == null || !requirePermission(player, "contract.create")) {
+            return true
+        }
+        if (args.size < MIN_ALLIANCE_ARGS) {
+            help.sendUsage(sender, args.toList())
+            return true
+        }
+        val days = parseInt(args[1])
+        val creatorStake = parseDouble(args[2])
+        if (days == null || creatorStake == null) {
+            send(sender, plugin.lang().message("invalid-number"))
+            return true
+        }
+        val roster = LinkedHashMap<String, Double>()
+        val seenUuids = HashSet<java.util.UUID>()
+        var index = 3
+        while (index < args.size && isAllyFlag(args[index])) {
+            if (index + 1 >= args.size) {
+                help.sendUsage(sender, args.toList())
+                return true
+            }
+            val entry = AllianceDraft.parseAllyEntry(args[index + 1])
+            if (entry == null) {
+                send(sender, ui("err-alliance-ally-format"))
+                return true
+            }
+            val resolved = resolveAlly(player, entry.name) ?: return true
+            if (!seenUuids.add(resolved.uniqueId)) {
+                send(sender, ui("err-alliance-duplicate-member", mapOf("name" to (resolved.name ?: entry.name))))
+                return true
+            }
+            roster[resolved.name ?: entry.name] = entry.stake
+            index += 2
+        }
+        if (roster.size < AllianceDraft.MIN_ALLIES) {
+            send(sender, ui("err-alliance-roster"))
+            return true
+        }
+        val rest = join(args, index)
+        if (rest.isBlank()) {
+            help.sendUsage(sender, args.toList())
+            return true
+        }
+        val splitIndex = rest.indexOf('|')
+        val title = if (splitIndex < 0) rest else rest.substring(0, splitIndex)
+        val description = if (splitIndex < 0) "" else rest.substring(splitIndex + 1)
+        plugin.gui().confirmAllianceCommand(player, days, creatorStake, roster, title, description)
+        return true
+    }
+
+    /** Resolves a typed ally to a known player; sends one localized failure and returns null otherwise. */
+    private fun resolveAlly(player: Player, typed: String): OfflinePlayer? {
+        @Suppress("DEPRECATION")
+        val candidate = Bukkit.getOfflinePlayer(typed)
+        if (!candidate.isOnline && !candidate.hasPlayedBefore()) {
+            send(player, ui("err-player-not-found", mapOf("name" to typed)))
+            return null
+        }
+        if (candidate.uniqueId == player.uniqueId) {
+            send(player, ui("err-alliance-roster-self"))
+            return null
+        }
+        return candidate
+    }
+
     private fun resolve(sender: CommandSender, args: Array<String>): Boolean {
         val player = requirePlayer(sender)
         if (player == null || !requirePermission(player, "contract.use")) {
             return true
         }
         if (args.size < 3) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to "/contract resolve <id> <a|b>")))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val contract = plugin.storage().findByPrefix(args[1])
@@ -229,7 +315,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         if (args.size < 3) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to "/contract mediate <id> <accept|pay|refund|owner|contractor>")))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val contract = plugin.storage().findByPrefix(args[1])
@@ -257,7 +343,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         if (args.size < 4) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-service"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val itemReward = args[1].equals("item", ignoreCase = true)
@@ -269,7 +355,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         }
         val text = parseContractText(args, 3, true, true, true)
         if (text == null) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-service"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val result =
@@ -361,7 +447,16 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         val result = plugin.contracts().accept(player, contract.get())
-        sendResult(sender, result, "accept-success")
+        if (!result.success()) {
+            sendFailure(sender, result)
+            return true
+        }
+        val accepted = result.contract() ?: throw NullPointerException("contract")
+        if (accepted.type() == ContractType.ALLIANCE) {
+            send(sender, allianceSignText(accepted, result))
+        } else {
+            send(sender, plugin.lang().message("accept-success", mapOf("id" to accepted.shortId())))
+        }
         return true
     }
 
@@ -408,6 +503,10 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         val resultContract = result.contract() ?: throw NullPointerException("contract")
+        if (resultContract.type() == ContractType.ALLIANCE) {
+            send(sender, allianceApproveText(resultContract, result))
+            return true
+        }
         send(sender, plugin.lang().message("approve-success", mapOf(
             "player" to (resultContract.contractorName() ?: ""),
             "amount" to plugin.economy().format(result.amount()),
@@ -425,7 +524,18 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         val result = plugin.contracts().cancel(player, contract.get())
-        sendResult(sender, result, "cancel-success")
+        if (!result.success()) {
+            sendFailure(sender, result)
+            return true
+        }
+        val cancelled = result.contract() ?: throw NullPointerException("contract")
+        if (cancelled.type() == ContractType.ALLIANCE && cancelled.status().isFinal()) {
+            send(sender, plugin.lang().message("alliance-refund-success", mapOf(
+                "amount" to plugin.economy().format(result.amount()),
+            )))
+            return true
+        }
+        send(sender, plugin.lang().message("cancel-success", mapOf("id" to cancelled.shortId())))
         return true
     }
 
@@ -435,7 +545,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         if (args.size < 3) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to plugin.lang().ui("usage-dispute"))))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val contract = findContract(sender, args)
@@ -443,7 +553,16 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         val result = plugin.contracts().dispute(player, contract.get(), join(args, 2))
-        sendResult(sender, result, "dispute-success")
+        if (!result.success()) {
+            sendFailure(sender, result)
+            return true
+        }
+        val disputed = result.contract() ?: throw NullPointerException("contract")
+        if (disputed.type() == ContractType.ALLIANCE) {
+            send(sender, plugin.lang().message("alliance-dispute-success"))
+        } else {
+            send(sender, plugin.lang().message("dispute-success"))
+        }
         return true
     }
 
@@ -461,10 +580,37 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         val fallbackName = if (args.size >= 2) args[1] else sender.name
         if (record == null) {
             send(sender, plugin.lang().ui("rep-empty", mapOf("name" to fallbackName)))
-            return true
+        } else {
+            send(sender, plugin.lang().ui("rep-header", mapOf("name" to record.name.ifBlank { fallbackName })))
+            send(sender, plugin.lang().ui("rep-line", mapOf("completed" to record.completed.toString(), "cancelled" to record.cancelled.toString(), "expired" to record.expired.toString(), "disputed" to record.disputed.toString())))
         }
-        send(sender, plugin.lang().ui("rep-header", mapOf("name" to record.name.ifBlank { fallbackName })))
-        send(sender, plugin.lang().ui("rep-line", mapOf("completed" to record.completed.toString(), "cancelled" to record.cancelled.toString(), "expired" to record.expired.toString(), "disputed" to record.disputed.toString())))
+        val uuid = if (args.size < 2 && sender is Player) sender.uniqueId else
+            plugin.reviews().findTarget(fallbackName) ?: plugin.reputation().findUuidByName(fallbackName)
+        if (uuid != null) {
+            val summary = plugin.reviews().summary(uuid)
+            send(sender, plugin.lang().ui("review-summary", mapOf("count" to summary.count.toString(),
+                "average" to String.format(Locale.ROOT, "%.2f", summary.average), "points" to summary.points.toString(),
+                "limit" to OpenContractLimits.forPlayer(plugin.config, plugin.reviews(), uuid).toString())))
+        }
+        return true
+    }
+
+    private fun review(sender: CommandSender, args: Array<String>): Boolean {
+        val player = requirePlayer(sender) ?: return true
+        if (!requirePermission(player, ContractReviewService.PERMISSION)) return true
+        if (args.size < 4) {
+            help.sendUsage(sender, args.toList()); return true
+        }
+        val contract = plugin.storage().findByPrefix(args[1]).orElse(null)
+        if (contract == null) { send(sender, plugin.lang().message("not-found")); return true }
+        val target = contract.participants().filter { participant ->
+            participant.uuid()?.toString().equals(args[2], ignoreCase = true) ||
+                participant.displayName()?.equals(args[2], ignoreCase = true) == true
+        }.singleOrNull()?.uuid()
+        if (target == null) { send(sender, plugin.lang().ui("review-participants-only")); return true }
+        val rating = args[3].toIntOrNull()
+        if (rating == null || rating !in 1..5) { send(sender, plugin.lang().ui("review-invalid-rating")); return true }
+        plugin.gui().confirmReviewCommand(player, contract, target, rating, args.drop(4).joinToString(" ").trim())
         return true
     }
 
@@ -483,12 +629,12 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
     }
 
     private fun admin(sender: CommandSender, args: Array<String>): Boolean {
-        if (!sender.hasPermission("contract.admin")) {
+        if (ContractCommandHelp.GUIDE.literals(sender, listOf("admin")).isEmpty()) {
             send(sender, plugin.lang().message("no-permission"))
             return true
         }
         if (args.size < 2) {
-            send(sender, plugin.lang().ui("usage-admin"))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val action = args[1].lowercase(Locale.ROOT)
@@ -510,12 +656,16 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             }
             return true
         }
+        if (action !in SETTLE_ACTIONS) {
+            help.sendUnknown(sender, args.toList())
+            return true
+        }
         if (!sender.hasPermission("contract.admin.settle")) {
             send(sender, plugin.lang().message("no-permission"))
             return true
         }
         if (args.size < 3) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to "/contract admin $action <id>")))
+            help.sendUsage(sender, args.toList())
             return true
         }
         val contract = plugin.storage().findByPrefix(args[2])
@@ -524,6 +674,9 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return true
         }
         val value = contract.get()
+        if (action == "breach") {
+            return adminBreach(sender, value, args)
+        }
         val result: ServiceResult
         val successKey: String
         when (action) {
@@ -540,7 +693,7 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
                 successKey = "admin-close-success"
             }
             else -> {
-                send(sender, plugin.lang().ui("usage-admin"))
+                help.sendUsage(sender, args.toList())
                 return true
             }
         }
@@ -548,13 +701,50 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             sendFailure(sender, result)
             return true
         }
+        if (action == "refund" && value.type() == ContractType.ALLIANCE) {
+            send(sender, plugin.lang().message("admin-alliance-refund-success", mapOf(
+                "amount" to plugin.economy().format(result.amount()),
+            )))
+            return true
+        }
         send(sender, plugin.lang().message(successKey, mapOf("id" to value.shortId())))
+        return true
+    }
+
+    /**
+     * `/contract admin breach <id> <defaulter>`: names the member whose principal is forfeited on a
+     * fully signed disputed alliance. It is a player-only action because the service records the
+     * admin's UUID as the settlement actor; the service re-checks `contract.admin.settle`.
+     */
+    private fun adminBreach(sender: CommandSender, contract: Contract, args: Array<String>): Boolean {
+        if (args.size < 4) {
+            help.sendUsage(sender, args.toList())
+            return true
+        }
+        val admin = requirePlayer(sender) ?: return true
+        val defaulterName = args[3]
+        @Suppress("DEPRECATION")
+        val defaulter = Bukkit.getOfflinePlayer(defaulterName)
+        val member = contract.participants().firstOrNull { it.uuid() == defaulter.uniqueId }
+        if (member == null) {
+            send(sender, ui("err-alliance-breach-member", mapOf("name" to defaulterName)))
+            return true
+        }
+        val result = plugin.contracts().resolveAlliance(admin, contract, defaulter.uniqueId)
+        if (!result.success()) {
+            sendFailure(sender, result)
+            return true
+        }
+        send(sender, plugin.lang().message("alliance-breach-success", mapOf(
+            "name" to (member.displayName() ?: defaulterName),
+            "amount" to plugin.economy().format(result.amount()),
+        )))
         return true
     }
 
     private fun findContract(sender: CommandSender, args: Array<String>): Optional<Contract> {
         if (args.size < 2) {
-            send(sender, plugin.lang().message("invalid-usage", mapOf("usage" to "/contract ${args[0]} <id>")))
+            help.sendUsage(sender, args.toList())
             return Optional.empty()
         }
         val contract = plugin.storage().findByPrefix(args[1])
@@ -578,14 +768,15 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         send(sender, plugin.lang().message("list-header", mapOf("page" to currentPage.toString(), "pages" to pages.toString())))
         for (index in start until end) {
             val contract = contracts[index]
-            send(sender, plugin.lang().message("list-line", mapOf(
+            val line = plugin.lang().message("list-line", mapOf(
                 "id" to contract.shortId(),
                 "title" to contract.title(),
                 "type" to plugin.lang().type(contract.type()),
                 "status" to plugin.lang().status(contract.status()),
                 "reward" to rewardSummary(contract),
                 "owner" to (contract.ownerName() ?: ""),
-            )))
+            ))
+            ClickableLine.suggest(sender, line, "/contract info ${contract.shortId()}", plugin.lang().command("list-hint"))
         }
         send(sender, plugin.lang().message("list-footer"))
     }
@@ -607,6 +798,9 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         )))
         if (privileged && contract.status() == ContractStatus.DISPUTED && contract.disputeReason() != null) {
             send(sender, plugin.lang().ui("info-dispute-reason", mapOf("value" to (contract.disputeReason() ?: ""))))
+        }
+        if (contract.type() == ContractType.ALLIANCE) {
+            sendAllianceInfo(sender, contract, privileged)
         }
         val objective = contract.objective()
         if (objective != null) {
@@ -763,6 +957,57 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         send(sender, plugin.lang().message("operation-failed", mapOf("reason" to result.reason())))
     }
 
+    /** Signing progress, per-member funded state and total principal for an ALLIANCE record. */
+    private fun sendAllianceInfo(sender: CommandSender, contract: Contract, privileged: Boolean) {
+        val agreement = contract.allianceAgreement()
+        if (agreement == null) {
+            send(sender, ui("err-alliance-invalid"))
+            return
+        }
+        send(sender, ui("info-alliance-progress", mapOf(
+            "signed" to agreement.signatures().size.toString(),
+            "total" to agreement.members().size.toString(),
+            "approved" to agreement.approvals().size.toString(),
+        )))
+        for (participant in contract.participants()) {
+            val uuid = participant.uuid() ?: continue
+            val name = if (privileged) (participant.displayName() ?: plugin.lang().term("unspecified", "Unspecified")) else plugin.lang().term("assigned", "Assigned")
+            val state = plugin.lang().term(
+                if (agreement.hasAccepted(uuid)) "alliance-signed" else "alliance-pending",
+                if (agreement.hasAccepted(uuid)) "signed" else "pending",
+            )
+            send(sender, ui("info-alliance-member", mapOf(
+                "name" to name,
+                "stake" to plugin.economy().format(participant.moneyStake()),
+                "state" to state,
+            )))
+        }
+        val total = contract.participants().fold(BigDecimal.ZERO) { sum, participant -> sum.add(participant.moneyStake()) }
+        send(sender, ui("info-alliance-total", mapOf("value" to plugin.economy().format(total))))
+    }
+
+    private fun allianceSignText(contract: Contract, result: ServiceResult): String {
+        val amount = plugin.economy().format(result.amount())
+        if (contract.status() == ContractStatus.IN_PROGRESS) {
+            return plugin.lang().message("alliance-sign-complete-success", mapOf("amount" to amount))
+        }
+        val agreement = contract.allianceAgreement()
+        val remaining = if (agreement == null) 0 else agreement.members().size - agreement.signatures().size
+        return plugin.lang().message("alliance-sign-success", mapOf(
+            "amount" to amount,
+            "remaining" to remaining.toString(),
+        ))
+    }
+
+    private fun allianceApproveText(contract: Contract, result: ServiceResult): String {
+        if (result.amount().signum() > 0) {
+            return plugin.lang().message("alliance-settled-success", mapOf("amount" to plugin.economy().format(result.amount())))
+        }
+        val agreement = contract.allianceAgreement()
+        val remaining = if (agreement == null) 0 else agreement.members().size - agreement.approvals().size
+        return plugin.lang().message("alliance-approve-success", mapOf("remaining" to remaining.toString()))
+    }
+
     private fun requirePlayer(sender: CommandSender): Player? {
         if (sender is Player) {
             return sender
@@ -880,6 +1125,8 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
 
     private fun isMediatorFlag(arg: String): Boolean = arg.equals("--mediator", ignoreCase = true) || arg.equals("-m", ignoreCase = true)
 
+    private fun isAllyFlag(arg: String): Boolean = arg.equals("--ally", ignoreCase = true) || arg.equals("-a", ignoreCase = true)
+
     private fun isObjectiveFlag(arg: String): Boolean = arg.equals("--objective", ignoreCase = true) || arg.equals("-o", ignoreCase = true)
 
     private fun isCountFlag(arg: String): Boolean = arg.equals("--count", ignoreCase = true) || arg.equals("-n", ignoreCase = true)
@@ -940,8 +1187,39 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
     private fun parseInt(value: String, fallback: Int): Int = parseInt(value) ?: fallback
 
     override fun onTabComplete(sender: CommandSender, command: Command, alias: String, args: Array<String>): List<String> {
-        if (args.size == 1) {
-            return startsWith(listOf("gui", "service", "wager", "resolve", "mediate", "partner", "sale", "list", "all", "my", "rep", "info", "accept", "submit", "claim", "approve", "cancel", "dispute", "withdraw", "admin", "help"), args[0])
+        val commands = ContractCommandHelp.GUIDE.literals(sender)
+        CubexCommandSuggestions.root(args, listOf("help") + commands)?.let { return it }
+        if (args.size == 2 && args[0].equals("help", ignoreCase = true)) return startsWith(commands, args[1])
+        if (args[0].lowercase(Locale.ROOT) !in commands) return emptyList()
+        if (args[0].equals("review", ignoreCase = true)) {
+            if (sender !is Player || !sender.hasPermission(ContractReviewService.PERMISSION)) return emptyList()
+            if (args.size == 2) return startsWith(plugin.storage().all().filter {
+                plugin.reviewService().targets(sender, it).isNotEmpty()
+            }.map { it.shortId() }, args[1])
+            val contract = plugin.storage().findByPrefix(args[1]).orElse(null) ?: return emptyList()
+            val targets = plugin.reviewService().targets(sender, contract)
+            if (args.size == 3) return startsWith(targets.mapNotNull { it.displayName() }, args[2])
+            if (args.size == 4 && targets.isNotEmpty()) return startsWith(listOf("1", "2", "3", "4", "5"), args[3])
+            return emptyList()
+        }
+        if (args.size >= 4 && args[0].equals("alliance", ignoreCase = true)) {
+            val current = args.last()
+            if (args.size >= 5 && isAllyFlag(args[args.size - 2])) {
+                return startsWith(Bukkit.getOnlinePlayers().map { it.name }, current)
+            }
+            if (args.size == 4 || current.startsWith("-")) {
+                return startsWith(listOf("--ally"), current)
+            }
+            return listOf()
+        }
+        if (args.size == 2 && args[0].lowercase(Locale.ROOT) in PLAYER_FIRST_COMMANDS) {
+            return startsWith(Bukkit.getOnlinePlayers().map { it.name } - sender.name, args[1])
+        }
+        if (args.size == 5 && args[0].equals("wager", ignoreCase = true)) {
+            return startsWith(Bukkit.getOnlinePlayers().map { it.name } - sender.name, args[4])
+        }
+        if (args.size == 3 && args[0].equals("resolve", ignoreCase = true)) {
+            return startsWith(listOf("a", "b"), args[2])
         }
         if (args.size == 4 && args[0].equals("service", ignoreCase = true)) {
             val flags = ArrayList(listOf("--mediator", "--objective"))
@@ -966,7 +1244,16 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             return startsWith(listOf("accept", "pay", "refund", "owner", "contractor", "a", "b"), args[2])
         }
         if (args.size == 2 && args[0].equals("admin", ignoreCase = true)) {
-            return startsWith(listOf("reload", "pay", "refund", "close"), args[1])
+            return startsWith(ContractCommandHelp.GUIDE.literals(sender, listOf("admin")), args[1])
+        }
+        if (args.size == 4 && args[0].equals("admin", ignoreCase = true) && args[1].equals("breach", ignoreCase = true)) {
+            val prefix = args[3].lowercase(Locale.ROOT)
+            val contract = plugin.storage().findByPrefix(args[2]).orElse(null)
+            if (contract == null) {
+                return listOf()
+            }
+            return contract.participants().mapNotNull { it.displayName() }
+                .filter { it.lowercase(Locale.ROOT).startsWith(prefix) }
         }
         if ((args.size == 2 && listOf("info", "accept", "submit", "claim", "approve", "cancel", "dispute", "withdraw", "resolve", "mediate").contains(args[0].lowercase(Locale.ROOT))) ||
             (args.size == 3 && args[0].equals("admin", ignoreCase = true))
@@ -984,16 +1271,8 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
         return listOf()
     }
 
-    private fun startsWith(values: List<String>, prefix: String): List<String> {
-        val lower = prefix.lowercase(Locale.ROOT)
-        val result = ArrayList<String>()
-        for (value in values) {
-            if (value.startsWith(lower)) {
-                result.add(value)
-            }
-        }
-        return result
-    }
+    private fun startsWith(values: List<String>, prefix: String): List<String> =
+        CubexCommandSuggestions.matching(values, prefix)
 
     private class ContractText(
         private val title: String,
@@ -1016,6 +1295,11 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
     companion object {
         private const val BATCH_CREATE_PERMISSION = "contract.create.batch"
         private const val DEFAULT_REPEAT_COOLDOWN_HOURS = 24
+        private val SETTLE_ACTIONS = setOf("pay", "refund", "close", "breach")
+        private val PLAYER_FIRST_COMMANDS = setOf("wager", "partner", "sale", "rep")
+
+        /** Minimum `/contract alliance` argument count: days, stake, two --ally pairs and a title. */
+        private const val MIN_ALLIANCE_ARGS = 8
         private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
             .withZone(ZoneId.systemDefault())
     }

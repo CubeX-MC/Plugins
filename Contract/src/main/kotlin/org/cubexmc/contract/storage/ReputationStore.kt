@@ -57,6 +57,9 @@ class ReputationStore : Reloadable, Terminable {
 
     fun findByName(name: String): Record? = records.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
+    fun findUuidByName(name: String): UUID? = records.entries.filter { it.value.name.equals(name, ignoreCase = true) }
+        .map { it.key }.singleOrNull()
+
     fun recordCancelled(uuid: UUID, name: String?) {
         mutate(uuid, name).cancelled++
         mirror(uuid, "cancelled", 1.0)

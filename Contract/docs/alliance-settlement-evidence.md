@@ -1,5 +1,9 @@
 # ALLIANCE 终态结算 · CT-A01 · 2026-10-01
 
+> 后续 CT-A02 玩家命令/GUI 入口（2026-10-18）见
+> [`alliance-player-entry-evidence.md`](alliance-player-entry-evidence.md)。本文保留终态 service 切片的
+> 历史实现与验证结果；当前待办仍以根 PLAN 为准。
+
 ## 开工与设计
 
 - 阶段：根 PLAN §5.1 CT-A01；R3（资金、持久化与恢复）。起点分支 main，Contract 工作树无改动。

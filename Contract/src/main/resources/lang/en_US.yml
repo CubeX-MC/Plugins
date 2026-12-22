@@ -1,4 +1,4 @@
-lang-version: 7
+lang-version: 9
 prefix: "<#F4D03F>[Contract]<#F1F5F9> "
 
 status:
@@ -102,6 +102,37 @@ objective-prompts:
   default: "<#FFE066>Enter a target"
 
 ui:
+  loan-invalid: "<#E63946>Invalid loan participants, whole-cent amounts, term or text."
+  loan-limit: "<#E63946>Your active contract limit has been reached."
+  loan-funds: "<#E63946>Insufficient funds for this loan transaction."
+  loan-party: "<#E63946>This action is restricted to the current loan participants."
+  loan-state: "<#E63946>This loan is no longer eligible for that action. Disbursed principal cannot be refunded from escrow."
+  loan-review: "<#E63946>The loan is held. Check its transfer journal and economy records before retrying an uncertain payment."
+  loan-offline: "<#FFE066>The account owner must be online before a prepared withdrawal can continue."
+  review-no-permission: '<#E63946>You do not have permission to submit contract reviews.'
+  review-contract-missing: '<#E63946>This contract is no longer available.'
+  review-completed-only: '<#E63946>Only completed contracts can be reviewed.'
+  review-participants-only: '<#E63946>Choose another participant in this contract; mediators cannot review or be reviewed.'
+  review-invalid-rating: '<#E63946>Use a whole rating from 1 to 5 stars.'
+  review-invalid-comment: '<#E63946>Use a comment of at most 200 characters without line breaks or control characters.'
+  review-duplicate: '<#E63946>You have already reviewed this participant in this contract.'
+  review-unresolved: '<#E63946>Settlement records still require reconciliation. Review after they have been resolved.'
+  review-save-failed: '<#E63946>The review could not be saved. It was not submitted; try again after the storage issue is resolved.'
+  review-success: '<#69DB7C>Your review was saved.'
+  review-no-targets: '<#FFE066>No participants remain eligible for your review in this contract.'
+  review-action: '<#69DB7C>Review a participant'
+  review-permanent: '<#FFE066>One review per participant per completed contract. It cannot be edited or withdrawn.'
+  review-target-title: 'Review contract #<id>'
+  review-target-detail: '<#CFD8DC>Select this participant, then choose stars and confirm.'
+  review-next: '<#69DB7C>Next page'
+  review-stars-title: 'Choose a rating'
+  review-stars: '<#FFE066><rating> star(s)'
+  review-comment: '<#69DB7C>Edit optional comment'
+  review-comment-value: '<#CFD8DC>Comment: <#FFFFFF><comment>'
+  review-comment-prompt: '<#FFE066>Enter up to 200 characters; clear removes the comment and cancel returns.'
+  review-preview: '<#CFD8DC>Contract #<id> · <#FFFFFF><name> · <rating>/5 stars'
+  review-confirm: 'Confirm permanent review'
+  review-summary: '<#CFD8DC>Reviews <count> · average <average>/5 · points <points> · publishing limit <limit>'
   err-alliance-create-permission: "You do not have permission to create an alliance contract."
   err-alliance-action-permission: "You do not have permission to perform this alliance action."
   err-alliance-action-member: "Only funded members of this alliance may perform this action."
@@ -124,6 +155,85 @@ ui:
   err-alliance-invalid: "The alliance terms or signatures are invalid. Ask an admin to review them."
   err-alliance-member-only: "Only allies invited to this contract may sign."
   err-alliance-already-signed: "You have already signed and escrowed your stake. You will not be charged again."
+  # ---- ALLIANCE player entry --------------------------------------------------
+  err-alliance-ally-format: "Use <name>:<stake>, for example Bob:20.00."
+  err-alliance-duplicate-member: "<name> is already in this alliance roster."
+  err-alliance-roster-self: "You are already the alliance creator; do not invite yourself."
+  err-alliance-breach-member: "<name> is not a funded member of this alliance."
+  err-alliance-pay-blocked: "An alliance has no direct payment path; use a refund or a named breach ruling."
+  err-alliance-draft-changed: "The alliance draft changed after the preview; review it and sign again."
+  wizard-type-alliance: "<#69DB7C>ALLIANCE"
+  wizard-type-alliance-1: "<#CFD8DC>Three or more members each escrow their own principal"
+  wizard-type-alliance-2: "<#CFD8DC>Every member must sign and then approve before settlement"
+  field-alliance-roster: "<#FFE066>Alliance members"
+  field-alliance-add: "<#69DB7C>Add ally"
+  field-alliance-add-detail: "<#CFD8DC>Type a player name and stake in chat, e.g. Bob:20.00"
+  field-alliance-remove: "<#E63946>Remove ally"
+  field-alliance-remove-detail: "<#CFD8DC>Pick an invited ally to remove"
+  field-alliance-empty: "<#CFD8DC>No allies added yet; at least two are required"
+  field-alliance-member: "<#CFD8DC>- <#FFFFFF><name>: <#69DB7C><stake>"
+  prompt-alliance-ally: "<#FFE066>Type an ally name and stake, e.g. <#FFFFFF>Bob:20.00<#FFE066>."
+  alliance-ally-added: "<#69DB7C>Added <#FFE066><name><#69DB7C> with a <#FFE066><stake><#69DB7C> stake."
+  alliance-ally-removed: "<#69DB7C>Removed <#FFE066><name><#69DB7C> from the alliance."
+  alliance-remove-button: "<#E63946>Remove <#FFFFFF><name>"
+  preview-alliance-incomplete: "<#CFD8DC>Fill in the roster, stakes and duration to preview the alliance terms"
+  preview-alliance-roster: "<#FFE066>Members and stakes:"
+  preview-alliance-member: "<#CFD8DC>- <role> <#FFFFFF><name><#CFD8DC>: <#69DB7C><stake>"
+  preview-alliance-total: "<#FFE066>Total principal: <#69DB7C><value>"
+  preview-alliance-creator-escrow: "<#E63946>You escrow <value> now; every ally escrows their own stake when signing."
+  preview-alliance-note: "<#CFD8DC>Before everyone signs, cancelling only refunds funded members."
+  detail-alliance-progress: "<#CFD8DC>Signatures: <#FFFFFF><signed>/<total> <#CFD8DC>· approvals: <#FFFFFF><approved>/<total>"
+  detail-alliance-member: "<#CFD8DC>   <name>: <#69DB7C><stake> <#CFD8DC>(<state>)"
+  detail-alliance-total: "<#CFD8DC>Total principal: <#69DB7C><value>"
+  action-alliance-sign: "<#69DB7C>Sign and escrow my stake"
+  action-alliance-sign-amount: "<#CFD8DC>Your stake: <#69DB7C><value>"
+  action-alliance-sign-detail: "<#CFD8DC>Held until every member signs and approves"
+  action-alliance-signed: "<#69DB7C>You already signed"
+  action-alliance-signed-waiting: "<#CFD8DC>Waiting for <remaining> more signature(s)"
+  action-alliance-approve: "<#69DB7C>Approve the alliance result"
+  action-alliance-approve-detail: "<#CFD8DC>The final approval returns every member's principal"
+  action-alliance-approved: "<#69DB7C>You already approved"
+  action-alliance-approved-waiting: "<#CFD8DC>Waiting for <remaining> more approval(s)"
+  inbox-alliance-sign: "Sign and escrow your alliance stake"
+  inbox-alliance-approve: "Approve the alliance result"
+  inbox-alliance-settled: "Alliance settled; funded principals were returned"
+  progress-alliance-signatures: "Waiting for signatures: <signed>/<total> members have funded"
+  progress-alliance-approvals: "Waiting for approvals: <approved>/<total> members approved"
+  confirm-alliance-create-title: "Create alliance"
+  confirm-alliance-create-lead: "About to create an ALLIANCE contract with <count> members."
+  confirm-alliance-sign-title: "Sign alliance #<id>"
+  confirm-alliance-sign-1: "Signing escrows your stake <value> immediately."
+  confirm-alliance-sign-2: "If not everyone signs before the deadline, the alliance closes and only funded members are refunded."
+  confirm-alliance-sign-last: "This is the final signature: the alliance activates and every member must then approve."
+  confirm-alliance-approve-title: "Approve alliance #<id>"
+  confirm-alliance-approve-1: "Records your approval of the alliance result."
+  confirm-alliance-approve-2: "You get your principal <value> back when the last member approves."
+  confirm-alliance-approve-last: "This is the final approval: every funded principal is returned now."
+  confirm-alliance-cancel-title: "Cancel alliance #<id>"
+  confirm-alliance-cancel-pending-1: "Only funded members are refunded; invited allies who did not sign are not charged."
+  confirm-alliance-cancel-pending-2: "The alliance closes and cannot be signed after cancellation."
+  confirm-alliance-cancel-active-1: "Every member has signed, so cancelling no longer refunds directly."
+  confirm-alliance-cancel-active-2: "The alliance moves to dispute; an admin must refund or rule a named breach."
+  alliance-cancel-dispute: "<#FFE066>Everyone has signed, so cancelling moved the alliance to dispute; an admin must settle it."
+  admin-alliance-refund: "<#E63946>Release every funded principal"
+  admin-alliance-refund-detail: "<#CFD8DC>Refunds each funded member's own stake and closes the alliance"
+  admin-alliance-breach: "<#E63946>Rule a named breach"
+  admin-alliance-breach-detail: "<#CFD8DC>Pick the member who broke the terms; their principal is split among the others"
+  admin-alliance-breach-blocked: "<#CFD8DC>Requires a fully signed alliance that is already disputed"
+  admin-alliance-close-blocked: "<#CFD8DC>Alliances must be settled by refund or named breach; they cannot be closed"
+  admin-alliance-picker-title: "Named breach in alliance #<id>"
+  admin-alliance-picker-lead: "<#E63946>Choose the member whose stake is forfeited"
+  admin-alliance-member-lore: "<#CFD8DC>Stake: <#69DB7C><value>"
+  admin-alliance-picker-more: "<#CFD8DC>And <count> more member(s) outside this page"
+  confirm-admin-alliance-refund-title: "Admin refund: alliance #<id>"
+  confirm-admin-alliance-refund-1: "Refunds each funded member's own principal."
+  confirm-admin-alliance-refund-2: "Signed members only; invited allies who never signed are not charged."
+  confirm-alliance-breach-title: "Rule a named breach: <name>"
+  confirm-alliance-breach-1: "<name>'s principal <value> is split among the other members."
+  confirm-alliance-breach-2: "<name> receives nothing and the alliance completes."
+  info-alliance-progress: "<#FFE066>Signatures: <#FFFFFF><signed>/<total> <#CFD8DC>· approvals: <#FFFFFF><approved>/<total>"
+  info-alliance-member: "    <#CFD8DC>- <#FFE066><name><#CFD8DC>: <#69DB7C><stake> <#CFD8DC>(<state>)"
+  info-alliance-total: "<#FFE066>Total principal: <#69DB7C><value>"
   # ---- Shared values -----------------------------------------------------------
   value-unset: "not set"
   value-none: "none"
@@ -515,12 +625,6 @@ ui:
   objective-settle-failed: "<#E63946>Objective met, but automatic settlement failed: <#FFFFFF><reason>"
 
   # ---- Command output ----------------------------------------------------------
-  usage-service: "/contract service \\<reward|item> \\<days> [--count \\<n>] [--repeat \\<unlimited|once|cooldown>] [--cooldown \\<hours>] [--mediator \\<player>] [--objective \\<type> \\<target> \\<amount>] \\<title>|\\<description>"
-  usage-wager: "/contract wager \\<opponent> \\<stake> \\<days> \\<arbiter> \\<title>|\\<description>"
-  usage-partner: "/contract partner \\<partner> \\<my stake> \\<their stake> \\<days> [--mediator \\<player>] \\<title>|\\<description>"
-  usage-sale: "/contract sale \\<buyer> \\<price> \\<days> [--mediator \\<player>] \\<title>|\\<description>"
-  usage-dispute: "/contract dispute \\<id> \\<reason>"
-  usage-admin: "<#FFE066>/contract admin reload|pay|refund|close \\<id>"
   rep-empty: "<#FFE066><name> has no contract track record yet."
   rep-header: "<#F4D03F>Track record for <name>:"
   rep-line: "<#CFD8DC>Completed <#69DB7C><completed> <#CFD8DC>· cancelled <#FFE066><cancelled> <#CFD8DC>· expired <#E63946><expired> <#CFD8DC>· disputed <#E63946><disputed>"
@@ -765,6 +869,8 @@ terms:
   approved-roles: "Approved roles"
   mediator-pending: "Mediator pending"
   mediator-accepted: "Mediator accepted"
+  alliance-signed: "signed"
+  alliance-pending: "pending"
 
 messages:
   player-only: "<prefix><#E63946>Only players can use this command."
@@ -775,7 +881,6 @@ messages:
   reload-skipped: "<prefix><#FFE066>Reload stages skipped: <#FFFFFF><stages>"
   not-found: "<prefix><#E63946>Contract not found, or the ID prefix is ambiguous."
   invalid-number: "<prefix><#E63946>Invalid number."
-  invalid-usage: "<prefix><#FFE066>Usage: <usage>"
   create-success: "<prefix><#69DB7C>Contract posted: <#FFE066>#<id> <#F1F5F9>escrowed <#69DB7C><amount><#F1F5F9>."
   batch-create-success: "<prefix><#69DB7C>Posted <#FFE066><count> <#69DB7C>service contracts. First contract: <#FFE066>#<id><#69DB7C>."
   wager-create-success: "<prefix><#69DB7C>Wager opened for <#FFE066><opponent><#69DB7C>: <#FFE066>#<id> <#F1F5F9>stake <#69DB7C><stake><#F1F5F9>."
@@ -793,6 +898,15 @@ messages:
   admin-pay-success: "<prefix><#69DB7C>Forced payment for contract <#FFE066>#<id><#69DB7C>."
   admin-refund-success: "<prefix><#69DB7C>Forced refund for contract <#FFE066>#<id><#69DB7C>."
   admin-close-success: "<prefix><#69DB7C>Closed contract <#FFE066>#<id><#69DB7C> without moving funds."
+  admin-alliance-refund-success: "<prefix><#69DB7C>Alliance refunded; <#FFE066><amount><#69DB7C> returned to funded members."
+  alliance-create-success: "<prefix><#69DB7C>Alliance <#FFE066>#<id><#69DB7C> opened. You escrowed <#FFE066><amount><#69DB7C>; <#FFE066><count><#69DB7C> allies must sign."
+  alliance-sign-success: "<prefix><#69DB7C>Signed and escrowed <#FFE066><amount><#69DB7C>. Waiting for <#FFE066><remaining><#69DB7C> more signature(s)."
+  alliance-sign-complete-success: "<prefix><#69DB7C>Signed and escrowed <#FFE066><amount><#69DB7C>. Everyone has signed; every member must now approve."
+  alliance-approve-success: "<prefix><#69DB7C>Approval recorded. Waiting for <#FFE066><remaining><#69DB7C> more approval(s)."
+  alliance-settled-success: "<prefix><#69DB7C>Alliance settled; <#FFE066><amount><#69DB7C> total principal returned to funded members."
+  alliance-refund-success: "<prefix><#69DB7C>Alliance closed; <#FFE066><amount><#69DB7C> refunded to funded members."
+  alliance-breach-success: "<prefix><#69DB7C>Named breach ruled against <#FFE066><name><#69DB7C>; <#FFE066><amount><#69DB7C> paid to the other members."
+  alliance-dispute-success: "<prefix><#FFE066>Alliance dispute opened; an admin can refund or rule a named breach."
   cannot-create: "<prefix><#E63946>Cannot create contract: <reason>"
   operation-failed: "<prefix><#E63946>Operation failed: <reason>"
   description-input-start: "<prefix><#FFE066>Type the contract description in chat; use <#E63946>cancel <#FFE066>to cancel or <#E63946>clear <#FFE066>to clear it."
@@ -820,28 +934,48 @@ messages:
     <approval>
     <#FFE066>Accept-by: <#FFFFFF><deadline>
     <#FFE066>Description: <#F1F5F9><description>
-  help: |
-    <#F4D03F>==== Contract ====
-    <#FFE066>/contract <#F1F5F9>- Open the board
-    <#FFE066>/contract service \<reward|item> \<days> \<title>|\<description> <#F1F5F9>- Post a service contract; item escrows the main-hand item as reward
-    <#CFD8DC>Batch: <#FFE066>/contract service \<reward|item> \<days> --count \<amount> --repeat \<unlimited|once|cooldown> [--cooldown \<hours>] \<title>|\<description>
-    <#CFD8DC>Optional: <#FFE066>--mediator \<player>
-    <#CFD8DC>System verified: <#FFE066>/contract service \<reward|item> \<days> --objective \<type> \<target> \<amount> \<title>|\<description>
-    <#CFD8DC>Objective types: <#FFE066>craft_item/block_break/fish/block_place/kill_entity/kill_player/consume_item/deliver_item/deliver_money/enchant_item/shear/breed/tame/chat/block_interact/run_command/use_item
-    <#FFE066>/contract wager \<opponent> \<stake> \<days> \<arbiter> \<title>|\<description> <#F1F5F9>- Open a wager
-    <#FFE066>/contract partner \<partner> \<my stake> \<their stake> \<days> \<title>|\<description> <#F1F5F9>- Invite a partner
-    <#CFD8DC>Optional: <#FFE066>/contract partner \<partner> \<my stake> \<their stake> \<days> --mediator \<player> \<title>|\<description>
-    <#FFE066>/contract sale \<buyer> \<price> \<days> \<title>|\<description> <#F1F5F9>- Preview and sign a main-hand item sale
-    <#FFE066>/contract resolve \<id> \<a|b> <#F1F5F9>- Arbiter resolves a wager
-    <#FFE066>/contract mediate \<id> \<accept|pay|refund|owner|contractor> <#F1F5F9>- Mediator accepts duties or resolves
-    <#FFE066>/contract list [page] <#F1F5F9>- List open service contracts
-    <#FFE066>/contract my <#F1F5F9>- List contracts related to you
-    <#FFE066>/contract rep [player] <#F1F5F9>- View a player's track record
-    <#FFE066>/contract info \<id> <#F1F5F9>- Show details
-    <#FFE066>/contract accept \<id> <#F1F5F9>- Accept a contract or invite
-    <#FFE066>/contract submit \<id> <#F1F5F9>- Submit completion or deliver objective items/money
-    <#FFE066>/contract claim \<id> <#F1F5F9>- Claim stored delivery or reward items
-    <#FFE066>/contract approve \<id> <#F1F5F9>- Approve payment or partnership completion
-    <#FFE066>/contract cancel \<id> <#F1F5F9>- Cancel when allowed
-    <#FFE066>/contract dispute \<id> \<reason> <#F1F5F9>- Open a dispute
-    <#FFE066>/contract withdraw \<id> <#F1F5F9>- Withdraw a dispute you opened
+
+# /contract help and usage hints. Lines follow the viewer permissions and are clickable; details only show for a single command.
+commands:
+  header: '<#F4D03F>==== Contract ===='
+  help:
+    gui: '<#FFE066>/contract gui <#F1F5F9>- open the contract hall (plain /contract works too)'
+    list: '<#FFE066>/contract list [page] <#F1F5F9>- list open contracts'
+    my: '<#FFE066>/contract my <#F1F5F9>- list your contracts'
+    info: '<#FFE066>/contract info \<id> <#F1F5F9>- show contract details'
+    accept: '<#FFE066>/contract accept \<id> <#F1F5F9>- take a contract or sign an invitation'
+    submit: '<#FFE066>/contract submit \<id> <#F1F5F9>- submit completion or deliver the required items/money'
+    claim: '<#FFE066>/contract claim \<id> <#F1F5F9>- claim items stored by a contract'
+    approve: '<#FFE066>/contract approve \<id> <#F1F5F9>- confirm completion and pay'
+    cancel: '<#FFE066>/contract cancel \<id> <#F1F5F9>- cancel when allowed'
+    dispute: '<#FFE066>/contract dispute \<id> \<reason> <#F1F5F9>- open a dispute'
+    withdraw: '<#FFE066>/contract withdraw \<id> <#F1F5F9>- withdraw a dispute you opened'
+    review: '<#FFE066>/contract review \<id> \<player> \<1-5> [comment] <#F1F5F9>- review a participant of a completed contract (permanent)'
+    rep: '<#FFE066>/contract rep [player] <#F1F5F9>- show a track record'
+    service: '<#FFE066>/contract service \<reward|item> \<days> \<title>|\<description> <#F1F5F9>- post a service contract; item uses your main-hand item as the reward'
+    sale: '<#FFE066>/contract sale \<buyer> \<price> \<days> \<title>|\<description> <#F1F5F9>- sell your main-hand item'
+    wager: '<#FFE066>/contract wager \<opponent> \<stake> \<days> \<arbiter> \<title>|\<description> <#F1F5F9>- open a wager'
+    partner: '<#FFE066>/contract partner \<partner> \<my stake> \<their stake> \<days> \<title>|\<description> <#F1F5F9>- invite a partner'
+    alliance: '<#FFE066>/contract alliance \<days> \<my stake> --ally \<name>:\<stake> --ally \<name>:\<stake> \<title>|\<description> <#F1F5F9>- open an alliance; every member funds their own stake'
+    resolve: '<#FFE066>/contract resolve \<id> \<a|b> <#F1F5F9>- decide a wager as its arbiter'
+    mediate: '<#FFE066>/contract mediate \<id> \<accept|pay|refund|owner|contractor> <#F1F5F9>- accept mediator duty or decide'
+    all: '<#FFE066>/contract all [page] <#F1F5F9>- list every contract (admin)'
+    admin-pay: '<#FFE066>/contract admin pay \<id> <#F1F5F9>- force payment (admin)'
+    admin-refund: '<#FFE066>/contract admin refund \<id> <#F1F5F9>- force a refund (admin)'
+    admin-close: '<#FFE066>/contract admin close \<id> <#F1F5F9>- force-close a contract (admin)'
+    admin-breach: '<#FFE066>/contract admin breach \<id> \<defaulter> <#F1F5F9>- rule an alliance member in breach and forfeit their stake (admin)'
+    admin-reload: '<#FFE066>/contract admin reload <#F1F5F9>- reload config, language and data (admin)'
+  details:
+    service-batch: '<#CFD8DC>Batch: after the days add <#FFE066>--count \<amount> --repeat \<unlimited|once|cooldown> [--cooldown \<hours>]'
+    service-mediator: '<#CFD8DC>Mediator: add <#FFE066>--mediator \<player>'
+    service-objective: '<#CFD8DC>Verified by the server: add <#FFE066>--objective \<type> \<target> \<amount>'
+    service-types: '<#CFD8DC>Objective types: <#F1F5F9>craft_item, block_break, fish, block_place, kill_entity, kill_player, consume_item, deliver_item, deliver_money, enchant_item, shear, breed, tame, chat, block_interact, run_command, use_item'
+    partner-mediator: '<#CFD8DC>Mediator: after the days add <#FFE066>--mediator \<player>'
+    sale-mediator: '<#CFD8DC>Mediator: after the days add <#FFE066>--mediator \<player>'
+    alliance-flow: '<#CFD8DC>Allies sign with <#FFE066>/contract accept \<id><#CFD8DC>; when done, every member confirms with <#FFE066>/contract approve \<id><#CFD8DC>.'
+  unknown: '<prefix><#E63946>Unknown subcommand: <#FFFFFF><input>'
+  did-you-mean: '<#CFD8DC>Did you mean: <#FFE066><command> <dark_gray>(click to fill in)'
+  usage: '<prefix><#E63946>Missing or invalid arguments. Usage:'
+  click-hint: '<#CFD8DC>Click to fill in <#FFE066><command>'
+  page: '<#CFD8DC>Page <page>/<pages> · <#FFE066>click for the next page <dark_gray>(<command>)'
+  list-hint: '<#CFD8DC>Click for details'

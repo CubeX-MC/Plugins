@@ -81,7 +81,15 @@ internal class ContractRenderer(private val plugin: ContractPlugin) {
             val uuid = participant.uuid()
             if (uuid != null) {
                 lore.add(ui("detail-reputation", mapOf("value" to repSummary(uuid))))
+                val summary = plugin.reviews().summary(uuid)
+                lore.add(ui("review-summary", mapOf("count" to summary.count.toString(),
+                    "average" to String.format(java.util.Locale.ROOT, "%.2f", summary.average),
+                    "points" to summary.points.toString(), "limit" to org.cubexmc.contract.service.OpenContractLimits
+                        .forPlayer(plugin.config, plugin.reviews(), uuid).toString())))
             }
+        }
+        if (contract.type() == ContractType.ALLIANCE) {
+            lore.addAll(allianceDetailLines(contract))
         }
         val arbiter = contract.arbiter()
         if (arbiter != null) {
@@ -118,6 +126,85 @@ internal class ContractRenderer(private val plugin: ContractPlugin) {
         }
         return named(materialFor(contract.type(), contract.status()), ui("item-title", mapOf("value" to contract.title())), lore)
     }
+
+    /**
+     * Signing/approval progress for an ALLIANCE detail icon. Returns an empty list for other types
+     * and for records that predate the signature block, so a malformed record never breaks rendering.
+     * Public (inside this internal class) so the progress projection is unit-testable without an
+     * inventory or an ItemStack.
+     */
+    fun allianceDetailLines(contract: Contract): List<String> {
+        val agreement = contract.allianceAgreement() ?: return emptyList()
+        val lines = ArrayList<String>()
+        lines.add(
+            ui(
+                "detail-alliance-progress",
+                mapOf(
+                    "signed" to agreement.signatures().size.toString(),
+                    "total" to agreement.members().size.toString(),
+                    "approved" to agreement.approvals().size.toString(),
+                ),
+            ),
+        )
+        for (participant in contract.participants()) {
+            val uuid = participant.uuid() ?: continue
+            val state = plugin.lang().term(
+                if (agreement.hasAccepted(uuid)) "alliance-signed" else "alliance-pending",
+                if (agreement.hasAccepted(uuid)) "signed" else "pending",
+            )
+            lines.add(
+                ui(
+                    "detail-alliance-member",
+                    mapOf(
+                        "name" to (participant.displayName() ?: ui("value-none")),
+                        "stake" to plugin.economy().format(participant.moneyStake()),
+                        "state" to state,
+                    ),
+                ),
+            )
+        }
+        lines.add(ui("detail-alliance-total", mapOf("value" to plugin.economy().format(totalPrincipal(contract)))))
+        return lines
+    }
+
+    /** Full roster and per-member stake preview for the alliance signing confirmation. */
+    fun alliancePreview(snapshot: AllianceDraft.Snapshot, creatorName: String): List<String> {
+        val lines = ArrayList<String>()
+        lines.add(ui("preview-type", mapOf("value" to plugin.lang().type(ContractType.ALLIANCE))))
+        lines.add(ui("preview-title-line", mapOf("value" to snapshot.title)))
+        lines.add(ui("preview-description", mapOf("value" to ContractTerms.preview(snapshot.description, unset()))))
+        lines.add(ui("preview-days", mapOf("value" to ui("value-days", mapOf("days" to snapshot.days.toString())))))
+        lines.add(ui("preview-alliance-roster"))
+        lines.add(
+            ui(
+                "preview-alliance-member",
+                mapOf(
+                    "role" to plugin.lang().role(ParticipantRole.OWNER),
+                    "name" to creatorName,
+                    "stake" to plugin.economy().format(snapshot.creatorStake),
+                ),
+            ),
+        )
+        for (ally in snapshot.allies) {
+            lines.add(
+                ui(
+                    "preview-alliance-member",
+                    mapOf(
+                        "role" to plugin.lang().role(ParticipantRole.ALLY),
+                        "name" to ally.name,
+                        "stake" to plugin.economy().format(ally.stake),
+                    ),
+                ),
+            )
+        }
+        lines.add(ui("preview-alliance-total", mapOf("value" to plugin.economy().format(snapshot.total()))))
+        lines.add(ui("preview-alliance-creator-escrow", mapOf("value" to plugin.economy().format(snapshot.creatorStake))))
+        lines.add(ui("preview-alliance-note"))
+        return lines
+    }
+
+    private fun totalPrincipal(contract: Contract): BigDecimal =
+        contract.participants().fold(BigDecimal.ZERO) { sum, participant -> sum.add(participant.moneyStake()) }
 
     fun draftPreview(draft: CreateDraft, saleOffer: ItemStack? = null): List<String> {
         val lines = ArrayList<String>()

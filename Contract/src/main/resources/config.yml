@@ -1,4 +1,4 @@
-config-version: 6
+config-version: 7
 language: zh_CN
 
 economy:
@@ -54,3 +54,9 @@ scheduling:
 display:
   page-size: 8
   currency-prefix: "$"
+
+reviews:
+  # 1–5 星分别计 -2/-1/0/+1/+2 分；每累计正/负这些分数增加/减少一个发布名额。
+  points-per-slot: 10
+  max-bonus-slots: 5
+  max-penalty-slots: 2

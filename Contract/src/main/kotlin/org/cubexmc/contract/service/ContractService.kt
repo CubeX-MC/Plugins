@@ -24,6 +24,7 @@ import org.cubexmc.contract.model.PayoutCondition
 import org.cubexmc.contract.model.PayoutRecipient
 import org.cubexmc.contract.model.PayoutRule
 import org.cubexmc.contract.storage.ContractStorage
+import org.cubexmc.contract.storage.ContractReviewStore
 import org.cubexmc.contract.storage.BatchAcceptanceStore
 import org.cubexmc.contract.storage.EventLog
 import org.cubexmc.contract.storage.PendingTransactionStore
@@ -36,24 +37,28 @@ import java.util.Locale
 import java.util.Objects
 import java.util.UUID
 
-class ContractService(
+class ContractService @JvmOverloads constructor(
     private val plugin: ContractPlugin,
     private val storage: ContractStorage,
     private val economy: EconomyService,
     private val pending: PendingTransactionStore,
     private val eventLog: EventLog,
     private val batchAcceptances: BatchAcceptanceStore,
+    private val reviews: ContractReviewStore? = null,
 ) : RegionFundingExecutor {
-    private val allianceFunding = AllianceFundingService(plugin, storage, economy, pending, eventLog)
+    private val allianceFunding = AllianceFundingService(plugin, storage, economy, pending, eventLog, reviews)
     private val allianceSettlement = AllianceSettlementService(plugin, storage, economy, pending, eventLog)
 
-    /** Service-only entry until the full alliance lifecycle and player confirmation flow are wired. */
+    /**
+     * Player entry for ALLIANCE. The funding service owns every gate (create permission, roster,
+     * limits, funds, phasing and recovery); command and GUI only build the roster and confirmation.
+     */
     @Synchronized
     fun createAlliance(creator: Player, creatorStake: BigDecimal, allyStakes: Map<String, BigDecimal>,
                        days: Int, title: String, description: String): ServiceResult =
         allianceFunding.create(creator, creatorStake, allyStakes, days, title, description)
 
-    /** Service-only UUID adjudication; player command/GUI wiring belongs to CT-A02. */
+    /** Admin-authorized named breach ruling; requires `contract.admin.settle` and a fully signed dispute. */
     @Synchronized
     fun resolveAlliance(arbiter: Player, contract: Contract, defaulter: UUID): ServiceResult =
         allianceSettlement.resolve(arbiter, contract, defaulter)
@@ -324,7 +329,7 @@ class ContractService(
                 return ServiceResult.fail(plugin.lang().ui("schedule-limit", mapOf("limit" to scheduledLimit.toString())))
             }
         }
-        val openLimit = plugin.config.getInt("limits.max-open-contracts", 3)
+        val openLimit = OpenContractLimits.forPlayer(plugin.config, reviews, owner.uniqueId)
         val openCount = storage.all().stream()
             .filter { contract -> contract.ownerUuid() == owner.uniqueId }
             .filter { contract -> contract.status().countsAsOwnerActive() }
@@ -487,6 +492,10 @@ class ContractService(
     fun recoverPendingTransactions() {
         val entries = pending.loadAll()
         for (entry in entries) {
+            if (entry.contractId()?.let { storage.findById(it).orElse(null)?.type() } == ContractType.LOAN) {
+                plugin.log().severe("Loan transfer recovery is not enabled; retaining journal ${entry.id()}")
+                continue
+            }
             if (PendingTransactionStore.isAllianceFunding(entry.purpose()) || entry.fundingPhase() != null) {
                 allianceFunding.recover(entry)
                 continue
@@ -607,6 +616,7 @@ class ContractService(
             ContractType.PARTNERSHIP -> acceptPartnership(contractor, contract)
             ContractType.SALE -> acceptSale(contractor, contract)
             ContractType.ALLIANCE -> allianceFunding.accept(contractor, contract)
+            ContractType.LOAN -> ServiceResult.fail(ui("draft-unsupported-type"))
             else -> acceptService(contractor, contract)
         }
 
@@ -866,7 +876,7 @@ class ContractService(
         if (days < minDays || days > maxDays) {
             return ServiceResult.fail(ui("err-days-range", mapOf("min" to minDays.toString(), "max" to maxDays.toString())))
         }
-        val openLimit = plugin.config.getInt("limits.max-open-contracts", 3)
+        val openLimit = OpenContractLimits.forPlayer(plugin.config, reviews, creator.uniqueId)
         val active = storage.all().count { it.ownerUuid() == creator.uniqueId && it.status().countsAsOwnerActive() }
         if (exceedsOpenLimit(active.toLong(), 1, openLimit) && !creator.hasPermission("contract.bypass.limit")) {
             return ServiceResult.fail(ui("err-open-limit", mapOf("limit" to openLimit.toString())))
@@ -983,6 +993,7 @@ class ContractService(
         if (!economy.has(creator, normA)) {
             return ServiceResult.fail(ui("err-insufficient-funds", mapOf("value" to economy.format(normA))))
         }
+        ownerLimitError(creator)?.let { return it }
 
         val contractId = UUID.randomUUID().toString()
         val pendingId = try {
@@ -1124,6 +1135,7 @@ class ContractService(
         if (!economy.has(creator, normalizedStake)) {
             return ServiceResult.fail(ui("err-insufficient-funds", mapOf("value" to economy.format(normalizedStake))))
         }
+        ownerLimitError(creator)?.let { return it }
 
         val contractId = UUID.randomUUID().toString()
         val pendingId = try {
@@ -1219,6 +1231,7 @@ class ContractService(
 
     @Synchronized
     fun mediate(mediator: Player, contract: Contract, decision: String): ServiceResult {
+        if (contract.type() == ContractType.LOAN) return ServiceResult.fail(ui("draft-unsupported-type"))
         if (!isAssignedArbiter(mediator, contract)) {
             return ServiceResult.fail(ui("err-mediator-only"))
         }
@@ -1308,7 +1321,9 @@ class ContractService(
             return completeObjective(contract, player.name, "delivery already satisfied")
         }
         val inventoryBefore = cloneStorageContents(player)
-        val storedBefore = contract.deliveryItems()
+        val contractor = contract.participant(ParticipantRole.CONTRACTOR).orElse(null)
+            ?: return ServiceResult.fail(ui("err-no-contractor"))
+        val stakeBefore = contractor.stake()
         val progressBefore = objective.progress()
         val collection = collectDeliveryItems(player, material, remaining)
         if (collection.items.isEmpty()) {
@@ -1328,7 +1343,7 @@ class ContractService(
         } catch (ex: IOException) {
             player.inventory.storageContents = inventoryBefore
             player.updateInventory()
-            contract.deliveryItems(storedBefore)
+            contractor.stake(stakeBefore)
             objective.progress(progressBefore)
             return ServiceResult.fail(ui("err-deliver-save-failed", mapOf("error" to (ex.message ?: ""))))
         }
@@ -1382,8 +1397,9 @@ class ContractService(
             val items = contract.itemClaims(recipientRole)
             val sources = contract.itemClaimSources(recipientRole)
             val claimsBefore = contract.itemClaims()
-            val deliveryBefore = contract.deliveryItems()
-            val rewardBefore = contract.rewardItems()
+            val stakesBefore = sources.mapNotNull { source ->
+                contract.participant(source).orElse(null)?.let { source to it.stake() }
+            }.toMap()
             return claimStoredItems(
                 player,
                 contract,
@@ -1391,15 +1407,11 @@ class ContractService(
                 StoredItemKind.ENTITLEMENT,
                 clear = {
                     contract.clearItemClaims(recipientRole)
-                    if (contract.type() == ContractType.SERVICE) {
-                        if (ParticipantRole.OWNER in sources) contract.clearRewardItems()
-                        if (ParticipantRole.CONTRACTOR in sources) contract.clearDeliveryItems()
-                    }
+                    for (source in sources) contract.clearEscrowedItems(source)
                 },
                 restore = {
                     contract.itemClaims(claimsBefore)
-                    contract.deliveryItems(deliveryBefore)
-                    contract.rewardItems(rewardBefore)
+                    for ((source, stake) in stakesBefore) contract.participant(source).orElseThrow().stake(stake)
                 },
             )
         }
@@ -1411,13 +1423,15 @@ class ContractService(
                 return ServiceResult.fail(ui("err-claim-after-completion"))
             }
             val items = contract.deliveryItems()
+            val source = contract.participant(ParticipantRole.CONTRACTOR).orElseThrow()
+            val stakeBefore = source.stake()
             return claimStoredItems(
                 player,
                 contract,
                 items,
                 StoredItemKind.DELIVERY,
                 clear = { contract.clearDeliveryItems() },
-                restore = { contract.deliveryItems(items) },
+                restore = { source.stake(stakeBefore) },
             )
         }
         if (contract.hasRewardItems()) {
@@ -1427,13 +1441,15 @@ class ContractService(
                     player.uniqueId == contract.ownerUuid()
             if (canClaimCompletedReward || canReclaimClosedReward) {
                 val items = contract.rewardItems()
+                val source = contract.participant(ParticipantRole.OWNER).orElseThrow()
+                val stakeBefore = source.stake()
                 return claimStoredItems(
                     player,
                     contract,
                     items,
                     StoredItemKind.REWARD,
                     clear = { contract.clearRewardItems() },
-                    restore = { contract.rewardItems(items) },
+                    restore = { source.stake(stakeBefore) },
                 )
             }
         }
@@ -1570,6 +1586,7 @@ class ContractService(
     }
 
     private fun cancelInternal(player: Player, contract: Contract): ServiceResult {
+        if (contract.type() == ContractType.LOAN) return ServiceResult.fail(ui("draft-unsupported-type"))
         if (contract.type() == ContractType.ALLIANCE) return allianceSettlement.cancel(player, contract)
         val playerUuid = player.uniqueId
         val isOwner = playerUuid == contract.ownerUuid()
@@ -1603,6 +1620,7 @@ class ContractService(
 
     @Synchronized
     fun dispute(player: Player, contract: Contract, reason: String): ServiceResult {
+        if (contract.type() == ContractType.LOAN) return ServiceResult.fail(ui("draft-unsupported-type"))
         if (contract.type() == ContractType.ALLIANCE) return allianceSettlement.dispute(player, contract, reason)
         val playerUuid = player.uniqueId
         val isOwner = playerUuid == contract.ownerUuid()
@@ -1674,6 +1692,11 @@ class ContractService(
 
     @Synchronized
     fun adminPay(contract: Contract, adminName: String): ServiceResult {
+        if (contract.type() == ContractType.LOAN) return ServiceResult.fail(ui("draft-unsupported-type"))
+        if (contract.type() == ContractType.ALLIANCE) {
+            // Alliances settle by unanimous approval (principal returned) or by refund/named breach.
+            return ServiceResult.fail(ui("err-alliance-pay-blocked"))
+        }
         if (contract.contractorUuid() == null) {
             return ServiceResult.fail(ui("err-pay-no-contractor"))
         }
@@ -1688,6 +1711,7 @@ class ContractService(
 
     @Synchronized
     fun adminRefund(contract: Contract, adminName: String): ServiceResult {
+        if (contract.type() == ContractType.LOAN) return ServiceResult.fail(ui("draft-unsupported-type"))
         if (contract.type() == ContractType.ALLIANCE) return allianceSettlement.refund(contract, adminName)
         if (contract.status().isFinal()) {
             return ServiceResult.fail(ui("err-contract-final"))
@@ -1705,6 +1729,7 @@ class ContractService(
 
     @Synchronized
     fun adminClose(contract: Contract, adminName: String): ServiceResult {
+        if (contract.type() == ContractType.LOAN) return ServiceResult.fail(ui("draft-unsupported-type"))
         if (contract.type() == ContractType.ALLIANCE) return ServiceResult.fail(ui("err-alliance-close-blocked"))
         if (contract.status().isFinal()) {
             return ServiceResult.fail(ui("err-contract-final"))
@@ -1725,6 +1750,7 @@ class ContractService(
         var changed = 0
         val submittedAutoApproveHours = plugin.config.getInt("expiry.submitted-auto-approve-hours", 72)
         for (contract in storage.all()) {
+            if (contract.type() == ContractType.LOAN) continue // Loan deadlines need transfer-aware recovery, never generic escrow refunds.
             val submittedAt = contract.submittedAt()
             if (contract.status() == ContractStatus.SUBMITTED && submittedAutoApproveHours > 0 && submittedAt != null) {
                 val autoApproveAt = submittedAt + submittedAutoApproveHours * 60L * 60L * 1000L
@@ -1767,6 +1793,7 @@ class ContractService(
         val closedDays = plugin.config.getInt("retention.closed-contract-days", 30)
         var removed = 0
         for (contract in storage.all()) {
+            if (contract.type() == ContractType.LOAN) continue
             if (contract.type() == ContractType.ALLIANCE && allianceSettlement.held(contract)) continue
             if (contract.hasStoredItems()) {
                 continue
@@ -2202,6 +2229,13 @@ class ContractService(
     private fun dirty(contract: Contract): ServiceResult {
         storage.markDirty()
         return ServiceResult.ok(contract)
+    }
+
+    private fun ownerLimitError(creator: Player): ServiceResult? {
+        val limit = OpenContractLimits.forPlayer(plugin.config, reviews, creator.uniqueId)
+        val active = storage.all().count { it.ownerUuid() == creator.uniqueId && it.status().countsAsOwnerActive() }
+        return if (exceedsOpenLimit(active.toLong(), 1, limit) && !creator.hasPermission("contract.bypass.limit"))
+            ServiceResult.fail(ui("err-open-limit", mapOf("limit" to limit.toString()))) else null
     }
 
     private fun saveSync(contract: Contract, amount: BigDecimal): ServiceResult =

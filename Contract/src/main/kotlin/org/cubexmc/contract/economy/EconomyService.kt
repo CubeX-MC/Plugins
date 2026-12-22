@@ -11,7 +11,7 @@ class EconomyService(private val plugin: ContractPlugin) {
     private var economy: Economy? = null
 
     fun setup(): Boolean {
-        if (Bukkit.getPluginManager().getPlugin("Vault") == null) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) {
             return false
         }
         val provider = Bukkit.getServicesManager().getRegistration(Economy::class.java) ?: return false

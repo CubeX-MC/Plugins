@@ -22,6 +22,8 @@ import org.cubexmc.contract.config.LangV3ToV4Step
 import org.cubexmc.contract.config.LangV4ToV5Step
 import org.cubexmc.contract.config.LangV5ToV6Step
 import org.cubexmc.contract.config.LangV6ToV7Step
+import org.cubexmc.contract.config.LangV7ToV8Step
+import org.cubexmc.contract.config.LangV8ToV9Step
 import org.cubexmc.contract.economy.EconomyService
 import org.cubexmc.contract.gui.ContractGui
 import org.cubexmc.contract.integrations.ContractPlaceholderExpansion
@@ -31,8 +33,10 @@ import org.cubexmc.contract.integration.regions.ContractEscrowServiceImpl
 import org.cubexmc.contract.listener.ObjectiveListener
 import org.cubexmc.contract.model.BatchRepeatPolicy
 import org.cubexmc.contract.service.ContractService
+import org.cubexmc.contract.service.ContractReviewService
 import org.cubexmc.contract.service.ContractTemplateService
 import org.cubexmc.contract.storage.ContractStorage
+import org.cubexmc.contract.storage.ContractReviewStore
 import org.cubexmc.contract.storage.ContractTemplateStore
 import org.cubexmc.contract.storage.BatchAcceptanceStore
 import org.cubexmc.contract.storage.EventLog
@@ -50,6 +54,8 @@ class ContractPlugin : CubexPlugin() {
     private var economyService: EconomyService? = null
     private var contractStorage: ContractStorage? = null
     private var reputationStore: ReputationStore? = null
+    private var reviewStore: ContractReviewStore? = null
+    private var reviewService: ContractReviewService? = null
     private var batchAcceptanceStore: BatchAcceptanceStore? = null
     private var templateStore: ContractTemplateStore? = null
     private var templateService: ContractTemplateService? = null
@@ -102,21 +108,24 @@ class ContractPlugin : CubexPlugin() {
         }
         reputationStore = bind(ReputationStore(this, reputationsMirror))
         reputation().load()
+        reviewStore = bind(ContractReviewStore(this))
+        reviews().load()
 
         batchAcceptanceStore = bind(BatchAcceptanceStore(this))
         batchAcceptances().load()
         reconcileBatchAcceptances()
 
-        // 首次启动铺一份服务器预设，否则模板库开出来是空的。saveResource 在文件已存在时自行跳过,
+        // 首次启动铺一份服务器预设，否则模板库开出来是空的。文件已存在时跳过,
         // 而删掉某个预设后 flushIfDirty 会按内存全量重写这个文件——所以删掉的预设不会被塞回来。
-        saveResource("templates.yml", false)
+        resourceFiles?.saveIfMissing(listOf("templates.yml"))
         templateStore = bind(ContractTemplateStore(this))
         templates().load()
         rebuildTemplateService()
 
         pendingStore = PendingTransactionStore(this)
         eventLog = EventLog(this)
-        contractService = ContractService(this, storage(), economy(), pending(), eventLog(), batchAcceptances())
+        contractService = ContractService(this, storage(), economy(), pending(), eventLog(), batchAcceptances(), reviews())
+        reviewService = ContractReviewService(this, storage(), reviews(), pending(), reputationsMirror)
         contracts().recoverPendingTransactions()
         contractEscrowService = ContractEscrowServiceImpl(storage(), contracts(), log())
         server.servicesManager.register(ContractEscrowService::class.java, contractEscrowService!!, this, ServicePriority.Normal)
@@ -178,6 +187,7 @@ class ContractPlugin : CubexPlugin() {
             .add("template-service", Reloadable { rebuildTemplateService() })
             .addIf("contracts", { flushed }, storage())
             .addIf("batch-acceptances", { flushed }, batchAcceptances())
+            .addIf("reviews", { flushed }, reviews())
             .addIf("templates", { flushed }, templates())
             .addIf("batch-reconcile", { flushed }, Reloadable { reconcileBatchAcceptances() })
             .run()
@@ -216,6 +226,10 @@ class ContractPlugin : CubexPlugin() {
     fun storage(): ContractStorage = contractStorage ?: throw IllegalStateException("contractStorage not initialized")
 
     fun reputation(): ReputationStore = reputationStore ?: throw IllegalStateException("reputationStore not initialized")
+
+    fun reviews(): ContractReviewStore = reviewStore ?: throw IllegalStateException("reviewStore not initialized")
+
+    fun reviewService(): ContractReviewService = reviewService ?: throw IllegalStateException("reviewService not initialized")
 
     fun batchAcceptances(): BatchAcceptanceStore =
         batchAcceptanceStore ?: throw IllegalStateException("batchAcceptanceStore not initialized")
@@ -262,12 +276,13 @@ class ContractPlugin : CubexPlugin() {
         migrations.run(
             MigrationPlan.yaml("Contracts config", "config.yml")
                 .versionKey("config-version")
-                .targetVersion(6)
+                .targetVersion(7)
                 .addStep(NoOpMigrationStep(1, 2, "Add Contracts config-version."))
                 .addStep(deadlineHoursToDaysStep())
                 .addStep(batchContractLimitStep())
                 .addStep(repeatCooldownLimitStep())
-                .addStep(ContractsConfigMigrations.schedulingAndTemplatesStep()),
+                .addStep(ContractsConfigMigrations.schedulingAndTemplatesStep())
+                .addStep(ContractsConfigMigrations.reviewsStep()),
         )
         migrateLang(migrations, "zh_CN")
         migrateLang(migrations, "en_US")
@@ -302,13 +317,15 @@ class ContractPlugin : CubexPlugin() {
         migrations.run(
             MigrationPlan.yaml("Contracts lang $locale", "lang/$locale.yml")
                 .versionKey("lang-version")
-                .targetVersion(7)
+                .targetVersion(9)
                 .addStep(LegacyTextToMiniMessageStep(1, 2))
                 .addStep(LangV2ToV3Step(this))
                 .addStep(LangV3ToV4Step(this))
                 .addStep(LangV4ToV5Step(this))
                 .addStep(LangV5ToV6Step(this))
-                .addStep(LangV6ToV7Step(this)),
+                .addStep(LangV6ToV7Step(this))
+                .addStep(LangV7ToV8Step(this))
+                .addStep(LangV8ToV9Step(this)),
         )
     }
 

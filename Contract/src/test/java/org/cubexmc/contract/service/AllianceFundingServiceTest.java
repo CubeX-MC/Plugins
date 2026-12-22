@@ -167,6 +167,7 @@ class AllianceFundingServiceTest {
             verifyNoInteractions(economy);
         }
         config.set("limits.max-open-contracts", 1);
+        when(owner.hasPermission("contract.bypass.limit")).thenReturn(false);
         created();
         assertFalse(create().success());
         verify(economy, times(1)).withdraw(owner, ownerStake);

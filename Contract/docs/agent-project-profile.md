@@ -103,14 +103,15 @@ Keep platform and artifact claims synchronized across:
   implementation accepts only funded `IN_PROGRESS` WAGERs and persists lock/
   terminal operation metadata inside `contract.yml`.
 - Models: `model/*`.
-- ALLIANCE (player creation not enabled): `model/AllianceAgreement` holds immutable
-  UUID-scoped funded signatures/approvals; `model/AlliancePayoutPlan` computes explicit
-  source/recipient UUID principal allocations. It does not call Vault or write a journal.
-  `Contract.createAlliance` is a model factory; `ContractService.createAlliance` and
-  its ALLIANCE accept dispatch call `service/AllianceFundingService` under the service
-  monitor for actual creator/member escrow. `service/AllianceSettlementService` connects
-  UUID approvals, cancellation/timeout refunds and admin-authorized named breach rulings.
+- ALLIANCE: `model/AllianceAgreement` holds immutable UUID-scoped funded signatures/approvals;
+  `model/AlliancePayoutPlan` computes explicit source/recipient UUID principal allocations. It does not
+  call Vault or write a journal. `Contract.createAlliance` is a model factory;
+  `ContractService.createAlliance` and its ALLIANCE accept dispatch call `service/AllianceFundingService`
+  under the service monitor for actual creator/member escrow. `service/AllianceSettlementService`
+  connects UUID approvals, cancellation/timeout refunds and admin-authorized named breach rulings.
   `model/AllianceSettlement` snapshots allocations and recipient payment phases in the journal.
+  Player entry (`/contract alliance`, hall roster wizard, sign/approve actions, admin breach picker)
+  lives in `command/ContractCommand`, `gui/ContractGui` and the pure `gui/AllianceDraft`.
 - Localization: `config/LanguageManager`, `resources/lang/zh_CN.yml`, and
   `resources/lang/en_US.yml`.
 - Shared scheduling/config/i18n/runtime support: shaded `modules/cubex-*`.
@@ -170,7 +171,8 @@ Only an explicit batch/publication identity may merge children.
 
 Default resources:
 
-- `config.yml` (`config-version: 6`)
+- `config.yml` (`config-version: 7`; v6→v7 merges review limit defaults)
+- Both bundled locales use `lang-version: 9` (v8→v9 merges review keys without replacing edits).
 - `plugin.yml`
 - `lang/zh_CN.yml`
 - `lang/en_US.yml`
@@ -182,17 +184,29 @@ Current runtime data:
 - `plugins/Contract/batch-acceptance.yml`
 - `plugins/Contract/templates.yml`
 - `plugins/Contract/reputation.yml`
+- `plugins/Contract/reviews.yml` (strict version 1; directed permanent reviews, separate from legacy counts)
+- Development-only LOAN adds a strict `contract.yml` loan v1 section and `LoanTransferStore` v1
+  receipts. `LoanService` is not wired into the plugin or player UI yet; generic escrow mutations,
+  recovery and cleanup cannot process LOAN. See `loan-evolution-2026-10-20.md` before continuing.
 - `plugins/Contract/events.log`
 
-`contract.yml` stores live physical escrow in participant ITEM assets for new
-records. Terminal item entitlements use the optional nested shape
-`item-claims.<recipient-role>.<source-role>`. Legacy SERVICE
-`delivery-items`/`reward-items` pools remain readable and writable so existing
-saves and a downgrade to the pre-entitlement `0.1.0` behavior still retain the
-SERVICE items it understands. An older runtime ignores `item-claims`; therefore
-do not downgrade while any role-owned terminal claim outside those SERVICE
-pools remains unresolved. SALE uses these role-owned claims for success,
-refund, timeout, and mediated outcomes.
+In memory, participant ITEM assets are the single physical escrow source;
+SERVICE `deliveryItems`/`rewardItems` are views over CONTRACTOR/OWNER assets.
+Clearing escrow removes its physical payload while retaining the signed display
+reference and non-item terms. Claim-save and delivery-save failures restore the
+exact participant stake snapshots along with inventory, progress and entitlements.
+
+On disk, SERVICE writes physical stacks once through the compatible
+`delivery-items`/`reward-items` pools; participant terms retain ITEM references
+without a second `item` payload. Loading hydrates the participant from these pools.
+An absent/empty legacy pool is authoritative, even if an older save still has a
+stale participant payload from before claiming. SALE retains participant `item`
+payloads. Terminal entitlements keep the existing optional
+`item-claims.<recipient-role>.<source-role>` shape for success, refund, timeout,
+and mediated outcomes. No new required field or config/lang version is introduced.
+An older pre-entitlement runtime still understands SERVICE pools but ignores
+role-owned claims: do not downgrade with unresolved claims outside those pools.
+See `item-escrow-dedup-2026-10-20.md` for CT-R01 evidence and remaining runtime scope.
 
 ALLIANCE model records add `alliance.version: 1`, `alliance.signatures` entries
 (`uuid`, `accepted-at`), and an `alliance.approvals` UUID list. Participant MONEY
@@ -204,7 +218,6 @@ without dropping the record or selecting a stale backup; the previous in-memory
 database remains untouched. Existing SERVICE/WAGER/PARTNERSHIP/SALE records gain no
 new required fields. Do not downgrade a save containing ALLIANCE records: earlier
 runtimes cannot read `PENDING_ACCEPT_MULTI` / `ALL_APPROVE` and may skip them.
-
 Principal plans return each funded member's own stake on refund, require unanimous
 signing and approval for success, and split a named defaulter's stake among all other
 members on a disputed breach. Integer-cent division plus UUID-sorted remainder
@@ -241,9 +254,11 @@ Unresolved records block new signatures, settlement and retention. Admin direct-
 the role-based executor cannot process ALLIANCE; active cancellation enters dispute, while
 unsigned cancellation/timeout returns only funded stakes. Approval/cancellation/dispute use
 existing player permissions; named breach service requires `contract.admin.settle` and a
-fully signed disputed alliance. Player creation/GUI remains CT-A02. Language version is 7.
-Do not downgrade with the new settlement payload or clear uncertain records to unlock actions.
-See PLAN §5.1 and `alliance-settlement-evidence.md`; real Vault/Paper/Folia acceptance remains pending.
+fully signed disputed alliance. The player entry (`/contract alliance`, hall roster wizard,
+sign/approve actions, admin breach picker) reuses those service gates and changes no schema.
+Language version is 8. Do not downgrade with the new settlement payload or clear uncertain
+records to unlock actions. See PLAN §5.1, `alliance-settlement-evidence.md` and
+`alliance-player-entry-evidence.md`; real Vault/Paper/Folia acceptance remains pending.
 
 The active artifact defines the shipped batch/template/scheduling invariants.
 Recurring schedules, replenishment and bulk settlement remain out of scope.
@@ -258,12 +273,21 @@ Any schema change requires:
 
 ## Human Interaction Surfaces
 
+CT-C03 reviews use `contract.review.submit`, the detail target/star/comment/confirmation flow,
+or `/contract review <id> <player|uuid> <1-5> [comment]`. The service rechecks completed state,
+membership, signed alliance, pending journal and directed identity at commit. Atomic local commit
+precedes optional `review-count`, `review-total`, `review-points` deltas. Publishing limits use
+local review points with bounded adjustments; no provider, tier, replay or historical import.
+See `reviews-evidence-2026-10-20.md` and `data-baseline-2026-10-20.md`.
+
 - `/contract` and `/ct` commands.
 - Contract hall, status views, details, creation, confirmation, inbox, and
   admin workbench.
 - SERVICE batch count and repeat-policy controls.
 - SALE creation from the seller's complete main-hand stack, named-buyer
   acceptance, mutual approval, and item claim discovery.
+- ALLIANCE creation with a per-member stake roster, invited-ally signing/escrow,
+  unanimous approval, and admin refund/named-breach rulings.
 - Accept, submit, claim, approve, cancel, dispute, mediate, and admin-settlement
   actions.
 - Dialog API on supported Paper versions; inventory/chat fallback elsewhere.

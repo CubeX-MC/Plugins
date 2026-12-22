@@ -113,6 +113,8 @@ class SaleTest {
         );
         service.participant(ParticipantRole.OWNER).orElseThrow()
             .stake(List.of(Asset.item("EMERALD x 7")));
+        // Legacy storage imports the physical pool into the display-only participant once.
+        service.rewardItems(List.of(emeralds));
 
         ItemClaimPlan plan = ItemClaimPlan.route(
             service,

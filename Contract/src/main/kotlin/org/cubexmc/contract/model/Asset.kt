@@ -8,9 +8,9 @@ import org.bukkit.inventory.ItemStack
 /**
  * One item in a participant's stake.
  *
- * MONEY carries a [BigDecimal] amount. ITEM carries the real [ItemStack] so the stake listing
- * cannot drift from the escrow actually held in [Contract.deliveryItems]/[Contract.rewardItems];
- * older saves that only stored a display string still load, just without the stack.
+ * MONEY carries a [BigDecimal] amount. ITEM is the sole physical stack held by a participant;
+ * Contract's SERVICE pool accessors are views over these assets. A claimed asset keeps its display
+ * reference without a stack, just like legacy display-only records.
  */
 class Asset private constructor(
     private val kind: AssetKind,
@@ -31,6 +31,10 @@ class Asset private constructor(
 
     /** How many physical items this asset represents; 0 for money. */
     fun itemCount(): Int = item?.amount ?: 0
+
+    /** Replace only the physical payload, retaining the originally signed display reference. */
+    internal fun withItemStack(stack: ItemStack?): Asset =
+        if (kind == AssetKind.ITEM) Asset(kind, amount, reference, stack?.clone()) else this
 
     fun toMap(): Map<String, Any?> {
         val map = LinkedHashMap<String, Any?>()

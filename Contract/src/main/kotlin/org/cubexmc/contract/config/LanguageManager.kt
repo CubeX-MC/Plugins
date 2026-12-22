@@ -62,6 +62,10 @@ class LanguageManager(private val plugin: ContractPlugin) : Reloadable {
     fun ui(key: String, placeholders: Map<String, String> = emptyMap()): String =
         i18n.message("ui.$key", placeholders)
 
+    /** A `commands.<key>` help or usage line. */
+    fun command(key: String, placeholders: Map<String, String> = emptyMap()): String =
+        i18n.message("commands.$key", placeholders)
+
     fun status(status: ContractStatus): String = enumLabel("status", status.name)
 
     fun type(type: ContractType): String = enumLabel("types", type.name)

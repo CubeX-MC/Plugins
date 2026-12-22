@@ -28,6 +28,10 @@ runtime-critical behavior.
 | P1 stacked batch display and submitted/total progress | Batch summary/query tests, competing-accept service test, `:Contract:test`, `:Contract:build` | 32-child stack, accept decrement, stale final-slot click, 12/32 after completed/disputed children |
 | P2 template library | Template model/store migration tests, permission tests, `:Contract:test`, `:Contract:build`, `:Contract:jarGate` | Save/load/edit/delete, restart persistence, foreign/server template denial, no money movement on load |
 | P3 one-time scheduled publication | Status/storage/recovery/scheduler tests, `:Contract:build`, `:Contract:jarGate` | Vault escrow, offline owner, restart before/after due time, exactly-once opening, pre-publication cancellation/refund |
+| CT-A02 ALLIANCE player entry | Draft/command/renderer/service-gate tests, `:Contract:test`, `:Contract:build`, `:Contract:jarGate` | Multi-player Paper/Vault run: create roster, each ally signs, stale/duplicate confirmation and signing, unanimous approval payout, cancel/timeout partial refund, dispute, admin refund and named breach, lang v7→v8 upgrade |
+| CT-R01 item escrow deduplication | ItemEscrow/ItemClaimService/ItemEscrowStorage/Sale tests, `:Contract:build`, `:Contract:jarGate` | Real ItemMeta/PDC round-trip on supported Paper; player inventory full/save failure/restart claims remain in CT-V01/CT-V02 |
+| CT-C03 completed-contract reviews | Review store/service/command, limit, migration and bridge tests; `:Contract:build`, `:Contract:jarGate` | Two players submit reciprocal reviews; Dialog/inventory cancel/stale confirmation; bilingual summary and limit; provider absent/present/reload |
+| CT-C01 L1/L2 loan substrate (no production player entry) | LoanAgreement/LoanStorage/LoanTransferStore/LoanService tests; `:Contract:build`, `:Contract:jarGate` | Current probe covers model/disk only; real Vault disbursement/repayment and optional collateral remain future acceptance |
 
 ## Canonical Commands
 

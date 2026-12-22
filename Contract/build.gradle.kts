@@ -23,6 +23,7 @@ dependencies {
     // the version resolved on the test classpath. Contract takes Adventure from the server only.
     compileOnly(CubexDeps.placeholderApi) { exclude(group = "net.kyori") }
     implementation(project(":modules:cubex-core"))
+    implementation(project(":modules:cubex-command"))
     implementation(project(":modules:cubex-scheduler"))
     implementation(project(":modules:cubex-config"))
     implementation(project(":modules:cubex-i18n"))
@@ -47,9 +48,10 @@ tasks.processResources {
     }
 }
 
+cubex { runServerVersion.set("1.21.8") }
+
 tasks.runServer {
     // 1.21.6+ so the Paper Dialog API path is exercised in the dev server (older builds fall back to chat).
-    minecraftVersion("1.21.8")
     downloadPlugins {
         github("MilkBowl", "Vault", "1.7.3", "Vault.jar")
         github("EssentialsX", "Essentials", "2.20.1", "EssentialsX-2.20.1.jar")

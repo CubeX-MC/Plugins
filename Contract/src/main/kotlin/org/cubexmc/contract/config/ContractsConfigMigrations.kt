@@ -4,6 +4,20 @@ import org.cubexmc.config.MigrationContext
 import org.cubexmc.config.MigrationStep
 
 object ContractsConfigMigrations {
+    /** v6 -> v7: completed-contract reviews adjust the existing owner publishing limit. */
+    @JvmStatic
+    fun reviewsStep(): MigrationStep = object : MigrationStep {
+        override fun fromVersion(): Int = 6
+        override fun toVersion(): Int = 7
+        override fun description(): String = "Add completed-contract review limit settings."
+        override fun migrate(context: MigrationContext) {
+            val yaml = context.yaml()
+            if (!yaml.contains("reviews.points-per-slot")) yaml["reviews.points-per-slot"] = 10
+            if (!yaml.contains("reviews.max-bonus-slots")) yaml["reviews.max-bonus-slots"] = 5
+            if (!yaml.contains("reviews.max-penalty-slots")) yaml["reviews.max-penalty-slots"] = 2
+        }
+    }
+
     /** v5 -> v6: configure reusable templates and one-time scheduled publication. */
     @JvmStatic
     fun schedulingAndTemplatesStep(): MigrationStep = object : MigrationStep {

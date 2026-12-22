@@ -6,6 +6,7 @@ import java.util.Collections
 import java.util.LinkedHashMap
 import java.util.Objects
 import java.util.UUID
+import org.bukkit.inventory.ItemStack
 
 class Participant(
     private val role: ParticipantRole,
@@ -49,16 +50,32 @@ class Participant(
     fun itemStakeAmount(): Int = stake.filter { it.kind() == AssetKind.ITEM }.sumOf { it.itemCount() }
 
     /** The real stacks staked by this participant, where the record carries them. */
-    fun itemStake(): List<org.bukkit.inventory.ItemStack> = stake.mapNotNull { it.itemStack() }
+    fun itemStake(): List<ItemStack> = stake.mapNotNull { it.itemStack() }
 
-    fun toMap(): Map<String, Any?> {
+    /** Preserve non-item terms and historical labels while replacing the physical escrow. */
+    internal fun replaceItemStacks(items: List<ItemStack>) {
+        val updated = ArrayList<Asset>()
+        var itemIndex = 0
+        for (asset in stake) {
+            updated.add(if (asset.kind() == AssetKind.ITEM) asset.withItemStack(items.getOrNull(itemIndex++)) else asset)
+        }
+        while (itemIndex < items.size) updated.add(Asset.item(items[itemIndex++]))
+        stake(updated)
+    }
+
+    /** SERVICE serializes stacks through its legacy pools, without duplicating their payload here. */
+    internal fun toItemTermsMap(): Map<String, Any?> = serialize(includeItemStacks = false)
+
+    fun toMap(): Map<String, Any?> = serialize(includeItemStacks = true)
+
+    private fun serialize(includeItemStacks: Boolean): Map<String, Any?> {
         val map = LinkedHashMap<String, Any?>()
         map["role"] = role.name
         map["uuid"] = uuid?.toString()
         map["name"] = displayName
         val stakeList = ArrayList<Map<String, Any?>>()
         for (asset in stake) {
-            stakeList.add(asset.toMap())
+            stakeList.add((if (includeItemStacks) asset else asset.withItemStack(null)).toMap())
         }
         map["stake"] = stakeList
         return map

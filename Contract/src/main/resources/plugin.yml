@@ -21,9 +21,12 @@ permissions:
   contract.use:
     default: true
     description: Open and inspect the contract board.
+  contract.review.submit:
+    default: true
+    description: Review another participant once in a completed contract.
   contract.create:
     default: true
-    description: Create service, wager, partnership, and sale contracts.
+    description: Create service, wager, partnership, sale, and alliance contracts.
   contract.create.batch:
     default: op
     description: Create more than one service contract in a single batch.
@@ -82,7 +85,7 @@ permissions:
     description: Reload Contract.
   contract.admin.settle:
     default: op
-    description: Force pay, refund, or close contracts.
+    description: Force pay/refund/close contracts, and refund or rule a named breach for alliances.
   contract.admin.view:
     default: op
     description: View all contracts.

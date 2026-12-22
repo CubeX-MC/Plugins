@@ -138,6 +138,9 @@ class ReputationsMirror(
             FieldSpec("cancelled", "Contracts cancelled", "Contracts cancelled after creation.", "BARRIER", false),
             FieldSpec("expired", "Contracts expired", "Accepted contracts allowed to expire.", "CLOCK", false),
             FieldSpec("disputed", "Contract disputes", "Open disputes attributed to this player.", "REDSTONE", false),
+            FieldSpec("review-count", "Contract reviews", "Number of participant reviews received.", "PAPER", true),
+            FieldSpec("review-total", "Contract review stars", "Sum of participant review stars received.", "GOLD_INGOT", true),
+            FieldSpec("review-points", "Contract review points", "Net review points (stars minus three).", "BOOK", true),
         )
     }
 }

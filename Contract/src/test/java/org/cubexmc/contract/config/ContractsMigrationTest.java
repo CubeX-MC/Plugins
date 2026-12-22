@@ -173,7 +173,7 @@ class ContractsMigrationTest {
         assertEquals("我自定义的类型标题", lang.getString("ui.wizard-type-title"));
         assertNotNull(lang.getString("ui.wizard-type-sale"));
         assertNotNull(lang.getString("ui.err-sale-hand-changed"));
-        assertNotNull(lang.getString("messages.help"));
+        assertNotNull(lang.getString("commands.help.sale"));
     }
 
     @Test
@@ -232,6 +232,32 @@ class ContractsMigrationTest {
     }
 
     @Test
+    void langVersionSevenAddsAlliancePlayerEntryKeysWithoutReplacingEdits() throws Exception {
+        for (String locale : java.util.List.of("zh_CN", "en_US")) {
+            Path langFile = tempDir.resolve("lang").resolve(locale + ".yml");
+            Files.createDirectories(langFile.getParent());
+            Files.writeString(langFile, "lang-version: 7\nui:\n  err-alliance-invalid: Operator wording\n");
+            ContractPlugin plugin = mockPlugin();
+            when(plugin.getResource("lang/" + locale + ".yml")).thenAnswer(i ->
+                Files.newInputStream(Path.of("src/main/resources/lang/" + locale + ".yml")));
+            MigrationRunner runner = new MigrationRunner(plugin);
+            MigrationPlan plan = MigrationPlan.yaml("Alliance entry lang", "lang/" + locale + ".yml")
+                .versionKey("lang-version").targetVersion(8).addStep(new LangV7ToV8Step(plugin));
+            assertTrue(runner.run(plan).migrated());
+            assertTrue(runner.run(plan).skipped());
+            YamlConfiguration lang = YamlConfiguration.loadConfiguration(langFile.toFile());
+            assertEquals(8, lang.getInt("lang-version"));
+            assertEquals("Operator wording", lang.getString("ui.err-alliance-invalid"));
+            assertNotNull(lang.getString("ui.preview-alliance-roster"));
+            assertNotNull(lang.getString("ui.confirm-alliance-sign-title"));
+            assertNotNull(lang.getString("ui.inbox-alliance-sign"));
+            assertNotNull(lang.getString("commands.help.alliance"));
+            assertNotNull(lang.getString("messages.alliance-sign-success"));
+            assertNotNull(lang.getString("terms.alliance-signed"));
+        }
+    }
+
+    @Test
     void langVersionSixAddsSettlementFeedbackWithoutReplacingEdits() throws Exception {
         for (String locale : java.util.List.of("zh_CN", "en_US")) {
             Path langFile = tempDir.resolve("lang").resolve(locale + ".yml");
@@ -250,6 +276,46 @@ class ContractsMigrationTest {
             assertEquals("Custom terms", lang.getString("ui.err-alliance-invalid"));
             assertNotNull(lang.getString("ui.err-alliance-settlement-blocked"));
             assertNotNull(lang.getString("ui.err-alliance-settlement-review"));
+        }
+    }
+
+    @Test
+    void reviewConfigMigrationPreservesCustomLimitsAndIsIdempotent() throws Exception {
+        Path configFile = tempDir.resolve("config.yml");
+        Files.writeString(configFile, "config-version: 6\nlimits:\n  max-open-contracts: 9\nreviews:\n  points-per-slot: 25\n");
+        MigrationPlan plan = MigrationPlan.yaml("Reviews config", "config.yml")
+            .versionKey("config-version").targetVersion(7).addStep(ContractsConfigMigrations.reviewsStep());
+        MigrationRunner runner = new MigrationRunner(mockPlugin());
+        assertTrue(runner.run(plan).migrated());
+        assertTrue(runner.run(plan).skipped());
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile.toFile());
+        assertEquals(7, config.getInt("config-version"));
+        assertEquals(9, config.getInt("limits.max-open-contracts"));
+        assertEquals(25, config.getInt("reviews.points-per-slot"));
+        assertEquals(5, config.getInt("reviews.max-bonus-slots"));
+        assertEquals(2, config.getInt("reviews.max-penalty-slots"));
+    }
+
+    @Test
+    void reviewLanguageMigrationFillsBothLocalesAndKeepsOperatorWording() throws Exception {
+        for (String locale : java.util.List.of("zh_CN", "en_US")) {
+            Path langFile = tempDir.resolve("lang").resolve(locale + ".yml");
+            Files.createDirectories(langFile.getParent());
+            Files.writeString(langFile, "lang-version: 8\nui:\n  review-permanent: Custom confirmation\n");
+            ContractPlugin plugin = mockPlugin();
+            when(plugin.getResource("lang/" + locale + ".yml")).thenAnswer(i ->
+                Files.newInputStream(Path.of("src/main/resources/lang/" + locale + ".yml")));
+            MigrationRunner runner = new MigrationRunner(plugin);
+            MigrationPlan plan = MigrationPlan.yaml("Review lang", "lang/" + locale + ".yml")
+                .versionKey("lang-version").targetVersion(9).addStep(new LangV8ToV9Step(plugin));
+            assertTrue(runner.run(plan).migrated());
+            assertTrue(runner.run(plan).skipped());
+            YamlConfiguration lang = YamlConfiguration.loadConfiguration(langFile.toFile());
+            assertEquals(9, lang.getInt("lang-version"));
+            assertEquals("Custom confirmation", lang.getString("ui.review-permanent"));
+            assertNotNull(lang.getString("commands.help.review"));
+            assertNotNull(lang.getString("ui.review-save-failed"));
+            assertNotNull(lang.getString("ui.review-summary"));
         }
     }
 

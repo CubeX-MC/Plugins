@@ -1,5 +1,7 @@
 package org.cubexmc.contract.command;
 
+import org.mockito.ArgumentCaptor;
+import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
 import org.cubexmc.contract.ContractPlugin;
@@ -10,6 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -47,12 +51,16 @@ class ContractCommandSaleTest {
     void invalidSaleUsageReturnsTheLocalizedSyntax() {
         Player player = mock(Player.class);
         when(player.hasPermission("contract.create")).thenReturn(true);
-        when(lang.ui(eq("usage-sale"), anyMap())).thenReturn("/contract sale <buyer> <price> <days> <title>");
-        when(lang.message(eq("invalid-usage"), anyMap())).thenReturn("invalid sale usage");
+        Player.Spigot spigot = mock(Player.Spigot.class);
+        when(player.spigot()).thenReturn(spigot);
+        when(lang.command(any(), anyMap())).thenAnswer(call -> call.getArgument(0));
 
         commandHandler.onCommand(player, mock(Command.class), "contract", new String[]{"sale"});
 
-        verify(messager).send(player, "invalid sale usage");
+        ArgumentCaptor<BaseComponent> line = ArgumentCaptor.forClass(BaseComponent.class);
+        verify(player).sendMessage("usage");
+        verify(spigot).sendMessage(line.capture());
+        assertEquals("help.sale", line.getValue().toPlainText());
         verifyNoInteractions(gui);
     }
 

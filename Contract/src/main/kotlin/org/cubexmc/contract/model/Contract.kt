@@ -35,11 +35,17 @@ class Contract(
     private val participants: MutableList<Participant> = ArrayList(participants)
     private val payouts: MutableList<PayoutRule> = ArrayList(payouts)
     private var allianceAgreement: AllianceAgreement? = null
-    private val deliveryItems: MutableList<ItemStack> = ArrayList(deliveryItems.map { it.clone() })
-    private val rewardItems: MutableList<ItemStack> = ArrayList(rewardItems.map { it.clone() })
+    private var loanAgreement: LoanAgreement? = null
     private val itemClaims: MutableMap<ParticipantRole, MutableMap<ParticipantRole, List<ItemStack>>> =
         EnumMap(ParticipantRole::class.java)
     private val events: MutableList<ContractEvent> = ArrayList(events)
+
+    init {
+        // Older SERVICE saves carry stacks in separate pools and may have display-only stakes.
+        // Import those payloads once; all later reads and writes go through participant assets.
+        if (deliveryItems.isNotEmpty()) deliveryItems(deliveryItems)
+        if (rewardItems.isNotEmpty()) rewardItems(rewardItems)
+    }
 
     // Free-form metadata bag for type-specific data (creation-fee, commission-percent, etc).
     // Not part of the generic model; preserved across save/load.
@@ -186,6 +192,13 @@ class Contract(
 
     fun allianceAgreement(): AllianceAgreement? = allianceAgreement
 
+    fun loanAgreement(): LoanAgreement? = loanAgreement
+
+    fun loanAgreement(agreement: LoanAgreement) {
+        agreement.validate(this)
+        loanAgreement = agreement
+    }
+
     fun allianceAgreement(agreement: AllianceAgreement) {
         validateAllianceAgreement(agreement)
         this.allianceAgreement = agreement
@@ -252,55 +265,52 @@ class Contract(
     fun systemVerifiedService(): Boolean =
         type == ContractType.SERVICE && resolutionRule == ResolutionRule.SYSTEM_OBJECTIVE && objective != null
 
-    fun deliveryItems(): List<ItemStack> = deliveryItems.map { it.clone() }
+    fun deliveryItems(): List<ItemStack> = escrowedItems(ParticipantRole.CONTRACTOR)
 
     fun deliveryItems(items: List<ItemStack>) {
-        deliveryItems.clear()
-        deliveryItems.addAll(items.map { it.clone() })
+        replaceEscrowedItems(ParticipantRole.CONTRACTOR, items)
     }
 
     fun addDeliveryItems(items: List<ItemStack>) {
-        deliveryItems.addAll(items.map { it.clone() })
+        deliveryItems(deliveryItems() + items)
     }
 
     fun clearDeliveryItems() {
-        deliveryItems.clear()
+        clearEscrowedItems(ParticipantRole.CONTRACTOR)
     }
 
-    fun hasDeliveryItems(): Boolean = deliveryItems.isNotEmpty()
+    fun hasDeliveryItems(): Boolean = deliveryItems().isNotEmpty()
 
-    fun deliveryItemCount(): Int = deliveryItems.sumOf { it.amount }
+    fun deliveryItemCount(): Int = deliveryItems().sumOf { it.amount }
 
-    fun rewardItems(): List<ItemStack> = rewardItems.map { it.clone() }
+    fun rewardItems(): List<ItemStack> = escrowedItems(ParticipantRole.OWNER)
 
     fun rewardItems(items: List<ItemStack>) {
-        rewardItems.clear()
-        rewardItems.addAll(items.map { it.clone() })
+        replaceEscrowedItems(ParticipantRole.OWNER, items)
     }
 
     fun clearRewardItems() {
-        rewardItems.clear()
+        clearEscrowedItems(ParticipantRole.OWNER)
     }
 
-    fun hasRewardItems(): Boolean = rewardItems.isNotEmpty()
+    fun hasRewardItems(): Boolean = rewardItems().isNotEmpty()
 
-    fun rewardItemCount(): Int = rewardItems.sumOf { it.amount }
+    fun rewardItemCount(): Int = rewardItems().sumOf { it.amount }
 
     fun hasStoredItems(): Boolean = hasDeliveryItems() || hasRewardItems() || hasItemClaims()
 
-    /**
-     * Physical stacks currently held for [sourceRole]. Participant assets are authoritative for new
-     * records; the SERVICE pools remain a compatibility fallback for saves written before ITEM assets
-     * carried a real ItemStack.
-     */
-    fun escrowedItems(sourceRole: ParticipantRole): List<ItemStack> {
-        val participantItems = participant(sourceRole).map { it.itemStake() }.orElse(emptyList())
-        if (participantItems.isNotEmpty()) return participantItems.map { it.clone() }
-        if (type == ContractType.SERVICE) {
-            if (sourceRole == ParticipantRole.OWNER) return rewardItems()
-            if (sourceRole == ParticipantRole.CONTRACTOR) return deliveryItems()
-        }
-        return emptyList()
+    /** Physical stacks currently held for a source; legacy SERVICE pools are views of this state. */
+    fun escrowedItems(sourceRole: ParticipantRole): List<ItemStack> =
+        participant(sourceRole).map { it.itemStake() }.orElse(emptyList())
+
+    internal fun clearEscrowedItems(sourceRole: ParticipantRole) {
+        replaceEscrowedItems(sourceRole, emptyList())
+    }
+
+    private fun replaceEscrowedItems(sourceRole: ParticipantRole, items: List<ItemStack>) {
+        val source = participant(sourceRole).orElse(null)
+        require(source != null || items.isEmpty()) { "Stored items have no source participant: $sourceRole" }
+        source?.replaceItemStacks(items)
     }
 
     fun itemClaims(): Map<ParticipantRole, Map<ParticipantRole, List<ItemStack>>> {
@@ -339,6 +349,20 @@ class Contract(
     fun events(): List<ContractEvent> = Collections.unmodifiableList(ArrayList(events))
 
     companion object {
+        /** Funding service must reserve principal before publishing an offered loan. */
+        @JvmStatic
+        fun createLoan(id: String, creditor: Participant, debtor: Participant, title: String, description: String,
+                       repayment: BigDecimal, termMillis: Long, collateralRequired: Boolean, now: Long, expiresAt: Long): Contract {
+            require(creditor.role() == ParticipantRole.CREDITOR && debtor.role() == ParticipantRole.DEBTOR)
+            require(now >= 0 && expiresAt > now)
+            val contract = Contract(id, ContractType.LOAN, title, description,
+                listOf(creditor, debtor).map { Participant(it.role(), it.uuid(), it.displayName(), it.stake()) },
+                null, ResolutionRule.TIMEOUT, emptyList(), ContractStatus.PENDING_ACCEPT,
+                now, null, null, null, null, expiresAt, null, null, emptyList(), emptyList())
+            contract.loanAgreement(LoanAgreement.offer(creditor.moneyStake(), repayment, termMillis, collateralRequired))
+            return contract
+        }
+
         /**
          * Factory for legacy single-employer SERVICE contracts. Keeps backward compatibility
          * with the /contract service flow while the model is now generic.

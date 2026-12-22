@@ -1,5 +1,6 @@
 package org.cubexmc.contract.gui
 
+import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -7,6 +8,7 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.ItemStack
 import org.cubexmc.contract.ContractPlugin
+import org.cubexmc.contract.command.ContractCommandHelp
 import org.cubexmc.gui.Menu
 import org.cubexmc.gui.Pagination
 import org.cubexmc.gui.MenuRegistry
@@ -22,6 +24,7 @@ import org.cubexmc.contract.model.ObjectiveType
 import org.cubexmc.contract.model.ParticipantRole
 import org.cubexmc.contract.service.ServiceResult
 import org.cubexmc.contract.service.BatchQueryService
+import org.cubexmc.contract.service.ContractReviewService
 import org.cubexmc.core.Terminable
 import java.math.BigDecimal
 import java.util.UUID
@@ -43,6 +46,9 @@ import org.cubexmc.gui.chat.ChatOutcome
 class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
     private val drafts: MutableMap<UUID, CreateDraft> = HashMap()
 
+    /** In-progress ALLIANCE rosters; kept apart from [CreateDraft] so no existing wizard branch changes. */
+    private val allianceDrafts: MutableMap<UUID, AllianceDraft> = HashMap()
+
     /** Pure presentation helpers (contract item icons, wizard preview). */
     private val render: ContractRenderer = ContractRenderer(plugin)
 
@@ -58,12 +64,17 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
      * keeps [DialogInputService] from ever classloading where the Dialog API is absent.
      */
     private val dialogs: DialogInputService? = if (DialogSupport.available) DialogInputService(plugin) else null
+    private val reviewFlow: ContractReviewGui by lazy { ContractReviewGui(plugin, registry, input, dialogs) }
 
     // ---- Public entry points -------------------------------------------------------------------
 
     /** Opens the hall landing screen (public board). */
     fun open(player: Player) {
         openHall(player, HallView.OPEN, 1)
+    }
+
+    fun confirmReviewCommand(player: Player, contract: Contract, target: UUID, rating: Int, comment: String) {
+        reviewFlow.confirm(player, contract, target, rating, comment) { openDetails(player, contract, false) { open(player) } }
     }
 
     /** Prefills a SALE from the command surface, then uses the same signed GUI confirmation. */
@@ -88,12 +99,38 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
     }
 
     /**
+     * Prefills an ALLIANCE roster from the command surface. The caller has already resolved the
+     * invited names to canonical player names; the same signed confirmation as the GUI wizard is
+     * used, so the roster the player previews is the roster the service receives.
+     */
+    fun confirmAllianceCommand(
+        player: Player,
+        days: Int,
+        creatorStake: Double,
+        allies: Map<String, Double>,
+        title: String,
+        description: String,
+    ) {
+        allianceDrafts[player.uniqueId] = AllianceDraft().also {
+            it.days(days)
+            it.creatorStake(creatorStake)
+            it.title(title)
+            it.description(description)
+            for ((name, stake) in allies) {
+                it.addAlly(name, stake)
+            }
+        }
+        openAllianceForm(player)
+    }
+
+    /**
      * Drops every open menu, in-flight draft and pending chat prompt. Called on disable via
      * [Terminable], and as a reload stage so nobody keeps clicking a menu built from stale config.
      */
     override fun close() {
         registry.closeAll()
         drafts.clear()
+        allianceDrafts.clear()
         input.cancelAll()
     }
 
@@ -103,6 +140,7 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
         drafts.remove(event.player.uniqueId)
+        allianceDrafts.remove(event.player.uniqueId)
     }
 
     // ---- Hall (public board / my contracts / inbox) --------------------------------------------
@@ -258,6 +296,12 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         }
         menu.button(22, button(Material.ARROW, ui("nav-back"), ui("nav-back-detail"))) { back() }
 
+        if (plugin.reviewService().targets(player, contract).isNotEmpty()) {
+            menu.button(24, button(Material.WRITABLE_BOOK, ui("review-action"), ui("review-permanent"))) {
+                reviewFlow.targets(player, contract, 1) { openDetails(player, contract, adminMode, back) }
+            }
+        }
+
         registry.open(player, menu)
     }
 
@@ -265,6 +309,12 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         val contractId = contract.id()
         fun action(slot: Int, icon: ItemStack) = menu.button(slot, icon, participantHandler(player, contractId, slot, back))
 
+        // ALLIANCE has its own action set (sign -> approve -> refund/dispute); other types keep the
+        // exact same branch order and slots as before.
+        if (contract.type() == ContractType.ALLIANCE) {
+            renderAllianceParticipantActions(menu, player, contract, back)
+            return
+        }
         val mediator = isArbiter(contract, player.uniqueId)
         val myRole = contract.participantByUuid(player.uniqueId).map { it.role() }.orElse(null)
         if (myRole != null && contract.status().isFinal() && contract.hasItemClaims(myRole)) {
@@ -371,7 +421,87 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         }
     }
 
+    /**
+     * ALLIANCE participant actions: sign (fund your own stake) while signatures are pending,
+     * then approve once every member has signed. Cancel withdraws only funded stakes before the
+     * final signature and escalates to an admin dispute after it — the service enforces both.
+     */
+    private fun renderAllianceParticipantActions(menu: Menu, player: Player, contract: Contract, back: () -> Unit) {
+        val contractId = contract.id()
+        fun action(slot: Int, icon: ItemStack) = menu.button(slot, icon, participantHandler(player, contractId, slot, back))
+        val id = player.uniqueId
+        val status = contract.status()
+        val agreement = contract.allianceAgreement()
+        val member = contract.participantByUuid(id).orElse(null)
+        val signed = agreement?.hasAccepted(id) == true
+        val approved = agreement?.approvals()?.contains(id) == true
+        val stake = member?.moneyStake() ?: BigDecimal.ZERO
+        if (member != null) {
+            when {
+                status == ContractStatus.PENDING_ACCEPT_MULTI && member.role() == ParticipantRole.ALLY && !signed ->
+                    action(
+                        10,
+                        button(
+                            Material.EMERALD_BLOCK,
+                            ui("action-alliance-sign"),
+                            ui("action-alliance-sign-amount", mapOf("value" to plugin.economy().format(stake))),
+                            ui("action-alliance-sign-detail"),
+                            ui("sign-required"),
+                        ),
+                    )
+                status == ContractStatus.PENDING_ACCEPT_MULTI && signed ->
+                    menu.decoration(
+                        10,
+                        button(
+                            Material.LIME_DYE,
+                            ui("action-alliance-signed"),
+                            ui("action-alliance-signed-waiting", mapOf("remaining" to remainingSignatures(agreement).toString())),
+                        ),
+                    )
+                status == ContractStatus.IN_PROGRESS && agreement != null && agreement.allAccepted() && !approved ->
+                    action(
+                        10,
+                        button(
+                            Material.EMERALD,
+                            ui("action-alliance-approve"),
+                            ui("action-alliance-approve-detail"),
+                            ui("action-alliance-sign-amount", mapOf("value" to plugin.economy().format(stake))),
+                            ui("sign-required"),
+                        ),
+                    )
+                status == ContractStatus.IN_PROGRESS && approved ->
+                    menu.decoration(
+                        10,
+                        button(
+                            Material.LIME_DYE,
+                            ui("action-alliance-approved"),
+                            ui("action-alliance-approved-waiting", mapOf("remaining" to remainingApprovals(agreement).toString())),
+                        ),
+                    )
+            }
+        }
+        if (!status.isFinal() && signed && (status == ContractStatus.PENDING_ACCEPT_MULTI || status == ContractStatus.IN_PROGRESS)) {
+            action(15, button(GuiIcons.DESTRUCTIVE, ui("action-cancel"), ui("action-cancel-detail"), ui("sign-required")))
+        }
+        if (canDispute(contract) && signed) {
+            action(16, button(Material.REDSTONE_BLOCK, ui("action-dispute"), ui("action-dispute-detail"), ui("action-dispute-timeout")))
+        }
+        if (status == ContractStatus.DISPUTED && signed && isDisputeInitiator(contract, id)) {
+            action(16, button(Material.WRITABLE_BOOK, ui("action-withdraw"), ui("action-withdraw-detail"), ui("action-withdraw-owner")))
+        }
+    }
+
+    private fun remainingSignatures(agreement: org.cubexmc.contract.model.AllianceAgreement?): Int =
+        if (agreement == null) 0 else agreement.members().size - agreement.signatures().size
+
+    private fun remainingApprovals(agreement: org.cubexmc.contract.model.AllianceAgreement?): Int =
+        if (agreement == null) 0 else agreement.members().size - agreement.approvals().size
+
     private fun renderAdminActions(menu: Menu, player: Player, contract: Contract, back: () -> Unit) {
+        if (contract.type() == ContractType.ALLIANCE) {
+            renderAdminAllianceActions(menu, player, contract, back)
+            return
+        }
         if (contract.status().isFinal()) {
             menu.decoration(11, button(Material.GRAY_DYE, ui("admin-final"), ui("admin-final-detail")))
             return
@@ -380,6 +510,109 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         menu.button(10, button(Material.EMERALD, ui("admin-pay"), ui("admin-pay-detail"), ui("sign-required")), adminHandler(player, contractId, 10, back))
         menu.button(12, button(Material.REDSTONE, ui("admin-refund"), ui("admin-refund-detail"), ui("sign-required")), adminHandler(player, contractId, 12, back))
         menu.button(14, button(GuiIcons.DESTRUCTIVE, ui("admin-close"), ui("admin-close-detail"), ui("sign-required")), adminHandler(player, contractId, 14, back))
+    }
+
+    /**
+     * Alliance admins get the two settlement paths the service supports: release every funded
+     * principal, or rule a named breach on a fully signed disputed alliance. Direct close and
+     * direct pay have no alliance equivalent and are shown as blocked instead of as failing clicks.
+     */
+    private fun renderAdminAllianceActions(menu: Menu, player: Player, contract: Contract, back: () -> Unit) {
+        if (contract.status().isFinal()) {
+            menu.decoration(11, button(Material.GRAY_DYE, ui("admin-final"), ui("admin-final-detail")))
+            return
+        }
+        val contractId = contract.id()
+        menu.button(
+            10,
+            button(Material.EMERALD, ui("admin-alliance-refund"), ui("admin-alliance-refund-detail"), ui("sign-required")),
+            adminAllianceHandler(player, contractId, 10, back),
+        )
+        val agreement = contract.allianceAgreement()
+        if (contract.status() == ContractStatus.DISPUTED && agreement != null && agreement.allAccepted()) {
+            menu.button(
+                12,
+                button(Material.REDSTONE_BLOCK, ui("admin-alliance-breach"), ui("admin-alliance-breach-detail"), ui("sign-required")),
+            ) { openAllianceBreachPicker(player, contract, back) }
+        } else {
+            menu.decoration(12, button(Material.GRAY_DYE, ui("admin-alliance-breach-blocked")))
+        }
+        menu.decoration(14, button(GuiIcons.INACTIVE, ui("admin-alliance-close-blocked")))
+    }
+
+    private fun adminAllianceHandler(player: Player, contractId: String, slot: Int, back: () -> Unit): (org.bukkit.event.inventory.InventoryClickEvent) -> Unit = {
+        plugin.storage().findByPrefix(contractId).ifPresentOrElse({ contract ->
+            if (!player.hasPermission("contract.admin.settle")) {
+                player.sendMessage(plugin.lang().message("no-permission"))
+            } else if (slot == 10 && contract.type() == ContractType.ALLIANCE && !contract.status().isFinal()) {
+                val action = PendingAction.simple(
+                    PendingAction.Kind.ADMIN_REFUND,
+                    contract,
+                    null,
+                    ui("confirm-admin-alliance-refund-title", mapOf("id" to contract.shortId())),
+                    listOf(ui("confirm-admin-alliance-refund-1"), ui("confirm-admin-alliance-refund-2")),
+                )
+                openConfirm(player, action) { reopenDetails(player, contractId, true, back) }
+            }
+        }, {
+            player.sendMessage(plugin.lang().message("not-found"))
+            back()
+        })
+    }
+
+    /**
+     * Admin defaulter picker for a named breach. Every funded member is listed with their stake;
+     * the choice goes through the same signing confirmation and the service still re-checks the
+     * fully-signed disputed state and `contract.admin.settle`.
+     */
+    private fun openAllianceBreachPicker(player: Player, contract: Contract, back: () -> Unit) {
+        val contractId = contract.id()
+        val menu = Menu(ui("admin-alliance-picker-title", mapOf("id" to contract.shortId())), 6)
+        fillBorder(menu.inventory)
+        menu.decoration(4, button(Material.REDSTONE_BLOCK, ui("admin-alliance-picker-lead"), ui("admin-alliance-breach-detail")))
+        val members = contract.participants().filter { it.uuid() != null }
+        val end = min(members.size, BOARD_SLOTS.size)
+        for (index in 0 until end) {
+            val member = members[index]
+            val memberName = member.displayName() ?: ui("value-none")
+            menu.button(
+                BOARD_SLOTS[index],
+                button(
+                    Material.PLAYER_HEAD,
+                    memberName,
+                    ui("admin-alliance-member-lore", mapOf("value" to plugin.economy().format(member.moneyStake()))),
+                    ui("admin-alliance-breach-detail"),
+                ),
+            ) {
+                plugin.storage().findByPrefix(contractId).ifPresentOrElse({ current ->
+                    if (current.status() != ContractStatus.DISPUTED) {
+                        player.sendMessage(ui("err-alliance-breach-status"))
+                        reopenDetails(player, contractId, true, back)
+                        return@ifPresentOrElse
+                    }
+                    val targetUuid = member.uuid() ?: return@ifPresentOrElse
+                    val action = PendingAction.simple(
+                        PendingAction.Kind.ALLIANCE_BREACH,
+                        current,
+                        targetUuid.toString(),
+                        ui("confirm-alliance-breach-title", mapOf("name" to memberName)),
+                        listOf(
+                            ui("confirm-alliance-breach-1", mapOf("name" to memberName, "value" to plugin.economy().format(member.moneyStake()))),
+                            ui("confirm-alliance-breach-2", mapOf("name" to memberName)),
+                        ),
+                    )
+                    openConfirm(player, action) { reopenDetails(player, contractId, true, back) }
+                }, {
+                    player.sendMessage(plugin.lang().message("not-found"))
+                    back()
+                })
+            }
+        }
+        if (members.size > end) {
+            menu.decoration(45, button(Material.GRAY_DYE, ui("admin-alliance-picker-more", mapOf("count" to (members.size - end).toString()))))
+        }
+        menu.button(49, button(Material.ARROW, ui("nav-back"), ui("nav-back-detail"))) { reopenDetails(player, contractId, true, back) }
+        registry.open(player, menu)
     }
 
     private fun participantHandler(player: Player, contractId: String, slot: Int, back: () -> Unit): (org.bukkit.event.inventory.InventoryClickEvent) -> Unit = {
@@ -438,6 +671,9 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
     }
 
     private fun detailAction(player: Player, contract: Contract, slot: Int, mediator: Boolean): PendingAction? {
+        if (contract.type() == ContractType.ALLIANCE) {
+            return allianceDetailAction(player, contract, slot)
+        }
         val status = contract.status()
         val id = mapOf("id" to contract.shortId())
         val payout = mapOf("value" to plugin.economy().format(contract.payoutAmount()))
@@ -502,6 +738,57 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
                 listOf(ui("confirm-cancel-1"), ui("confirm-cancel-2"))
             }
             return PendingAction.simple(PendingAction.Kind.CANCEL, contract, null, ui("confirm-cancel-title", id), consequences)
+        }
+        return null
+    }
+
+    private fun allianceDetailAction(player: Player, contract: Contract, slot: Int): PendingAction? {
+        val id = mapOf("id" to contract.shortId())
+        val agreement = contract.allianceAgreement()
+        val member = contract.participantByUuid(player.uniqueId).orElse(null) ?: return null
+        val signed = agreement?.hasAccepted(player.uniqueId) == true
+        val approved = agreement?.approvals()?.contains(player.uniqueId) == true
+        val status = contract.status()
+        val stake = plugin.economy().format(member.moneyStake())
+        if (slot == 10) {
+            if (status == ContractStatus.PENDING_ACCEPT_MULTI && member.role() == ParticipantRole.ALLY && !signed) {
+                val consequences = ArrayList<String>()
+                consequences.add(ui("confirm-alliance-sign-1", mapOf("value" to stake)))
+                consequences.add(ui("confirm-alliance-sign-2"))
+                if (agreement != null && remainingSignatures(agreement) == 1) {
+                    consequences.add(ui("confirm-alliance-sign-last"))
+                }
+                return PendingAction.simple(
+                    PendingAction.Kind.ACCEPT,
+                    contract,
+                    null,
+                    ui("confirm-alliance-sign-title", id),
+                    consequences,
+                )
+            }
+            if (status == ContractStatus.IN_PROGRESS && agreement != null && agreement.allAccepted() && !approved) {
+                val consequences = ArrayList<String>()
+                consequences.add(ui("confirm-alliance-approve-1"))
+                consequences.add(ui("confirm-alliance-approve-2", mapOf("value" to stake)))
+                if (remainingApprovals(agreement) == 1) {
+                    consequences.add(ui("confirm-alliance-approve-last"))
+                }
+                return PendingAction.simple(
+                    PendingAction.Kind.APPROVE,
+                    contract,
+                    null,
+                    ui("confirm-alliance-approve-title", id),
+                    consequences,
+                )
+            }
+        }
+        if (slot == 15 && !status.isFinal() && signed && (status == ContractStatus.PENDING_ACCEPT_MULTI || status == ContractStatus.IN_PROGRESS)) {
+            val consequences = if (status == ContractStatus.PENDING_ACCEPT_MULTI) {
+                listOf(ui("confirm-alliance-cancel-pending-1"), ui("confirm-alliance-cancel-pending-2"))
+            } else {
+                listOf(ui("confirm-alliance-cancel-active-1"), ui("confirm-alliance-cancel-active-2"))
+            }
+            return PendingAction.simple(PendingAction.Kind.CANCEL, contract, null, ui("confirm-alliance-cancel-title", id), consequences)
         }
         return null
     }
@@ -628,6 +915,7 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         menu.button(12, button(Material.TARGET, ui("wizard-type-wager"), ui("wizard-type-wager-1"))) { startDraft(player, ContractType.WAGER) }
         menu.button(14, button(Material.AMETHYST_CLUSTER, ui("wizard-type-partnership"), ui("wizard-type-partnership-1"), ui("wizard-type-partnership-2"))) { startDraft(player, ContractType.PARTNERSHIP) }
         menu.button(16, button(Material.CHEST, ui("wizard-type-sale"), ui("wizard-type-sale-1"), ui("wizard-type-sale-2"))) { startDraft(player, ContractType.SALE) }
+        menu.button(18, button(Material.SHIELD, ui("wizard-type-alliance"), ui("wizard-type-alliance-1"), ui("wizard-type-alliance-2"))) { startAllianceDraft(player) }
         menu.button(22, button(Material.ARROW, ui("nav-back-hall-button"), ui("nav-back-hall"))) { cancelDraft(player) }
         registry.open(player, menu)
     }
@@ -637,8 +925,14 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         openWizardForm(player)
     }
 
+    private fun startAllianceDraft(player: Player) {
+        allianceDrafts[player.uniqueId] = AllianceDraft()
+        openAllianceForm(player)
+    }
+
     private fun cancelDraft(player: Player) {
         drafts.remove(player.uniqueId)
+        allianceDrafts.remove(player.uniqueId)
         player.sendMessage(ui("draft-abandoned"))
         open(player)
     }
@@ -781,6 +1075,211 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         )
     }
 
+    // ---- Alliance create wizard ----------------------------------------------------------------
+
+    /**
+     * Roster editor for ALLIANCE. Kept separate from the [CreateDraft] wizard because an alliance
+     * needs a dynamic list of (member, stake) pairs; the final step reuses the same signing
+     * confirmation as every other type.
+     */
+    private fun openAllianceForm(player: Player) {
+        val draft = allianceDrafts[player.uniqueId]
+        if (draft == null) {
+            openWizardType(player)
+            return
+        }
+        val menu = Menu(ui("wizard-form-title"), 6)
+        fillBorder(menu.inventory)
+
+        menu.decoration(4, button(Material.SHIELD, ui("wizard-type-label", mapOf("value" to plugin.lang().type(ContractType.ALLIANCE))), ui("wizard-type-alliance-2")))
+        menu.button(11, fieldButton(Material.WRITABLE_BOOK, ui("field-title"), draft.title())) {
+            promptTextField(player, ui("prompt-title"), { openAllianceForm(player) }) { draft.title(it) }
+        }
+        menu.button(13, descriptionButton(draft.description())) { beginAllianceDescriptionPrompt(player) }
+        menu.button(15, fieldButton(Material.GOLD_INGOT, ui("field-my-stake"), draft.creatorStake()?.let { render.trimNumber(it) })) {
+            promptNumberField(player, ui("prompt-my-stake"), { openAllianceForm(player) }) { draft.creatorStake(it) }
+        }
+        menu.decoration(22, allianceRosterItem(draft))
+        menu.button(24, button(Material.PLAYER_HEAD, ui("field-alliance-add"), ui("field-alliance-add-detail"))) { promptAllianceAlly(player) }
+        if (draft.allies().isNotEmpty()) {
+            menu.button(26, button(GuiIcons.DESTRUCTIVE, ui("field-alliance-remove"), ui("field-alliance-remove-detail"))) { openAllianceRemovePicker(player) }
+        }
+        menu.button(31, fieldButton(Material.CLOCK, ui("field-days"), draft.days()?.toString())) {
+            promptNumberField(player, ui("prompt-days"), { openAllianceForm(player) }) { draft.days(Math.round(it).toInt()) }
+        }
+        val preview = draft.snapshot()?.let { render.alliancePreview(it, player.name) } ?: listOf(ui("preview-alliance-incomplete"))
+        menu.decoration(33, button(Material.MAP, ui("preview-title"), *preview.toTypedArray()))
+        menu.button(46, button(GuiIcons.DESTRUCTIVE, ui("wizard-abandon"), ui("wizard-abandon-detail"))) { cancelAllianceDraft(player) }
+        menu.button(48, button(Material.ARROW, ui("wizard-prev"), ui("wizard-prev-detail"))) {
+            allianceDrafts.remove(player.uniqueId)
+            openWizardType(player)
+        }
+
+        val validation = allianceDraftValidation(draft)
+        if (validation == null) {
+            menu.button(50, button(Material.EMERALD_BLOCK, ui("wizard-sign"), ui("wizard-sign-detail"), ui("sign-required"))) {
+                val recheck = allianceDraftValidation(draft)
+                if (recheck != null) {
+                    player.sendMessage(problemText(recheck))
+                } else {
+                    submitAllianceForm(player)
+                }
+            }
+        } else {
+            menu.decoration(50, button(Material.GRAY_DYE, ui("wizard-blocked"), problemText(validation)))
+        }
+        registry.open(player, menu)
+    }
+
+    private fun allianceRosterItem(draft: AllianceDraft): ItemStack {
+        val lore = ArrayList<String>()
+        lore.add(ui("preview-alliance-roster"))
+        val allies = draft.allies()
+        if (allies.isEmpty()) {
+            lore.add(ui("field-alliance-empty"))
+        } else {
+            for (ally in allies) {
+                lore.add(ui("field-alliance-member", mapOf("name" to ally.name, "stake" to plugin.economy().format(BigDecimal.valueOf(ally.stake)))))
+            }
+        }
+        return button(Material.SHIELD, ui("field-alliance-roster"), *lore.toTypedArray())
+    }
+
+    private fun allianceDraftValidation(draft: AllianceDraft): DraftProblem? =
+        draft.validate(minAmount(), maxAmount(), minDays(), maxDays(), maxDescriptionLength())
+
+    private fun promptAllianceAlly(player: Player) {
+        val draft = allianceDrafts[player.uniqueId]
+        if (draft == null) {
+            openWizardType(player)
+            return
+        }
+        input.promptLine(player, ui("prompt-alliance-ally"), allowClear = false, FIELD_PROMPT_TIMEOUT_MS) { outcome ->
+            if (outcome is ChatOutcome.Submitted) {
+                val entry = AllianceDraft.parseAllyEntry(outcome.text)
+                if (entry == null) {
+                    player.sendMessage(ui("err-alliance-ally-format"))
+                } else {
+                    val resolved = resolveAllianceAlly(player, entry.name)
+                    if (resolved != null) {
+                        val canonical = resolved.name ?: entry.name
+                        if (draft.hasAlly(canonical)) {
+                            player.sendMessage(ui("err-alliance-duplicate-member", mapOf("name" to canonical)))
+                        } else {
+                            draft.addAlly(canonical, entry.stake)
+                            player.sendMessage(ui("alliance-ally-added", mapOf(
+                                "name" to canonical,
+                                "stake" to plugin.economy().format(BigDecimal.valueOf(entry.stake)),
+                            )))
+                        }
+                    }
+                }
+            }
+            openAllianceForm(player)
+        }
+    }
+
+    /** Resolves a typed ally name to a known player; sends the localized failure and returns null otherwise. */
+    private fun resolveAllianceAlly(player: Player, typed: String): org.bukkit.OfflinePlayer? {
+        @Suppress("DEPRECATION")
+        val candidate = Bukkit.getOfflinePlayer(typed)
+        if (!candidate.isOnline && !candidate.hasPlayedBefore()) {
+            player.sendMessage(ui("err-player-not-found", mapOf("name" to typed)))
+            return null
+        }
+        if (candidate.uniqueId == player.uniqueId) {
+            player.sendMessage(ui("err-alliance-roster-self"))
+            return null
+        }
+        return candidate
+    }
+
+    private fun openAllianceRemovePicker(player: Player) {
+        val draft = allianceDrafts[player.uniqueId]
+        if (draft == null) {
+            openWizardType(player)
+            return
+        }
+        val allies = draft.allies()
+        val menu = Menu(ui("field-alliance-remove"), 6)
+        fillBorder(menu.inventory)
+        val end = min(allies.size, BOARD_SLOTS.size)
+        for (index in 0 until end) {
+            val ally = allies[index]
+            menu.button(BOARD_SLOTS[index], button(Material.PLAYER_HEAD, ui("alliance-remove-button", mapOf("name" to ally.name)), ui("field-alliance-member", mapOf("name" to ally.name, "stake" to plugin.economy().format(BigDecimal.valueOf(ally.stake)))))) {
+                draft.removeAlly(ally.name)
+                player.sendMessage(ui("alliance-ally-removed", mapOf("name" to ally.name)))
+                openAllianceForm(player)
+            }
+        }
+        if (allies.isEmpty()) {
+            menu.decoration(22, button(Material.GRAY_DYE, ui("field-alliance-empty")))
+        }
+        menu.button(49, button(Material.ARROW, ui("nav-back"), ui("nav-back-detail"))) { openAllianceForm(player) }
+        registry.open(player, menu)
+    }
+
+    private fun beginAllianceDescriptionPrompt(player: Player) {
+        val draft = allianceDrafts[player.uniqueId]
+        if (draft == null) {
+            openWizardType(player)
+            return
+        }
+        val maxLength = maxDescriptionLength()
+        input.promptLine(player, plugin.lang().message("description-input-start"), allowClear = true, DESCRIPTION_PROMPT_TIMEOUT_MS) { outcome ->
+            when (outcome) {
+                is ChatOutcome.Submitted -> {
+                    val clean = plugin.text().stripControl(outcome.text)
+                    if (clean.length > maxLength) {
+                        player.sendMessage(plugin.lang().message("description-input-too-long", mapOf("max" to maxLength.toString())))
+                    } else {
+                        draft.description(if (clean.isBlank()) null else clean)
+                        player.sendMessage(plugin.lang().message("description-input-saved"))
+                    }
+                }
+                ChatOutcome.Cleared -> {
+                    draft.description(null)
+                    player.sendMessage(plugin.lang().message("description-input-cleared"))
+                }
+                ChatOutcome.Cancelled -> player.sendMessage(plugin.lang().message("description-input-cancelled"))
+                ChatOutcome.TimedOut -> player.sendMessage(plugin.lang().message("description-input-timeout"))
+            }
+            openAllianceForm(player)
+        }
+    }
+
+    private fun cancelAllianceDraft(player: Player) {
+        allianceDrafts.remove(player.uniqueId)
+        player.sendMessage(ui("draft-abandoned"))
+        open(player)
+    }
+
+    /**
+     * Builds the signing confirmation from an immutable roster snapshot. The draft's fingerprint is
+     * carried into the [PendingAction] so [executeAllianceCreate] can refuse a stale confirmation.
+     */
+    private fun submitAllianceForm(player: Player) {
+        val draft = allianceDrafts[player.uniqueId]
+        if (draft == null) {
+            openWizardType(player)
+            return
+        }
+        val validation = allianceDraftValidation(draft)
+        if (validation != null) {
+            player.sendMessage(problemText(validation))
+            openAllianceForm(player)
+            return
+        }
+        val snapshot = draft.snapshot() ?: return
+        val action = PendingAction.createAlliance(
+            ui("confirm-alliance-create-title"),
+            ui("confirm-alliance-create-lead", mapOf("count" to snapshot.memberCount().toString())),
+            render.alliancePreview(snapshot, player.name),
+            draft.fingerprint(),
+        )
+        openConfirm(player, action) { openAllianceForm(player) }
+    }
+
     // ---- Confirm + execute ---------------------------------------------------------------------
 
     private fun submitCreateForm(player: Player) {
@@ -854,6 +1353,10 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
             onReturn()
             return
         }
+        if (action.kind() == PendingAction.Kind.CREATE_ALLIANCE) {
+            executeAllianceCreate(player, action, onReturn)
+            return
+        }
         val contract = plugin.storage().findByPrefix(action.contractId()).orElse(null)
         if (contract == null) {
             player.sendMessage(plugin.lang().message("not-found"))
@@ -870,14 +1373,121 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
             PendingAction.Kind.ADMIN_PAY -> plugin.contracts().adminPay(contract, player.name)
             PendingAction.Kind.ADMIN_REFUND -> plugin.contracts().adminRefund(contract, player.name)
             PendingAction.Kind.ADMIN_CLOSE -> plugin.contracts().adminClose(contract, player.name)
-            PendingAction.Kind.CREATE -> ServiceResult.fail("internal")
+            PendingAction.Kind.ALLIANCE_BREACH -> plugin.contracts().resolveAlliance(player, contract, UUID.fromString(action.arg()))
+            PendingAction.Kind.CREATE, PendingAction.Kind.CREATE_ALLIANCE -> ServiceResult.fail("internal")
         }
         if (result.success()) {
-            player.sendMessage(ui("result-signed"))
+            player.sendMessage(actionSuccessText(action, contract, result))
         } else {
             player.sendMessage(plugin.lang().message("operation-failed", mapOf("reason" to result.reason())))
         }
         onReturn()
+    }
+
+    /**
+     * Creates the alliance from the exact roster that was previewed. The draft is consumed before
+     * the service call, so a second click on a stale confirmation cannot create or fund a second
+     * contract; a failed service call restores the draft so the player can retry.
+     */
+    private fun executeAllianceCreate(player: Player, action: PendingAction, onReturn: () -> Unit) {
+        val draft = allianceDrafts[player.uniqueId]
+        if (draft == null) {
+            player.sendMessage(ui("draft-expired"))
+            onReturn()
+            return
+        }
+        if (action.expectedAllianceFingerprint() != draft.fingerprint()) {
+            player.sendMessage(ui("err-alliance-draft-changed"))
+            openAllianceForm(player)
+            return
+        }
+        val validation = allianceDraftValidation(draft)
+        if (validation != null) {
+            player.sendMessage(problemText(validation))
+            openAllianceForm(player)
+            return
+        }
+        val snapshot = draft.snapshot()
+        if (snapshot == null) {
+            player.sendMessage(ui("draft-expired"))
+            onReturn()
+            return
+        }
+        allianceDrafts.remove(player.uniqueId)
+        val result = plugin.contracts().createAlliance(
+            player,
+            snapshot.creatorStake,
+            LinkedHashMap(snapshot.allyStakes()),
+            snapshot.days,
+            snapshot.title,
+            snapshot.description,
+        )
+        if (!result.success()) {
+            allianceDrafts[player.uniqueId] = draft
+            player.sendMessage(plugin.lang().message("operation-failed", mapOf("reason" to result.reason())))
+            onReturn()
+            return
+        }
+        val created = result.contract()
+        player.sendMessage(plugin.lang().message("alliance-create-success", mapOf(
+            "id" to (created?.shortId() ?: ""),
+            "amount" to plugin.economy().format(result.amount()),
+            "count" to snapshot.allies.size.toString(),
+        )))
+        val back = { openHall(player, HallView.OPEN, 1) }
+        if (created != null) openDetails(player, created, false, back) else back()
+    }
+
+    /**
+     * Alliance actions fund/refund money, so their feedback names the amount moved instead of the
+     * generic "signed" line every other type uses. Non-alliance paths stay byte-for-byte unchanged.
+     */
+    private fun actionSuccessText(action: PendingAction, contract: Contract, result: ServiceResult): String {
+        if (contract.type() != ContractType.ALLIANCE) {
+            return ui("result-signed")
+        }
+        return when (action.kind()) {
+            PendingAction.Kind.ACCEPT -> allianceSignText(result)
+            PendingAction.Kind.APPROVE -> allianceApproveText(result)
+            PendingAction.Kind.CANCEL -> {
+                val status = result.contract()?.status()
+                if (status != null && status.isFinal()) {
+                    plugin.lang().message("alliance-refund-success", mapOf("amount" to plugin.economy().format(result.amount())))
+                } else {
+                    ui("alliance-cancel-dispute")
+                }
+            }
+            PendingAction.Kind.ADMIN_REFUND ->
+                plugin.lang().message("admin-alliance-refund-success", mapOf("amount" to plugin.economy().format(result.amount())))
+            PendingAction.Kind.ALLIANCE_BREACH -> {
+                val defaulter = runCatching { UUID.fromString(action.arg()) }.getOrNull()
+                    ?.let { contract.participantByUuid(it).orElse(null)?.displayName() }
+                    ?: ui("value-none")
+                plugin.lang().message("alliance-breach-success", mapOf("name" to defaulter, "amount" to plugin.economy().format(result.amount())))
+            }
+            else -> ui("result-signed")
+        }
+    }
+
+    private fun allianceSignText(result: ServiceResult): String {
+        val contract = result.contract() ?: return ui("result-signed")
+        val agreement = contract.allianceAgreement()
+        val amount = plugin.economy().format(result.amount())
+        if (contract.status() == ContractStatus.IN_PROGRESS) {
+            return plugin.lang().message("alliance-sign-complete-success", mapOf("amount" to amount))
+        }
+        val remaining = if (agreement == null) 0 else agreement.members().size - agreement.signatures().size
+        return plugin.lang().message("alliance-sign-success", mapOf("amount" to amount, "remaining" to remaining.toString()))
+    }
+
+    private fun allianceApproveText(result: ServiceResult): String {
+        val contract = result.contract() ?: return ui("result-signed")
+        if (result.amount().signum() > 0) {
+            return plugin.lang().message("alliance-settled-success", mapOf("amount" to plugin.economy().format(result.amount())))
+        }
+        val agreement = contract.allianceAgreement()
+        val remaining = if (agreement == null) 0 else agreement.members().size - agreement.approvals().size
+        return plugin.lang().message("alliance-approve-success", mapOf("remaining" to remaining.toString()))
     }
 
     private fun executeCreate(player: Player, expectedSaleItem: ItemStack?): ServiceResult {
@@ -953,17 +1563,17 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
 
     // ---- Chat-driven inputs --------------------------------------------------------------------
 
-    private fun promptTextField(player: Player, message: String, apply: (String?) -> Unit) {
+    private fun promptTextField(player: Player, message: String, reopen: () -> Unit = { openWizardForm(player) }, apply: (String?) -> Unit) {
         input.promptLine(player, message, allowClear = false, FIELD_PROMPT_TIMEOUT_MS) { outcome ->
             if (outcome is ChatOutcome.Submitted) {
                 val text = outcome.text.trim()
                 apply(if (text.isEmpty()) null else text)
             }
-            openWizardForm(player)
+            reopen()
         }
     }
 
-    private fun promptNumberField(player: Player, message: String, apply: (Double) -> Unit) {
+    private fun promptNumberField(player: Player, message: String, reopen: () -> Unit = { openWizardForm(player) }, apply: (Double) -> Unit) {
         input.promptLine(player, message, allowClear = false, FIELD_PROMPT_TIMEOUT_MS) { outcome ->
             if (outcome is ChatOutcome.Submitted) {
                 val parsed = parseNonNegative(outcome.text.trim())
@@ -973,7 +1583,7 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
                     apply(parsed)
                 }
             }
-            openWizardForm(player)
+            reopen()
         }
     }
 
@@ -1114,9 +1724,7 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
 
     private fun sendHelp(player: Player) {
         player.closeInventory()
-        for (line in plugin.lang().message("help").split(Regex("\\R"))) {
-            player.sendMessage(line)
-        }
+        ContractCommandHelp(plugin::lang).sendHelp(player)
     }
 
     // ---- Data queries --------------------------------------------------------------------------
@@ -1169,7 +1777,11 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
 
     private fun hallContracts(player: Player, view: HallView): List<Contract> = when (view) {
         HallView.OPEN -> plugin.contracts().allContracts().stream()
-            .filter { contract -> contract.status() == ContractStatus.OPEN || contract.status() == ContractStatus.PENDING_ACCEPT && contract.relatedTo(player.uniqueId) }
+            .filter { contract ->
+                contract.status() == ContractStatus.OPEN ||
+                    contract.status() == ContractStatus.PENDING_ACCEPT && contract.relatedTo(player.uniqueId) ||
+                    contract.status() == ContractStatus.PENDING_ACCEPT_MULTI && contract.relatedTo(player.uniqueId)
+            }
             .toList()
         HallView.ACTIVE -> plugin.contracts().allContracts().filter {
             it.relatedTo(player.uniqueId) && (it.status() == ContractStatus.SCHEDULED || it.status() == ContractStatus.IN_PROGRESS)
@@ -1200,6 +1812,23 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
     private fun inboxLabel(player: Player, contract: Contract): String? {
         val id = player.uniqueId
         val status = contract.status()
+        if (contract.type() == ContractType.ALLIANCE) {
+            val agreement = contract.allianceAgreement()
+            val signed = agreement?.hasAccepted(id) == true
+            val approved = agreement?.approvals()?.contains(id) == true
+            if (status == ContractStatus.PENDING_ACCEPT_MULTI &&
+                contract.participantByUuid(id).map { it.role() == ParticipantRole.ALLY }.orElse(false) &&
+                !signed
+            ) {
+                return ui("inbox-alliance-sign")
+            }
+            if (status == ContractStatus.IN_PROGRESS && agreement != null && agreement.allAccepted() && !approved) {
+                return ui("inbox-alliance-approve")
+            }
+            if (status.isFinal() && signed) {
+                return ui("inbox-alliance-settled")
+            }
+        }
         if (isArbiter(contract, id)) {
             if (!contract.arbiterAccepted()) return ui("inbox-mediator-pending")
             if (contract.type() == ContractType.WAGER && (status == ContractStatus.IN_PROGRESS || status == ContractStatus.SUBMITTED)) return ui("inbox-wager-resolve")
@@ -1246,6 +1875,9 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         if (action != null) {
             return action
         }
+        if (contract.type() == ContractType.ALLIANCE) {
+            return allianceProgressLabel(contract)
+        }
         if (isArbiter(contract, id) && contract.type() != ContractType.WAGER && contract.arbiterAccepted()) {
             return ui("progress-mediator-accepted")
         }
@@ -1264,6 +1896,26 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
             ContractStatus.COMPLETED -> ui("progress-completed")
             ContractStatus.CANCELLED -> ui("progress-cancelled")
             ContractStatus.EXPIRED -> ui("progress-expired")
+        }
+    }
+
+    /**
+     * Signed/approved counters replace the generic "waiting for signatures" label once the record
+     * carries an agreement, so the hall card itself answers "how far along is this alliance?".
+     */
+    private fun allianceProgressLabel(contract: Contract): String {
+        val agreement = contract.allianceAgreement()
+        return when {
+            agreement == null -> plugin.lang().status(contract.status())
+            contract.status() == ContractStatus.PENDING_ACCEPT_MULTI -> ui(
+                "progress-alliance-signatures",
+                mapOf("signed" to agreement.signatures().size.toString(), "total" to agreement.members().size.toString()),
+            )
+            contract.status() == ContractStatus.IN_PROGRESS -> ui(
+                "progress-alliance-approvals",
+                mapOf("approved" to agreement.approvals().size.toString(), "total" to agreement.members().size.toString()),
+            )
+            else -> plugin.lang().status(contract.status())
         }
     }
 
@@ -1469,6 +2121,8 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
     private fun minDays(): Int = plugin.config.getInt("limits.min-deadline-days", 1)
 
     private fun maxDays(): Int = plugin.config.getInt("limits.max-deadline-days", 7)
+
+    private fun maxDescriptionLength(): Int = plugin.config.getInt("limits.max-description-length", 500)
 
     private fun maxBatchContracts(): Int = plugin.config.getInt("limits.max-batch-contracts", 64).coerceAtLeast(1)
 
