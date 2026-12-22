@@ -72,7 +72,7 @@ class CubexSchedulerTest {
             BukkitTask bukkitTask = mock(BukkitTask.class);
             ArgumentCaptor<Runnable> taskCaptor = ArgumentCaptor.forClass(Runnable.class);
             mockedBukkit.when(Bukkit::getScheduler).thenReturn(bukkitScheduler);
-            when(bukkitScheduler.runTaskTimer(eq(plugin), taskCaptor.capture(), eq(0L), eq(1L)))
+            when(bukkitScheduler.runTaskTimer(eq(plugin), taskCaptor.capture(), eq(1L), eq(1L)))
                     .thenReturn(bukkitTask);
             LegacySchedulerAdapter adapter = LegacySchedulerAdapter.builder(plugin)
                     .tickAccessEnabled(true)

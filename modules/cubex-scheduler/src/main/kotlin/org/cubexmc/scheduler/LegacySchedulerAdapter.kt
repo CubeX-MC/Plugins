@@ -5,10 +5,7 @@ import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
-import org.cubexmc.core.CubexPlugin
-import java.lang.reflect.Method
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
 /** Compatibility bridge for existing SchedulerUtil public surfaces. */
@@ -17,16 +14,6 @@ public class LegacySchedulerAdapter private constructor(builder: Builder) {
     private val immediateMode = builder.immediateMode
     private val trackTasksForCancelAll = builder.trackTasksForCancelAll
     private val tickAccessEnabled = builder.tickAccessEnabled
-    private val tickCounter = AtomicLong()
-
-    @Volatile
-    private var tickCounterStarted = false
-
-    @Volatile
-    private var currentTickMethodChecked = false
-
-    @Volatile
-    private var reflectedTickMethod: Method? = null
 
     public val isFolia: Boolean
         get() = CubexScheduler.detectFolia()
@@ -107,50 +94,16 @@ public class LegacySchedulerAdapter private constructor(builder: Builder) {
     public val currentTick: Long
         get() {
             if (!tickAccessEnabled) throw UnsupportedOperationException("Tick access is not enabled for this adapter.")
-            return reflectedCurrentTick() ?: tickCounter.get()
+            return scheduler.currentTick
         }
 
     public fun ensureTickCounter() {
         if (!tickAccessEnabled) throw UnsupportedOperationException("Tick access is not enabled for this adapter.")
-        if (tickCounterStarted) return
-        synchronized(this) {
-            if (tickCounterStarted) return
-            tickCounterStarted = true
-            if (reflectedCurrentTick() != null) return
-            val handle = globalRun(Runnable { tickCounter.incrementAndGet() }, 0L, 1L)
-            val plugin = scheduler.plugin()
-            if (handle !is CubexTask && plugin is CubexPlugin) {
-                plugin.bind(Runnable { cancelTask(handle) })
-            }
-        }
+        scheduler.ensureTickCounter()
     }
 
     private fun scheduleFoliaGlobal(task: Runnable, delay: Long): Any =
         if (delay == 0L) scheduler.runGlobal(task) else scheduler.runGlobalLater(task, delay)
-
-    private fun currentTickMethod(): Method? {
-        if (currentTickMethodChecked) return reflectedTickMethod
-        synchronized(this) {
-            if (!currentTickMethodChecked) {
-                reflectedTickMethod = try {
-                    Bukkit::class.java.getMethod("getCurrentTick")
-                } catch (_: NoSuchMethodException) {
-                    null
-                }
-                currentTickMethodChecked = true
-            }
-            return reflectedTickMethod
-        }
-    }
-
-    private fun reflectedCurrentTick(): Long? {
-        val method = currentTickMethod() ?: return null
-        return try {
-            (method.invoke(null) as Number).toLong()
-        } catch (_: Exception) {
-            null
-        }
-    }
 
     private fun scheduleBukkitOneShot(task: Runnable, delay: Long): Any? {
         if (delay == 0L) {

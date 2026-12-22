@@ -13,6 +13,9 @@ import kotlin.math.max
 
 public class CubexScheduler private constructor(private val plugin: Plugin) {
     private val tasks: MutableSet<ManagedCubexTask> = ConcurrentHashMap.newKeySet()
+    private val tickClock: ServerTickClock by lazy {
+        ServerTickClock({ ServerTickClock.readServerTick() }) { action -> runGlobalTimer(action, 1L, 1L) }
+    }
 
     @Volatile
     private var foliaLib: FoliaLib? = null
@@ -22,6 +25,13 @@ public class CubexScheduler private constructor(private val plugin: Plugin) {
 
     public fun plugin(): Plugin = plugin
 
+    /** Server tick, or the plugin's global heartbeat count after [ensureTickCounter]. */
+    public val currentTick: Long
+        get() = tickClock.currentTick
+
+    /** Start at most one fallback heartbeat; it is cancelled by [cancelAll] and may be restarted. */
+    public fun ensureTickCounter(): Unit = tickClock.ensureStarted()
+
     public val isFolia: Boolean
         get() = foliaLib()?.isFolia == true
 
@@ -30,6 +40,10 @@ public class CubexScheduler private constructor(private val plugin: Plugin) {
 
     public val isSpigot: Boolean
         get() = foliaLib()?.isSpigot == true
+
+    public fun ownsEntity(entity: Entity): Boolean = OwnershipChecks.entity(entity)
+
+    public fun ownsLocation(location: Location): Boolean = OwnershipChecks.location(location)
 
     public fun runGlobal(task: Runnable): CubexTask = runGlobalLater(task, 0L)
 
@@ -125,6 +139,24 @@ public class CubexScheduler private constructor(private val plugin: Plugin) {
 
     public fun runAtEntityLater(entity: Entity, task: Runnable, delayTicks: Long): CubexTask =
         runAtEntityLater(entity, Consumer { task.run() }, delayTicks)
+
+    /** Completes through exactly one of task/retired; retirement must not access Bukkit state. */
+    public fun runAtEntityLater(entity: Entity, task: Runnable, retired: Runnable, delayTicks: Long): CubexTask {
+        val managed = newTask()
+        return try {
+            if (NativeEntityScheduling.schedule(plugin, entity, managed, task, retired, max(1L, delayTicks))) managed
+            else {
+                check(!detectFolia()) { "Folia entity scheduler unavailable; refusing a Bukkit fallback" }
+                managed.attach(Bukkit.getScheduler().runTaskLater(plugin, Runnable {
+                    if (!managed.isCancelled()) {
+                        try { if (entity.isValid) task.run() else retired.run() }
+                        finally { managed.complete() }
+                    }
+                }, max(1L, delayTicks)))
+                managed
+            }
+        } catch (ex: Exception) { managed.cancel(); throw ex }
+    }
 
     public fun runAtEntityLater(entity: Entity, task: Consumer<CubexTask>, delayTicks: Long): CubexTask {
         val delay = max(0L, delayTicks)
