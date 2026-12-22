@@ -21,8 +21,8 @@ class ChineseLocaleLeakTest {
      * 允许出现的例外：键 → 理由。新增例外必须写出理由，避免这份名单变成"把失败删掉"的清单。
      */
     private val allowedKeys = mapOf(
-        "help" to "命令用法必须以 ASCII 原样展示",
-        "help-publishing" to "命令用法必须以 ASCII 原样展示",
+        "command-help.mode" to "命令用法必须以 ASCII 原样展示，玩法名就是要输入的参数",
+        "command-help.flag" to "命令用法必须以 ASCII 原样展示",
         "help-player" to "命令用法必须以 ASCII 原样展示",
         "gui.prompt.flag" to "输入示例：flag 值 key=value",
         "gui.prompt.effect" to "输入示例：effect 与 combination 取值",

@@ -1,32 +1,46 @@
-lang-version: 12
+lang-version: 13
 
 prefix: "<#69DB7C>[Regions] "
-help: |
-  <#69DB7C>/regions gui <#CFD8DC>- 打开 Regions 管理界面
-  <#69DB7C>/regions list <#CFD8DC>- 查看区域
-  <#69DB7C>/regions create \<id> \<名称> --land \<领地> [area] <#CFD8DC>- 在自己的 Lands 区域创建场地
-  <#69DB7C>/regions bind \<id> cuboid|lands ... <#CFD8DC>- 绑定区域来源
-  <#69DB7C>/regions mode set \<id> free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek ... <#CFD8DC>- 设置玩法
-  <#69DB7C>/regions game [id] join|leave|ready|unready|spectate|status|result <#CFD8DC>- 报名、退出、准备、观战或查看（人在场地里时可不写 id）
-  <#69DB7C>/regions game \<id> teams [编号|名字|me] [编号|名字] <#CFD8DC>- 指定工会战双方（不带参数列候选；me = 你当前编辑领地的国家；只写对手则甲方默认是你）
-  <#69DB7C>/regions game \<id> start|end <#CFD8DC>- 裁判发令或强制结束比赛
-  <#69DB7C>/regions language \<zh_CN|en_US|auto> <#CFD8DC>- 选择自己的显示语言（仅 locale-mode: player 时生效）
-  <#69DB7C>/regions flag set \<id> \<flag> \<值> <#CFD8DC>- 设置规则
-  <#69DB7C>/regions effect add \<id> \<effect> [参数] <#CFD8DC>- 添加区域效果
-  <#69DB7C>/regions trial \<id> [start|stop] <#CFD8DC>- 仅对自己隔离试运行草稿的临时效果与场地规则
-  <#69DB7C>/regions preview \<id> <#CFD8DC>- 查看依赖、冲突和最终有效规则
-  <#69DB7C>/regions validate [id] <#CFD8DC>- 校验配置
-  <#69DB7C>/regions inspect \<玩家> <#CFD8DC>- 查看玩家区域状态
-  <#69DB7C>/regions cleanup \<玩家> <#CFD8DC>- 清理玩家区域状态
-  <#69DB7C>/regions freeze|unfreeze \<id> [原因] <#CFD8DC>- 超级管理员冻结或复核解冻场地
-  <#69DB7C>/regions audit [id] [条数] <#CFD8DC>- 超级管理员查看审计记录
-  <#69DB7C>/regions reload <#CFD8DC>- 重载配置
-help-publishing: |
-  <#69DB7C>/regions publish|withdraw \<id> <#CFD8DC>- 发布草稿或撤回当前版本
-  <#69DB7C>/regions history \<id> <#CFD8DC>- 查看不可变版本历史
-  <#69DB7C>/regions rollback \<id> \<revision> <#CFD8DC>- 将历史版本发布为新 revision
-  <#69DB7C>/regions archive \<id> <#CFD8DC>- 归档场地
 help-player: "<#CFD8DC>直接输入 <#69DB7C>/regions<#CFD8DC> 打开活动大厅，或走进被设置过的领地体验。走进对战场地只会提示一次，报名要用 <#69DB7C>/regions game \\<场地> join<#CFD8DC>，站好后用 <#69DB7C>/regions game \\<场地> ready<#CFD8DC> 准备；中途退出用 <#69DB7C>leave<#CFD8DC>，想看别人打用 <#69DB7C>spectate<#CFD8DC>。服务器开启玩家语言时，可用 <#69DB7C>/regions language \\<zh_CN|en_US|auto><#CFD8DC> 换语言。"
+command-guide:
+  header: "<#CFD8DC>——— <#69DB7C>场地与活动指令 <#CFD8DC>———"
+  unknown: "<#E63946>没有 <#FFE066>/regions <input> <#E63946>这条指令。"
+  did-you-mean: "<#CFD8DC>你是不是想输入 <#69DB7C><command><#CFD8DC>？"
+  usage: "<#FFE066>用法："
+  click-hint: "<#CFD8DC>点击填入 <#69DB7C><command>"
+  page: "<#CFD8DC>第 <page>/<pages> 页，点这里看下一页：<#69DB7C><command>"
+command-help:
+  lobby: "<#69DB7C>/regions <#CFD8DC>- 打开活动大厅，看看现在能玩什么"
+  game: "<#69DB7C>/regions game [场地] \\<join|leave|ready|unready|spectate|status|result> <#CFD8DC>- 报名、退出、准备、观战或查看比赛（站在场地里时不用写场地）"
+  language: "<#69DB7C>/regions language \\<zh_CN|en_US|auto> <#CFD8DC>- 选择自己的显示语言"
+  gui: "<#69DB7C>/regions gui <#CFD8DC>- 打开场地管理界面（推荐：创建、调整、发布都能在里面完成）"
+  create: "<#69DB7C>/regions create [id] [名称] [--land \\<领地> [区域]] <#CFD8DC>- 创建场地；不写参数会打开创建向导"
+  list: "<#69DB7C>/regions list <#CFD8DC>- 列出你能管理的场地"
+  trial: "<#69DB7C>/regions trial \\<场地> [start|stop] <#CFD8DC>- 只对你自己试运行草稿"
+  preview: "<#69DB7C>/regions preview \\<场地> <#CFD8DC>- 查看草稿改了什么、缺什么、最终生效的规则"
+  validate: "<#69DB7C>/regions validate [场地] <#CFD8DC>- 检查配置有没有问题"
+  publish: "<#69DB7C>/regions publish \\<场地> <#CFD8DC>- 发布草稿，让玩家能玩"
+  withdraw: "<#69DB7C>/regions withdraw \\<场地> <#CFD8DC>- 撤回已发布的版本"
+  enable: "<#69DB7C>/regions enable \\<场地> <#CFD8DC>- 启用场地"
+  disable: "<#69DB7C>/regions disable \\<场地> <#CFD8DC>- 停用场地"
+  teams: "<#69DB7C>/regions game \\<场地> teams [国家] [国家] <#CFD8DC>- 指定工会战双方；不写国家会列出可选项，me 代表你当前编辑领地的国家"
+  judge: "<#69DB7C>/regions game \\<场地> \\<start|end> <#CFD8DC>- 裁判发令，或强制结束比赛"
+  mode: "<#69DB7C>/regions mode set \\<场地> \\<玩法> [参数=值...] <#CFD8DC>- 设置玩法：free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek"
+  flag: "<#69DB7C>/regions flag set \\<场地> \\<规则> \\<allow|deny|pass> [参数=值...] <#CFD8DC>- 设置场地规则"
+  effect: "<#69DB7C>/regions effect add \\<场地> \\<效果> [参数=值...] <#CFD8DC>- 添加临时效果"
+  bind: "<#69DB7C>/regions bind \\<场地> \\<lands|cuboid> ... <#CFD8DC>- 更换场地绑定的区域"
+  history: "<#69DB7C>/regions history \\<场地> <#CFD8DC>- 查看历史版本"
+  rollback: "<#69DB7C>/regions rollback \\<场地> \\<版本号> <#CFD8DC>- 把历史版本重新发布"
+  archive: "<#69DB7C>/regions archive \\<场地> <#CFD8DC>- 归档不再使用的场地"
+  remove: "<#69DB7C>/regions remove \\<场地> <#CFD8DC>- 删除场地"
+  freeze: "<#69DB7C>/regions freeze \\<场地> [原因] <#CFD8DC>- 冻结场地"
+  unfreeze: "<#69DB7C>/regions unfreeze \\<场地> [原因] <#CFD8DC>- 复核后解冻场地"
+  audit: "<#69DB7C>/regions audit [场地] [条数] <#CFD8DC>- 查看操作记录"
+  inspect: "<#69DB7C>/regions inspect \\<玩家> <#CFD8DC>- 查看玩家所在的场地"
+  cleanup: "<#69DB7C>/regions cleanup \\<玩家> <#CFD8DC>- 清理玩家残留的场地状态"
+  doctor: "<#69DB7C>/regions doctor <#CFD8DC>- 检查依赖插件与可用功能"
+  reload: "<#69DB7C>/regions reload <#CFD8DC>- 重新加载配置"
+  help: "<#69DB7C>/regions help [指令] <#CFD8DC>- 显示帮助，或只看一条指令"
 reloaded: "<#69DB7C>Regions 已重载。"
 reload-failed: "<#E63946>Regions 重载失败，运行中的状态保持不变。失败阶段: <stages>"
 no-permission: "<#E63946>你没有权限。"

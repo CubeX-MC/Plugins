@@ -32,6 +32,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
+    private val help = RegionsCommandHelp(plugin)
+
     /** 待确认的强制结束：操作者+场地 → 首次执行时间。 */
     private val forceEndConfirmations: MutableMap<String, Long> = java.util.concurrent.ConcurrentHashMap()
 
@@ -46,12 +48,17 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
                 plugin.gui().openLobby(sender)
                 return true
             }
-            sendHelp(sender)
+            help.sendHelp(sender)
             return true
         }
 
         if (args[0].equals("help", ignoreCase = true)) {
-            sendHelp(sender)
+            help.sendHelp(sender, args.drop(1))
+            return true
+        }
+
+        if (!help.knows(args[0])) {
+            help.sendUnknown(sender, args.toList())
             return true
         }
 
@@ -68,8 +75,8 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             return true
         }
 
-        if (!canEnterManagementSilent(sender) && !args[0].equals("game", ignoreCase = true) && !args[0].equals("language", ignoreCase = true)) {
-            plugin.lang().send(sender, "help-player")
+        // reload / inspect / cleanup 可以单独授权，由各自的 canUseGlobalAdministration 判断，不要求统治者身份。
+        if (help.needsManagement(args[0]) && !canEnterManagement(sender)) {
             return true
         }
 
@@ -101,7 +108,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             "doctor" -> doctor(sender)
             "language" -> language(sender, args)
             else -> {
-                sendHelp(sender)
+                help.sendUnknown(sender, args.toList())
                 true
             }
         }
@@ -1070,7 +1077,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             plugin.lang().send(sender, "player-only")
             return true
         }
-        if (!has(sender, "regions.language.select")) return true
+        if (!has(sender, RegionsCommandHelp.LANGUAGE_PERMISSION)) return true
         if (!(plugin.config.getString("locale-mode", "server") ?: "server").equals("player", ignoreCase = true)) {
             plugin.lang().send(sender, "language-disabled")
             return true
@@ -1096,15 +1103,6 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             else -> plugin.lang().send(sender, "invalid-usage", mapOf("usage" to "/regions language <zh_CN|en_US|auto>"))
         }
         return true
-    }
-
-    private fun sendHelp(sender: CommandSender) {
-        if (canEnterManagementSilent(sender)) {
-            plugin.lang().send(sender, "help")
-            plugin.lang().send(sender, "help-publishing")
-        } else {
-            plugin.lang().send(sender, "help-player")
-        }
     }
 
     /**
@@ -1215,10 +1213,12 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
         suggestions(commandSourceStack.sender, args)
 
     private fun suggestions(sender: CommandSender, args: Array<String>): List<String> {
-        val canManage = canEnterManagementSilent(sender)
-        regionRootSuggestions(canManage, args)?.let { return it }
-        if (!canManage && !args[0].equals("game", ignoreCase = true)) {
+        CubexCommandSuggestions.root(args, help.visibleNames(sender))?.let { return it.sorted() }
+        if (!help.isVisible(sender, args[0])) {
             return emptyList()
+        }
+        if (args.size == 2 && args[0].equals("help", ignoreCase = true)) {
+            return CubexCommandSuggestions.matching(help.visibleNames(sender), args[1]).sorted()
         }
         if (args.size == 2 && args[0].equals("game", ignoreCase = true)) {
             // 站在场地里时把动作词排在前面：那时 `<id>` 可以不写。
@@ -1420,15 +1420,3 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             .withZone(ZoneId.systemDefault())
     }
 }
-
-internal fun regionRootSuggestions(canManage: Boolean, args: Array<out String>): List<String>? {
-    val commands = if (canManage) MANAGEMENT_ROOT_COMMANDS else PLAYER_ROOT_COMMANDS
-    return CubexCommandSuggestions.root(args, commands)?.sorted()?.take(20)
-}
-
-private val MANAGEMENT_ROOT_COMMANDS = listOf(
-    "gui", "list", "create", "remove", "enable", "disable", "bind", "mode", "flag", "effect",
-    "trial", "preview", "publish", "withdraw", "history", "rollback", "archive", "freeze",
-    "unfreeze", "audit", "game", "reload", "validate", "inspect", "cleanup", "doctor", "help",
-)
-private val PLAYER_ROOT_COMMANDS = listOf("game", "language", "help")

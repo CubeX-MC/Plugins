@@ -1,32 +1,46 @@
-lang-version: 12
+lang-version: 13
 
 prefix: "<#69DB7C>[Regions] "
-help: |
-  <#69DB7C>/regions gui <#CFD8DC>- Open the Regions management GUI
-  <#69DB7C>/regions list <#CFD8DC>- List regions
-  <#69DB7C>/regions create \<id> \<name> --land \<land> [area] <#CFD8DC>- Create a venue on your own Lands area
-  <#69DB7C>/regions bind \<id> cuboid|lands ... <#CFD8DC>- Bind a region source
-  <#69DB7C>/regions mode set \<id> free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek ... <#CFD8DC>- Set gameplay mode
-  <#69DB7C>/regions game [id] join|leave|ready|unready|spectate|status|result <#CFD8DC>- Sign up, leave, ready, spectate, or inspect (the id is optional while you are in a venue)
-  <#69DB7C>/regions game \<id> teams [number|name|me] [number|name] <#CFD8DC>- Pick the two nations (no arguments lists them; me = the nation of the land you are editing; one argument means you vs them)
-  <#69DB7C>/regions game \<id> start|end <#CFD8DC>- Judge-start or force-end a match
-  <#69DB7C>/regions language \<zh_CN|en_US|auto> <#CFD8DC>- Pick your own display language (needs locale-mode: player)
-  <#69DB7C>/regions flag set \<id> \<flag> \<value> <#CFD8DC>- Set a rule flag
-  <#69DB7C>/regions effect add \<id> \<effect> [args] <#CFD8DC>- Add a scoped effect
-  <#69DB7C>/regions trial \<id> [start|stop] <#CFD8DC>- Isolate draft Effect and Flag testing to yourself
-  <#69DB7C>/regions preview \<id> <#CFD8DC>- Preview dependencies, conflicts, and effective rules
-  <#69DB7C>/regions validate [id] <#CFD8DC>- Validate configuration
-  <#69DB7C>/regions inspect \<player> <#CFD8DC>- Inspect player region state
-  <#69DB7C>/regions cleanup \<player> <#CFD8DC>- Cleanup player region state
-  <#69DB7C>/regions freeze|unfreeze \<id> [reason] <#CFD8DC>- Freeze or review and unfreeze a venue as super-administrator
-  <#69DB7C>/regions audit [id] [limit] <#CFD8DC>- View the audit log as super-administrator
-  <#69DB7C>/regions reload <#CFD8DC>- Reload configuration
-help-publishing: |
-  <#69DB7C>/regions publish|withdraw \<id> <#CFD8DC>- Publish a draft or withdraw the live revision
-  <#69DB7C>/regions history \<id> <#CFD8DC>- View the immutable revision history
-  <#69DB7C>/regions rollback \<id> \<revision> <#CFD8DC>- Publish a historical revision as a new one
-  <#69DB7C>/regions archive \<id> <#CFD8DC>- Archive a venue
 help-player: "<#CFD8DC>Run <#69DB7C>/regions<#CFD8DC> to open the activity lobby, or walk into a configured land. Walking into a combat venue only prompts you once; sign up with <#69DB7C>/regions game \\<venue> join<#CFD8DC>, then <#69DB7C>ready<#CFD8DC> once you are on your spot. Use <#69DB7C>leave<#CFD8DC> to drop out and <#69DB7C>spectate<#CFD8DC> to watch. When the server enables per-player language, <#69DB7C>/regions language \\<zh_CN|en_US|auto><#CFD8DC> switches yours."
+command-guide:
+  header: "<#CFD8DC>--- <#69DB7C>Venue and activity commands <#CFD8DC>---"
+  unknown: "<#E63946>There is no command <#FFE066>/regions <input><#E63946>."
+  did-you-mean: "<#CFD8DC>Did you mean <#69DB7C><command><#CFD8DC>?"
+  usage: "<#FFE066>Usage:"
+  click-hint: "<#CFD8DC>Click to fill in <#69DB7C><command>"
+  page: "<#CFD8DC>Page <page>/<pages>, click for the next one: <#69DB7C><command>"
+command-help:
+  lobby: "<#69DB7C>/regions <#CFD8DC>- Open the activity lobby and see what is on"
+  game: "<#69DB7C>/regions game [venue] \\<join|leave|ready|unready|spectate|status|result> <#CFD8DC>- Sign up, leave, ready, spectate or check a match (no venue needed while you stand in one)"
+  language: "<#69DB7C>/regions language \\<zh_CN|en_US|auto> <#CFD8DC>- Pick your own display language"
+  gui: "<#69DB7C>/regions gui <#CFD8DC>- Open the management menu (recommended: create, adjust and publish venues there)"
+  create: "<#69DB7C>/regions create [id] [name] [--land \\<land> [area]] <#CFD8DC>- Create a venue; without arguments the wizard opens"
+  list: "<#69DB7C>/regions list <#CFD8DC>- List the venues you can manage"
+  trial: "<#69DB7C>/regions trial \\<venue> [start|stop] <#CFD8DC>- Try the draft out on yourself only"
+  preview: "<#69DB7C>/regions preview \\<venue> <#CFD8DC>- See what the draft changes, what is missing and which rules win"
+  validate: "<#69DB7C>/regions validate [venue] <#CFD8DC>- Check the configuration for problems"
+  publish: "<#69DB7C>/regions publish \\<venue> <#CFD8DC>- Publish the draft so players can join"
+  withdraw: "<#69DB7C>/regions withdraw \\<venue> <#CFD8DC>- Take the published version offline"
+  enable: "<#69DB7C>/regions enable \\<venue> <#CFD8DC>- Enable a venue"
+  disable: "<#69DB7C>/regions disable \\<venue> <#CFD8DC>- Disable a venue"
+  teams: "<#69DB7C>/regions game \\<venue> teams [nation] [nation] <#CFD8DC>- Pick the two nations; without nations it lists them, me is the nation of the land you are editing"
+  judge: "<#69DB7C>/regions game \\<venue> \\<start|end> <#CFD8DC>- Start a match as judge, or force it to end"
+  mode: "<#69DB7C>/regions mode set \\<venue> \\<mode> [key=value...] <#CFD8DC>- Set the mode: free_event|dual_pvp|union_war|free_for_all|run_race|boat_race|horse_race|hide_and_seek"
+  flag: "<#69DB7C>/regions flag set \\<venue> \\<flag> \\<allow|deny|pass> [key=value...] <#CFD8DC>- Set a venue rule"
+  effect: "<#69DB7C>/regions effect add \\<venue> \\<effect> [key=value...] <#CFD8DC>- Add a temporary effect"
+  bind: "<#69DB7C>/regions bind \\<venue> \\<lands|cuboid> ... <#CFD8DC>- Bind the venue to another area"
+  history: "<#69DB7C>/regions history \\<venue> <#CFD8DC>- List earlier versions"
+  rollback: "<#69DB7C>/regions rollback \\<venue> \\<revision> <#CFD8DC>- Publish an earlier version again"
+  archive: "<#69DB7C>/regions archive \\<venue> <#CFD8DC>- Archive a venue you no longer use"
+  remove: "<#69DB7C>/regions remove \\<venue> <#CFD8DC>- Delete a venue"
+  freeze: "<#69DB7C>/regions freeze \\<venue> [reason] <#CFD8DC>- Freeze a venue"
+  unfreeze: "<#69DB7C>/regions unfreeze \\<venue> [reason] <#CFD8DC>- Unfreeze a venue after review"
+  audit: "<#69DB7C>/regions audit [venue] [limit] <#CFD8DC>- Show the audit log"
+  inspect: "<#69DB7C>/regions inspect \\<player> <#CFD8DC>- See which venues a player is in"
+  cleanup: "<#69DB7C>/regions cleanup \\<player> <#CFD8DC>- Clear venue state left on a player"
+  doctor: "<#69DB7C>/regions doctor <#CFD8DC>- Check hooked plugins and available features"
+  reload: "<#69DB7C>/regions reload <#CFD8DC>- Reload the configuration"
+  help: "<#69DB7C>/regions help [command] <#CFD8DC>- Show this help, or just one command"
 reloaded: "<#69DB7C>Regions reloaded."
 reload-failed: "<#E63946>Regions reload failed; the running state is unchanged. Failed stages: <stages>"
 no-permission: "<#E63946>You do not have permission."

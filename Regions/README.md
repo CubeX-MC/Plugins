@@ -37,7 +37,7 @@ Regions 是 CubeX-MC 的可发布场地与小游戏框架。它将 Lands/Cuboid 
 
 ## 运行要求
 
-- Paper 1.21.11 – 26.3（同一个 jar）；1.21.11 用 Java 21，Paper 26.x 服务端本身需要 Java 25
+- Paper 1.21.11 – 26.3（同一个 jar），已在 26.4.1（ALPHA 构建）上检查启动、部分控制台指令与重载；1.21.11 用 Java 21，Paper 26.x 服务端本身需要 Java 25
 - Folia：支持（Folia 26.1.2 已用机器人实测）
 - 可选：Lands（区域和工会来源，9.4.0 已实测）、RuleGems（治理侧集成）、Contract（WAGER 奖励托管）
 

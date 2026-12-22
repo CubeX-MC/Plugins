@@ -29,6 +29,7 @@ dependencies {
     compileOnly(CubexDeps.paperApi(paperApiVersion))
     implementation(project(":modules:cubex-core"))
     implementation(project(":modules:cubex-config"))
+    implementation(project(":modules:cubex-command"))
     implementation(project(":modules:cubex-i18n"))
     implementation(project(":modules:cubex-scheduler"))
     implementation(project(":modules:cubex-integrations"))
@@ -58,7 +59,6 @@ tasks.processResources {
 }
 
 tasks.runServer {
-    minecraftVersion("1.21.11")
     runDirectory(file(if (runWithContract) "run" else "run-no-contract"))
     // R1 fault-injection harness: Regions stays compile-independent from Contract, but the dev
     // server receives Contract's deployable jar plus the same Vault stack Contract uses itself.
