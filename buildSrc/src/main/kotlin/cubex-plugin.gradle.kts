@@ -1,6 +1,7 @@
 import com.github.jengelman.gradle.plugins.shadow.relocation.SimpleRelocator
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import java.util.zip.ZipFile
+import org.gradle.api.attributes.java.TargetJvmVersion
 
 plugins {
     java
@@ -15,6 +16,7 @@ group = "org.cubexmc"
 // 插件要改模式就在自己的 build 脚本里写 cubex { packaging.set(CubexPackagingMode.EXTERNAL) }。
 val cubex = extensions.create<CubexPluginExtension>("cubex")
 cubex.packaging.convention(CubexPackagingMode.EMBEDDED)
+cubex.runServerVersion.convention(CubexCompat.DEFAULT_RUN_SERVER)
 
 repositories {
     mavenCentral()
@@ -120,8 +122,79 @@ tasks.processResources {
 tasks.named("build") { dependsOn("shadowJar") }
 tasks.named<Jar>("jar") { archiveClassifier.set("plain") }
 
-// 本地测试服
-tasks.runServer { minecraftVersion("1.20.1") }
+// 本地测试服。`-PmcVersion=26.3` 可直接在新版服务端上跑同一份产物,Java 版本随之切换。
+// 插件要换默认版本就写 cubex { runServerVersion.set("…") },不要直接调 minecraftVersion(会盖掉命令行)。
+val runServerVersion = providers.gradleProperty("mcVersion").orElse(cubex.runServerVersion)
+tasks.runServer {
+    version.set(runServerVersion)
+    javaLauncher.set(
+        runServerVersion.flatMap { version ->
+            val java = maxOf(CubexCompat.requiredJava(version), CubexVersions.developmentJdk)
+            javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(java)) }
+        },
+    )
+}
+
+// —— 服务端版本兼容门禁 ——
+// 插件只对最低 API 编译;这里把部署 jar 里本仓库自己的类重新对着较新的服务端 API 链接一遍,
+// 被删除/改形的 API 在构建期就暴露,而不是等玩家触发。
+// `-PcompatServer=<服务端目录>` 改为核对本地某个已启动过的服务端(用于还没进 STABLE 的版本)。
+val compatServerDirectory = providers.gradleProperty("compatServer")
+val compatClasspaths: Map<String, FileCollection> =
+    if (compatServerDirectory.isPresent) {
+        mapOf(compatServerDirectory.get() to files(CubexCompat.serverJars(file(compatServerDirectory.get()))))
+    } else {
+        CubexCompat.apiVersions.associateWith { version ->
+            configurations.detachedConfiguration(dependencies.create("io.papermc.paper:paper-api:$version")).apply {
+                attributes {
+                    attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+                    attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+                    attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+                    attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, CubexCompat.requiredJava(version))
+                }
+            }
+        }
+    }
+
+// relocate 目标命名空间下的类是第三方库(字节码版本、API 适配方式各异),不参与本仓库自有类的校验
+val shadedPaths: Provider<List<String>> = tasks.named<ShadowJar>("shadowJar").map { shadow ->
+    shadow.relocators
+        .filterIsInstance<SimpleRelocator>()
+        .map { it.shadedPattern.replace('.', '/').trimEnd('/') + "/" }
+}
+
+tasks.register("compatGate") {
+    group = "verification"
+    description = "把部署 jar 对着较新的服务端 API 重新链接,检查被删除或改形的 API"
+    dependsOn(tasks.named("shadowJar"))
+
+    val jarFile = tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    val projectName = project.name
+    val shaded = shadedPaths
+    val sharedPrefixes = CubexModules.archivePrefixes + CubexModules.relocatedArchivePrefixes(projectName)
+    inputs.file(jarFile)
+    compatClasspaths.values.forEach { inputs.files(it) }
+
+    doLast {
+        val failures = mutableListOf<String>()
+        compatClasspaths.forEach { (version, classpath) ->
+            CubexApiIndex(classpath.files).use { api ->
+                val linker = CubexApiLinker(api)
+                ZipFile(jarFile.get().asFile).use { zip ->
+                    zip.entries().asSequence()
+                        .filter { CubexJarClasses.isOwnClass(it.name, sharedPrefixes, shaded.get()) }
+                        .forEach { entry -> linker.check(zip.getInputStream(entry).use { it.readBytes() }) }
+                }
+                val problems = linker.problems().filterNot { it.reference in CubexCompat.rewritten }
+                logger.lifecycle("[compatGate] $projectName @ $version checked=${linker.checked} problems=${problems.size}")
+                failures += problems.map { "$version: ${it.reference} — ${it.reason} (见 ${it.usedBy})" }
+            }
+        }
+        if (failures.isNotEmpty()) {
+            throw GradleException("[compatGate] $projectName 未通过:\n  - " + failures.joinToString("\n  - "))
+        }
+    }
+}
 
 // —— 部署 jar 门禁(Kotlin 迁移验收,见 KOTLIN_STYLE_GUIDE.md 的 Jar Gate 一节)——
 // 已 opt-in Kotlin 的插件:stdlib 必须 relocate、不得残留 kotlin/**、不得打入 kotlin-reflect 实现。
@@ -143,12 +216,7 @@ tasks.register("jarGate") {
     // java release"去校验字节码:Clarity(release 21) 一旦接入就会被误判为失败。
     val sharedModulePrefixes = CubexModules.archivePrefixes
     val packaging = cubex.packaging
-    // relocate 目标命名空间下的类是第三方库(字节码版本各异),不参与本仓库自有类的版本校验
-    val shadedPaths = tasks.named<ShadowJar>("shadowJar").map { shadow ->
-        shadow.relocators
-            .filterIsInstance<SimpleRelocator>()
-            .map { it.shadedPattern.replace('.', '/').trimEnd('/') + "/" }
-    }
+    val shadedPrefixes = shadedPaths
 
     inputs.file(jarFile)
 
@@ -191,6 +259,12 @@ tasks.register("jarGate") {
             }
             if (names.none { it == "plugin.yml" }) {
                 failures += "jar 内缺少 plugin.yml"
+            }
+            for (entry in entries.filter { it.name.endsWith(".yml") }) {
+                val keys = CubexYamlKeys.booleanKeys(zip.getInputStream(entry).bufferedReader().use { it.readText() })
+                if (keys.isNotEmpty()) {
+                    failures += "${entry.name} 用 YAML 布尔词当键(读出来会变成 true/false,请改名或加引号): " + keys.take(5).joinToString()
+                }
             }
 
             when (mode) {
@@ -245,7 +319,7 @@ tasks.register("jarGate") {
             }
 
             // 本仓库自己的类:org/cubexmc/** 里排除所有 relocate 目标命名空间
-            val shaded = shadedPaths.get()
+            val shaded = shadedPrefixes.get()
             val ownClasses = entries.filter { entry ->
                 CubexJarClasses.expectedMajor(entry.name, pluginMajor, sharedModuleMajor, allModulePrefixes, shaded) != null
             }

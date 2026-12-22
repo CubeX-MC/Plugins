@@ -38,6 +38,11 @@ jobs:
       - name: Gate every deployable jar
         run: ./gradlew jarGateAll
 
+      # 插件只对最低 API 编译;这一步把部署 jar 重新对着较新的 paper-api(CubexCompat 里登记的版本)
+      # 链接一遍,被删除或改形的 API 在这里就报错,而不是等新版服务器上的玩家触发。
+      - name: Link every jar against newer server APIs
+        run: ./gradlew compatGateAll
+
       - name: Upload plugin jars
         uses: actions/upload-artifact@v4
         with:

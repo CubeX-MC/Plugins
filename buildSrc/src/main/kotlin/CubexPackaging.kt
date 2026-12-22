@@ -19,6 +19,9 @@ enum class CubexPackagingMode {
 // 由 cubex-plugin 约定插件注册。插件在自己的 build 脚本里写 cubex { packaging.set(...) }。
 abstract class CubexPluginExtension {
     abstract val packaging: Property<CubexPackagingMode>
+
+    // `runServer` 默认用的 MC 版本;命令行 `-PmcVersion=` 优先于它。
+    abstract val runServerVersion: Property<String>
 }
 
 // modules/cubex-* 的归档路径前缀 —— 新增共享模块时只改这里。

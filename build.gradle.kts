@@ -29,6 +29,13 @@ tasks.register("jarGateAll") {
     dependsOn(deployableProjects.map { "${it.path}:jarGate" })
 }
 
+// 服务端版本兼容门禁:所有部署 jar 对着 CubexCompat 里登记的新版 API 重新链接
+tasks.register("compatGateAll") {
+    group = "verification"
+    description = "对所有插件子项目执行服务端 API 兼容门禁"
+    dependsOn(deployableProjects.map { "${it.path}:compatGate" })
+}
+
 // Kotlin 迁移进度总览:不依赖子项目求值,直接看源码目录与 build 文件
 tasks.register("kotlinMigrationStatus") {
     group = "help"

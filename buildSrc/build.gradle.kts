@@ -18,6 +18,8 @@ dependencies {
     implementation("com.gradleup.shadow:shadow-gradle-plugin:8.3.7")
     implementation("xyz.jpenilla.run-paper:xyz.jpenilla.run-paper.gradle.plugin:3.0.0")
     implementation("org.jetbrains.kotlin.jvm:org.jetbrains.kotlin.jvm.gradle.plugin:$kotlinVersion")
+    // compatGate 要读 Java 25 字节码的 paper-api;9.8 是第一个支持 major 69 的版本。
+    implementation("org.ow2.asm:asm:9.8")
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
