@@ -6,6 +6,7 @@ import org.cubexmc.config.MigrationException
 import org.cubexmc.config.MigrationPlan
 import org.cubexmc.config.MigrationRunner
 import org.cubexmc.config.NoOpMigrationStep
+import org.cubexmc.config.ReplaceDefaultTextStep
 import org.cubexmc.config.ResourceFiles
 import org.cubexmc.core.CubexPlugin
 import org.cubexmc.economy.EconomyAccount
@@ -168,13 +169,14 @@ class MountLicensePlugin : CubexPlugin() {
         economy.useAccount(account)
     }
 
-    fun reloadAll() {
+    /** Returns false when a failed migration kept the running configuration in place. */
+    fun reloadAll(): Boolean {
         saveDefaultResources()
         try {
             migrateConfigAndLang()
         } catch (ex: MigrationException) {
             logger.severe("MountLicense reload aborted: migration failed. ${ex.message}")
-            return
+            return false
         }
         configManagerField.load()
         // 经济提供方可能比本插件晚注册（softdepend 只担保 Vault 本体，不担保 EssentialsX 之类的 provider）。
@@ -186,6 +188,7 @@ class MountLicensePlugin : CubexPlugin() {
         if (::registryServiceField.isInitialized) {
             registryServiceField.refreshLoadedDisplayNames()
         }
+        return true
     }
 
     private fun saveDefaultResources() {
@@ -211,8 +214,20 @@ class MountLicensePlugin : CubexPlugin() {
         migrations.run(
             MigrationPlan.yaml("MountLicense lang $locale", "lang/$locale.yml")
                 .versionKey("lang-version")
-                .targetVersion(2)
-                .addStep(LegacyTextToMiniMessageStep(1, 2)),
+                .targetVersion(3)
+                .addStep(LegacyTextToMiniMessageStep(1, 2))
+                .addStep(ReplaceDefaultTextStep(2, 3, "Document that keys can be given too.", GIVE_HELP_FIX)),
+        )
+    }
+
+    private companion object {
+        val GIVE_HELP_FIX: Map<String, Map<String, String>> = mapOf(
+            "commands.help.line_admin_give" to mapOf(
+                "<yellow>/ml admin give \\<player> license [n] <gray>- 发放牌照 (管理)" to
+                    "<yellow>/ml admin give \\<玩家> \\<license|key> [数量] <gray>- 发放牌照或钥匙 (管理)",
+                "<yellow>/ml admin give \\<player> license [n] <gray>- Give licenses (admin)" to
+                    "<yellow>/ml admin give \\<player> \\<license|key> [amount] <gray>- Give licenses or keys (admin)",
+            ),
         )
     }
 }

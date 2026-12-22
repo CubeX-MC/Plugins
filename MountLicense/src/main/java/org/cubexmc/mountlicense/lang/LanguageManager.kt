@@ -11,7 +11,9 @@ import org.cubexmc.i18n.I18nServices
 import org.cubexmc.i18n.MissingKeyMode
 import org.cubexmc.i18n.PlaceholderStyle
 import org.cubexmc.mountlicense.MountLicensePlugin
+import org.cubexmc.mountlicense.model.VehicleState
 import java.io.File
+import java.util.Locale
 
 class LanguageManager(
     private val plugin: MountLicensePlugin,
@@ -72,6 +74,18 @@ class LanguageManager(
     fun sendActionBar(to: Player?, key: String, placeholders: Map<String, String>?) {
         if (to == null) return
         to.spigot().sendMessage(ChatMessageType.ACTION_BAR, *TextComponent.fromLegacyText(msg(key, placeholders)))
+    }
+
+    /** Localised vehicle names for messages; types the language file does not list read as plain words. */
+    fun entityName(type: String): String = name("entity", type)
+
+    fun profileName(id: String): String = name("profile", id)
+
+    fun stateName(state: VehicleState): String = name("state", state.name)
+
+    private fun name(group: String, id: String): String {
+        val key = id.lowercase(Locale.ROOT)
+        return i18n.rawOrNull("names.$group.$key") ?: key.replace('_', ' ')
     }
 
     fun prefix(): String = msg("prefix")

@@ -17,7 +17,7 @@ enum class VehicleState {
                 return fallback
             }
             return try {
-                valueOf(raw.uppercase(Locale.getDefault()))
+                valueOf(raw.uppercase(Locale.ROOT))
             } catch (ex: IllegalArgumentException) {
                 fallback
             }

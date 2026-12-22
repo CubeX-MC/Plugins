@@ -179,7 +179,7 @@ class RegistryService(
         }
 
         val p = HashMap<String, String>()
-        p["profile"] = profile.id()
+        p["profile"] = plugin.languageManager().profileName(profile.id())
         p["vehicle_id"] = record.shortId()
         send(player, "registration.success", p)
 

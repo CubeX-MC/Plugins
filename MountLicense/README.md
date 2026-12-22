@@ -60,10 +60,12 @@ MountLicense 把动物与载具变成**已登记的交通资产**：可停放、
 
 - Java 17
 - 编译基线：Spigot API 1.18.2，`plugin.yml` API version 为 `1.18`
-- 运行目标：Spigot/Paper 1.18.2 及以上
+- 运行目标：Spigot/Paper 1.18.2 及以上，已在 26.4.1（ALPHA 构建）上检查启动、部分控制台指令与重载
 - 可选：Vault（用于注册收费）
+- Folia：不支持（`plugin.yml` 未声明 `folia-supported`；自动保存与提示走 Bukkit 调度器、
+  召回是同步传送，未适配 Folia 的区域/实体线程，也未在 Folia 验证）
 
-`vehicle-profiles.yml` 默认保留较新版本实体名，旧版本会在启动时跳过未知实体类型并写入 warning，而不会中断整个 profile 加载：
+`vehicle-profiles.yml` 默认保留较新版本实体名，旧版本启动时会跳过没有的实体，并用一行 INFO 列出；真正写错的名字才报 warning，也不会中断整个 profile 加载：
 
 | 实体类型 | 最低版本 | 1.18.2 行为 |
 |---|---:|---|
@@ -91,7 +93,7 @@ MountLicense 把动物与载具变成**已登记的交通资产**：可停放、
 
 | 命令 | 权限 | 说明 |
 |---|---|---|
-| `/ml help` | mountlicense.use | 查看帮助 |
+| `/ml help [命令]` | 任意玩家 | 查看自己能用的命令；写命令名则只看那一条 |
 | `/ml list` | mountlicense.use | 列出自己的载具 |
 | `/ml info <牌照>` | mountlicense.use | 查看载具详情（支持牌照前缀；完整 UUID 仍兼容） |
 | `/ml park` | mountlicense.park | 停车（生物关闭 AI，标记 PARKED） |
@@ -235,7 +237,7 @@ recall:
 
 ## 已知限制
 
-- **离线/远方载具无法召回**：必须在 100 格内且实体已加载。这是有意设计——不开 chunk-load 召回，保证服务端性能和 Folia 兼容。要找回远方的马，用 `/ml locate <牌照>` 看坐标自己走过去。
+- **离线/远方载具无法召回**：必须在 100 格内且实体已加载。这是有意设计——不开 chunk-load 召回，避免未加载区块被强制载入带来的服务端性能风险。要找回远方的马，用 `/ml locate <牌照>` 看坐标自己走过去。
 - **trust/untrust 只支持在线玩家**：这是 0.1.x 的明确取舍，不做离线 UUID 猜测。
 - **PDC 写入主线程同步**，大量并发注册无优化；MVP 使用场景不会触发瓶颈。
 

@@ -119,11 +119,11 @@ class VehicleRecord(
             if (raw == null || raw.trim().isEmpty()) {
                 return defaultPlate(fallbackId)
             }
-            return raw.trim().uppercase(Locale.getDefault())
+            return raw.trim().uppercase(Locale.ROOT)
         }
 
         fun defaultPlate(vehicleId: UUID): String {
-            val compact = vehicleId.toString().replace("-", "").uppercase(Locale.getDefault())
+            val compact = vehicleId.toString().replace("-", "").uppercase(Locale.ROOT)
             return compact.substring(0, 3) + "-" + compact.substring(3, 6)
         }
     }

@@ -75,7 +75,7 @@ class KeyItemListener(
 
         val ph = HashMap<String, String>()
         ph["short_id"] = shortLabel
-        ph["entity_type"] = target.type.name
+        ph["entity_type"] = lang.entityName(target.type.name)
         lang.send(player, "key.bound", ph)
         event.isCancelled = true
     }

@@ -9,23 +9,33 @@ import org.bukkit.command.TabCompleter
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
+import org.cubexmc.command.ClickableLine
+import org.cubexmc.command.CommandGuide
+import org.cubexmc.command.CommandGuideKeys
+import org.cubexmc.command.CommandGuideView
+import org.cubexmc.command.CommandTopic
+import org.cubexmc.core.CubexCommandSuggestions
 import org.cubexmc.mountlicense.MountLicensePlugin
 import org.cubexmc.mountlicense.lang.LanguageManager
 import org.cubexmc.mountlicense.model.VehicleRecord
 import org.cubexmc.mountlicense.service.ParkingService.ActionResult
 import org.cubexmc.mountlicense.service.ReindexResult
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
 class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecutor, TabCompleter {
+    private val help = CommandGuideView(GUIDE, GUIDE_KEYS) { _, key, placeholders -> lang().msg(key, placeholders) }
+
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<out String>): Boolean {
         if (args.isEmpty() || "help".equals(args[0], ignoreCase = true)) {
             if (!requirePermission(sender, USE_PERMISSION)) return true
-            sendHelp(sender)
+            help.sendHelp(sender, args.drop(1))
             return true
         }
-        val sub = args[0].lowercase(Locale.getDefault())
+        val sub = args[0].lowercase(Locale.ROOT)
         if (requiresUsePermission(sub) && !requirePermission(sender, USE_PERMISSION)) {
             return true
         }
@@ -44,9 +54,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             "untrust" -> handleTrust(sender, args, false)
             "admin" -> handleAdmin(sender, args)
             else -> {
-                val p = HashMap<String, String>()
-                p["input"] = args[0]
-                lang().send(sender, "commands.unknown_subcommand", p)
+                help.sendUnknown(sender, args.toList())
                 true
             }
         }
@@ -56,40 +64,6 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         if (sender.hasPermission(permission)) return true
         lang().send(sender, "commands.no_permission")
         return false
-    }
-
-    private fun sendHelp(sender: CommandSender) {
-        sender.sendMessage(lang().msg("commands.header"))
-        sender.sendMessage(lang().msg("commands.help.line_list"))
-        sender.sendMessage(lang().msg("commands.help.line_info"))
-        if (sender.hasPermission("mountlicense.park")) {
-            sender.sendMessage(lang().msg("commands.help.line_park"))
-            sender.sendMessage(lang().msg("commands.help.line_unpark"))
-            sender.sendMessage(lang().msg("commands.help.line_lock"))
-            sender.sendMessage(lang().msg("commands.help.line_unlock"))
-            sender.sendMessage(lang().msg("commands.help.line_release"))
-        }
-        if (sender.hasPermission("mountlicense.key.use")) {
-            sender.sendMessage(lang().msg("commands.help.line_recall"))
-            sender.sendMessage(lang().msg("commands.help.line_locate"))
-            sender.sendMessage(lang().msg("commands.help.line_key_unbind"))
-        }
-        if (sender.hasPermission("mountlicense.trust")) {
-            sender.sendMessage(lang().msg("commands.help.line_trust"))
-            sender.sendMessage(lang().msg("commands.help.line_untrust"))
-        }
-        if (sender.hasPermission("mountlicense.admin.inspect")) {
-            sender.sendMessage(lang().msg("commands.help.line_admin_inspect"))
-        }
-        if (sender.hasPermission("mountlicense.admin.give")) {
-            sender.sendMessage(lang().msg("commands.help.line_admin_give"))
-        }
-        if (sender.hasPermission("mountlicense.admin.reindex")) {
-            sender.sendMessage(lang().msg("commands.help.line_admin_reindex"))
-        }
-        if (sender.hasPermission("mountlicense.admin.reload")) {
-            sender.sendMessage(lang().msg("commands.help.line_admin_reload"))
-        }
     }
 
     private fun handleParkAction(sender: CommandSender, action: String): Boolean {
@@ -119,7 +93,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         }
 
         val p = HashMap<String, String>()
-        p["entity_type"] = target.type.name
+        p["entity_type"] = lang().entityName(target.type.name)
         when (result) {
             ActionResult.SUCCESS -> lang().send(player, "park.${action}_success", p)
             ActionResult.NOT_REGISTERED -> lang().send(player, "park.not_registered", p)
@@ -148,11 +122,16 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
 
         for (rec in records) {
             val p = HashMap<String, String>()
-            rec.profile()?.let { p["profile"] = it }
+            rec.profile()?.let { p["profile"] = lang().profileName(it) }
             p["short_id"] = rec.shortId()
-            p["state"] = rec.state().name
+            p["state"] = lang().stateName(rec.state())
             p["world"] = rec.world() ?: "?"
-            player.sendMessage(lang().msg("list.line", p))
+            ClickableLine.suggest(
+                player,
+                lang().msg("list.line", p),
+                "/ml info ${rec.shortId()}",
+                lang().msg("list.hint"),
+            )
         }
         return true
     }
@@ -164,14 +143,10 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
-        val rec = resolveVehicle(args[1])
-        if (rec == null) {
-            lang().send(player, "info.not_found")
-            return true
-        }
+        val rec = findRequested(player, args[1], "info.not_found") ?: return true
         if (rec.ownerUuid() != player.uniqueId && !player.hasPermission("mountlicense.admin.inspect")) {
             lang().send(player, "info.not_owner")
             return true
@@ -186,7 +161,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         val lastSeen = if (rec.lastSeenAt() <= 0) {
             lang().msg("general.never")
         } else {
-            Instant.ofEpochMilli(rec.lastSeenAt()).toString()
+            TIME_FORMAT.format(Instant.ofEpochMilli(rec.lastSeenAt()))
         }
 
         to.sendMessage(lang().msg("info.header"))
@@ -194,16 +169,16 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         p["vehicle_id"] = rec.shortId()
         to.sendMessage(lang().msg("info.line_id", p))
         p.clear()
-        rec.profile()?.let { p["profile"] = it }
+        rec.profile()?.let { p["profile"] = lang().profileName(it) }
         to.sendMessage(lang().msg("info.line_profile", p))
         p.clear()
-        rec.entityType()?.let { p["entity_type"] = it }
+        rec.entityType()?.let { p["entity_type"] = lang().entityName(it) }
         to.sendMessage(lang().msg("info.line_entity", p))
         p.clear()
         p["owner"] = ownerName
         to.sendMessage(lang().msg("info.line_owner", p))
         p.clear()
-        p["state"] = rec.state().name
+        p["state"] = lang().stateName(rec.state())
         to.sendMessage(lang().msg("info.line_state", p))
         if (rec.world() != null) {
             p.clear()
@@ -250,11 +225,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         }
         var vehicleId: UUID? = null
         if (args.size >= 2) {
-            val record = resolveVehicle(args[1])
-            if (record == null) {
-                lang().send(player, "recall.fail_not_found")
-                return true
-            }
+            val record = findRequested(player, args[1], "recall.fail_not_found") ?: return true
             vehicleId = record.vehicleId()
         }
         val result = if (vehicleId == null) {
@@ -273,14 +244,10 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
-        val record = resolveVehicle(args[1])
-        if (record == null) {
-            lang().send(player, "info.not_found")
-            return true
-        }
+        val record = findRequested(player, args[1], "info.not_found") ?: return true
         if (record.ownerUuid() != player.uniqueId && !player.hasPermission("mountlicense.admin.bypass")) {
             lang().send(player, "info.not_owner")
             return true
@@ -288,7 +255,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         val info = plugin.recallService().locate(player, record.vehicleId())
         val p = HashMap<String, String>()
         p["short_id"] = record.shortId()
-        record.profile()?.let { p["profile"] = it }
+        record.profile()?.let { p["profile"] = lang().profileName(it) }
         if (record.world() != null) {
             p["world"] = record.world() ?: ""
             p["x"] = String.format("%.0f", record.x())
@@ -311,7 +278,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             return true
         }
         if (args.size < 2 || !"unbind".equals(args[1], ignoreCase = true)) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
         if (!player.hasPermission("mountlicense.key.use")) {
@@ -344,18 +311,16 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
 
-        val target = Bukkit.getPlayerExact(args[1])
-        if (target == null) {
-            val p = HashMap<String, String>()
-            p["player"] = args[1]
-            lang().send(player, "commands.player_not_found", p)
+        val online = Bukkit.getPlayerExact(args[1])
+        if (add && online == null) {
+            lang().send(player, "commands.player_not_found", mapOf("player" to args[1]))
             return true
         }
-        if (target.uniqueId == player.uniqueId) {
+        if (online?.uniqueId == player.uniqueId) {
             lang().send(player, "trust.cannot_trust_self")
             return true
         }
@@ -383,9 +348,16 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             return true
         }
 
+        // Players who left the server must still be removable, so look them up in the trust list itself.
+        val target: OfflinePlayer? = online ?: trusteesOf(record).firstOrNull { args[1].equals(it.name, ignoreCase = true) }
+        if (target == null) {
+            lang().send(player, "trust.not_a_trustee", mapOf("player" to args[1], "short_id" to record.shortId()))
+            return true
+        }
+
         val p = HashMap<String, String>()
-        p["player"] = target.name
-        p["entity_type"] = targetEntity.type.name
+        p["player"] = target.name ?: args[1]
+        p["entity_type"] = lang().entityName(targetEntity.type.name)
         p["short_id"] = record.shortId()
 
         if (add) {
@@ -404,9 +376,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             }
             plugin.vehicleIndex().markDirty()
             lang().send(player, "trust.added", p)
-            if (target.isOnline) {
-                lang().send(target, "trust.notify_added", p)
-            }
+            lang().send(online, "trust.notify_added", p)
         } else {
             synchronized(record.trustees()) {
                 val removed = record.removeTrustee(target.uniqueId)
@@ -417,27 +387,26 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             }
             plugin.vehicleIndex().markDirty()
             lang().send(player, "trust.removed", p)
-            if (target.isOnline) {
-                lang().send(target, "trust.notify_removed", p)
-            }
+            lang().send(online, "trust.notify_removed", p)
         }
         return true
     }
 
+    private fun trusteesOf(record: VehicleRecord): List<OfflinePlayer> =
+        synchronized(record.trustees()) { record.trustees().toList() }.map(Bukkit::getOfflinePlayer)
+
     private fun handleAdmin(sender: CommandSender, args: Array<out String>): Boolean {
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
-        return when (val adminSub = args[1].lowercase(Locale.getDefault())) {
+        return when (args[1].lowercase(Locale.ROOT)) {
             "inspect" -> handleAdminInspect(sender)
             "give" -> handleAdminGive(sender, args)
             "reindex" -> handleAdminReindex(sender)
             "reload" -> handleAdminReload(sender)
             else -> {
-                val p = HashMap<String, String>()
-                p["input"] = adminSub
-                lang().send(sender, "commands.unknown_subcommand", p)
+                help.sendUnknown(sender, args.toList())
                 true
             }
         }
@@ -465,7 +434,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         val vehicleId = plugin.registryService().readVehicleId(target)
         if (vehicleId == null) {
             val p = HashMap<String, String>()
-            p["entity_type"] = target.type.name
+            p["entity_type"] = lang().entityName(target.type.name)
             lang().send(player, "admin.inspect.target_unregistered", p)
             return true
         }
@@ -483,7 +452,7 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             return true
         }
         if (args.size < 4) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
         val target = Bukkit.getPlayerExact(args[2])
@@ -493,15 +462,13 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             lang().send(sender, "commands.player_not_found", p)
             return true
         }
-        val kind = args[3].lowercase(Locale.getDefault())
+        val kind = args[3].lowercase(Locale.ROOT)
         val amount = if (args.size >= 5) safeParseInt(args[4], 1) else 1
         val item: ItemStack = when (kind) {
             "license" -> plugin.itemFactory().createLicense(amount)
             "key" -> plugin.itemFactory().createKey(amount)
             else -> {
-                val p = HashMap<String, String>()
-                p["input"] = kind
-                lang().send(sender, "commands.unknown_subcommand", p)
+                help.sendUsage(sender, args.toList())
                 return true
             }
         }
@@ -536,26 +503,19 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
             lang().send(sender, "commands.no_permission")
             return true
         }
-        plugin.reloadAll()
-        lang().send(sender, "admin.reload.success")
+        lang().send(sender, if (plugin.reloadAll()) "admin.reload.success" else "admin.reload.failed")
         return true
     }
 
-    private fun resolveVehicle(input: String?): VehicleRecord? {
-        if (input.isNullOrEmpty()) return null
-        return try {
-            plugin.vehicleIndex().byId(UUID.fromString(input))
-        } catch (ex: IllegalArgumentException) {
-            val prefix = input.lowercase(Locale.getDefault())
-            for (rec in plugin.vehicleIndex().all()) {
-                if (rec.shortId().lowercase(Locale.getDefault()).startsWith(prefix) ||
-                    rec.vehicleId().toString().lowercase(Locale.getDefault()).startsWith(prefix)
-                ) {
-                    return rec
-                }
-            }
-            null
+    /** Finds the plate a player typed, or tells them why it did not identify one vehicle. */
+    private fun findRequested(player: Player, input: String, notFoundKey: String): VehicleRecord? {
+        val matches = matchVehicles(input, player.uniqueId, plugin.vehicleIndex().all())
+        when (matches.size) {
+            0 -> lang().send(player, notFoundKey)
+            1 -> return matches.first()
+            else -> lang().send(player, "info.ambiguous", mapOf("input" to input, "count" to matches.size.toString()))
         }
+        return null
     }
 
     private fun safeParseInt(raw: String, fallback: Int): Int =
@@ -574,87 +534,97 @@ class MountLicenseCommand(private val plugin: MountLicensePlugin) : CommandExecu
         alias: String,
         args: Array<out String>,
     ): List<String> {
-        if (args.size == 1) {
-            return filter(ROOT_SUBS, args[0])
+        val commands = GUIDE.literals(sender)
+        CubexCommandSuggestions.root(args, listOf("help") + commands)?.let { return it }
+        val sub = args[0].lowercase(Locale.ROOT)
+        if (sub == "help") {
+            return if (args.size == 2) CubexCommandSuggestions.matching(commands, args[1]) else emptyList()
         }
-        if (args.size == 2 && "admin".equals(args[0], ignoreCase = true)) {
-            return filter(ADMIN_SUBS, args[1])
+        if (sub !in commands) return emptyList()
+        val candidates: List<String> = when (args.size) {
+            2 -> completeSecond(sender, sub)
+            3 -> if (isAdminGive(sender, args)) onlineNames() else emptyList()
+            4 -> if (isAdminGive(sender, args)) ITEM_KINDS else emptyList()
+            else -> emptyList()
         }
-        if (args.size == 2 && (
-                "info".equals(args[0], ignoreCase = true) ||
-                    "recall".equals(args[0], ignoreCase = true) ||
-                    "locate".equals(args[0], ignoreCase = true)
-                )
-        ) {
-            if (sender is Player) {
-                val ids = plugin.vehicleIndex().byOwner(sender.uniqueId).map { it.shortId() }
-                return filter(ids, args[1])
-            }
-        }
-        if (args.size == 2 && "key".equals(args[0], ignoreCase = true)) {
-            return filter(KEY_SUBS, args[1])
-        }
-        if (args.size == 2 && (
-                "trust".equals(args[0], ignoreCase = true) ||
-                    "untrust".equals(args[0], ignoreCase = true)
-                )
-        ) {
-            val names = Bukkit.getOnlinePlayers().map { it.name }
-            return filter(names, args[1])
-        }
-        if (args.size == 3 && "admin".equals(args[0], ignoreCase = true) &&
-            "give".equals(args[1], ignoreCase = true)
-        ) {
-            val names = Bukkit.getOnlinePlayers().map { it.name }
-            return filter(names, args[2])
-        }
-        if (args.size == 4 && "admin".equals(args[0], ignoreCase = true) &&
-            "give".equals(args[1], ignoreCase = true)
-        ) {
-            return filter(ITEM_KINDS, args[3])
-        }
-        return emptyList()
+        return CubexCommandSuggestions.matching(candidates, args[args.size - 1])
     }
+
+    private fun completeSecond(sender: CommandSender, sub: String): List<String> = when (sub) {
+        "info", "recall", "locate" -> ownVehicles(sender).map { it.shortId() }
+        "trust" -> onlineNames()
+        "untrust" -> ownVehicles(sender).flatMap(::trusteesOf).mapNotNull { it.name }.distinct()
+        else -> GUIDE.literals(sender, listOf(sub))
+    }
+
+    private fun isAdminGive(sender: CommandSender, args: Array<out String>): Boolean =
+        "admin".equals(args[0], ignoreCase = true) && "give".equals(args[1], ignoreCase = true) &&
+            sender.hasPermission("mountlicense.admin.give")
+
+    private fun ownVehicles(sender: CommandSender): List<VehicleRecord> =
+        if (sender is Player) plugin.vehicleIndex().byOwner(sender.uniqueId) else emptyList()
+
+    private fun onlineNames(): List<String> = Bukkit.getOnlinePlayers().map { it.name }
 
     companion object {
         private const val USE_PERMISSION: String = "mountlicense.use"
-        private val ROOT_SUBS: List<String> = listOf(
-            "help",
-            "list",
-            "info",
-            "park",
-            "unpark",
-            "lock",
-            "unlock",
-            "release",
-            "recall",
-            "locate",
-            "key",
-            "trust",
-            "untrust",
-            "admin",
+        private val GUIDE_KEYS = CommandGuideKeys(
+            header = "commands.header",
+            unknown = "commands.unknown_subcommand",
+            didYouMean = "commands.did_you_mean",
+            usage = "commands.usage",
+            clickHint = "commands.click_hint",
+            page = "commands.help_page",
         )
-        private val ADMIN_SUBS: List<String> = listOf("inspect", "give", "reindex", "reload")
-        private val KEY_SUBS: List<String> = listOf("unbind")
+        private val GUIDE = CommandGuide(
+            "ml",
+            listOf(
+                CommandTopic("list", "commands.help.line_list", USE_PERMISSION),
+                CommandTopic("info", "commands.help.line_info", USE_PERMISSION, takesArguments = true),
+                CommandTopic("park", "commands.help.line_park", "mountlicense.park"),
+                CommandTopic("unpark", "commands.help.line_unpark", "mountlicense.park"),
+                CommandTopic("lock", "commands.help.line_lock", "mountlicense.park"),
+                CommandTopic("unlock", "commands.help.line_unlock", "mountlicense.park"),
+                CommandTopic("release", "commands.help.line_release", "mountlicense.park"),
+                CommandTopic("recall", "commands.help.line_recall", "mountlicense.key.use", takesArguments = true),
+                CommandTopic("locate", "commands.help.line_locate", USE_PERMISSION, takesArguments = true),
+                CommandTopic("key unbind", "commands.help.line_key_unbind", "mountlicense.key.use"),
+                CommandTopic("trust", "commands.help.line_trust", "mountlicense.trust", takesArguments = true),
+                CommandTopic("untrust", "commands.help.line_untrust", "mountlicense.trust", takesArguments = true),
+                CommandTopic("admin inspect", "commands.help.line_admin_inspect", "mountlicense.admin.inspect"),
+                CommandTopic("admin give", "commands.help.line_admin_give", "mountlicense.admin.give", takesArguments = true),
+                CommandTopic("admin reindex", "commands.help.line_admin_reindex", "mountlicense.admin.reindex"),
+                CommandTopic("admin reload", "commands.help.line_admin_reload", "mountlicense.admin.reload"),
+            ),
+        )
+        private val TIME_FORMAT: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
         private val ITEM_KINDS: List<String> = listOf("license", "key")
 
         @JvmStatic
         fun requiresUsePermission(subcommand: String?): Boolean {
             if (subcommand == null) return false
-            return when (subcommand.lowercase(Locale.getDefault())) {
+            return when (subcommand.lowercase(Locale.ROOT)) {
                 "help", "list", "info", "locate" -> true
                 else -> false
             }
         }
 
-        private fun filter(source: List<String>?, prefix: String?): List<String> {
-            if (source.isNullOrEmpty()) return emptyList()
-            val p = prefix?.lowercase(Locale.getDefault()) ?: ""
-            val out = ArrayList<String>()
-            for (s in source) {
-                if (s.lowercase(Locale.getDefault()).startsWith(p)) out.add(s)
+        /**
+         * Vehicles whose plate or id starts with [input]. A player's own vehicles win over other
+         * people's, so a short prefix never silently picks a stranger's mount.
+         */
+        internal fun matchVehicles(
+            input: String,
+            viewer: UUID,
+            records: Collection<VehicleRecord>,
+        ): List<VehicleRecord> {
+            val prefix = input.lowercase(Locale.ROOT)
+            if (prefix.isEmpty()) return emptyList()
+            val matches = records.filter {
+                it.shortId().lowercase(Locale.ROOT).startsWith(prefix) || it.vehicleId().toString().startsWith(prefix)
             }
-            return out
+            return matches.filter { it.ownerUuid() == viewer }.ifEmpty { matches }
         }
     }
 }

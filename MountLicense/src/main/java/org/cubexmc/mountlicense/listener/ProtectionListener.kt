@@ -145,7 +145,7 @@ class ProtectionListener(
         lastNotice[player.uniqueId] = now
 
         val p = HashMap<String, String>()
-        p["entity_type"] = entity.type.name
+        p["entity_type"] = lang.entityName(entity.type.name)
         val ownerName = readOwnerName(entity)
         p["owner"] = ownerName ?: lang.msg("general.unknown_player")
         lang.send(player, key, p)

@@ -99,18 +99,6 @@ class ParkingService(
         return ActionResult.SUCCESS
     }
 
-    fun placeholdersFor(record: VehicleRecord?, entity: Entity?): Map<String, String> {
-        val p = HashMap<String, String>()
-        if (record != null) {
-            p["vehicle_id"] = record.shortId()
-            record.profile()?.let { p["profile"] = it }
-            p["state"] = record.state().name
-        } else if (entity != null) {
-            p["entity_type"] = entity.type.name
-        }
-        return p
-    }
-
     fun hasPendingRelease(playerUuid: UUID): Boolean {
         val p = pendingReleases[playerUuid]
         return p != null && System.currentTimeMillis() - p.requestedAt < CONFIRM_WINDOW_MS

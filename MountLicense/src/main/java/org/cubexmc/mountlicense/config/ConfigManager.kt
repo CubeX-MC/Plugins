@@ -98,7 +98,7 @@ class ConfigManager(private val plugin: MountLicensePlugin) {
 
         val parkRaw = cfg.getString("park_mode", "auto") ?: "auto"
         parkMode = try {
-            ParkMode.valueOf(parkRaw.uppercase(Locale.getDefault()))
+            ParkMode.valueOf(parkRaw.uppercase(Locale.ROOT))
         } catch (ex: IllegalArgumentException) {
             plugin.logger.warning("Unknown park_mode '$parkRaw', falling back to AUTO.")
             ParkMode.AUTO

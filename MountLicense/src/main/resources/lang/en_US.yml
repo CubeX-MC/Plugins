@@ -1,4 +1,4 @@
-lang-version: 2
+lang-version: 3
 prefix: "<dark_gray>[<gold>ML<dark_gray>] <reset>"
 
 license_item:
@@ -51,10 +51,14 @@ commands:
     line_trust: "<yellow>/ml trust \\<player> <gray>- Add player to the trust list of the vehicle you're looking at"
     line_untrust: "<yellow>/ml untrust \\<player> <gray>- Remove player from the vehicle's trust list"
     line_admin_inspect: "<yellow>/ml admin inspect <gray>- Inspect held item or targeted entity (admin)"
-    line_admin_give: "<yellow>/ml admin give \\<player> license [n] <gray>- Give licenses (admin)"
+    line_admin_give: "<yellow>/ml admin give \\<player> \\<license|key> [amount] <gray>- Give licenses or keys (admin)"
     line_admin_reindex: "<yellow>/ml admin reindex <gray>- Rebuild index (admin)"
     line_admin_reload: "<yellow>/ml admin reload <gray>- Reload config (admin)"
   unknown_subcommand: "<prefix><red>Unknown subcommand: <white><input>"
+  did_you_mean: "<gray>Did you mean: <yellow><command> <dark_gray>(click to fill in)"
+  usage: "<prefix><red>Missing or invalid arguments. Usage:"
+  click_hint: "<gray>Click to fill in <yellow><command>"
+  help_page: "<gray>Page <white><page><gray>/<white><pages> <gray>· <yellow>click for the next page <dark_gray>(<command>)"
   player_only: "<prefix><red>Players only."
   no_permission: "<prefix><red>You lack the permission."
   player_not_found: "<prefix><red>Player not found: <white><player>"
@@ -119,9 +123,11 @@ list:
   empty: "<prefix><gray>You have no registered vehicles."
   header: "<prefix><gray>Your vehicles (<white><count><gray>):"
   line: "<dark_gray> - <white><profile> <gray>| <white>Plate:<gray> <short_id> <gray>| state:<white> <state> <gray>| world:<white> <world>"
+  hint: "<gray>Click for details"
 
 info:
   not_found: "<prefix><red>No vehicle with that plate."
+  ambiguous: "<prefix><red><white><count> <red>vehicles have a plate starting with <white><input><red>. Type more characters."
   not_owner: "<prefix><red>That is not your vehicle."
   header: "<gold><bold>===== Vehicle Info ====="
   line_id: "<gray>Plate: <white><vehicle_id>"
@@ -147,7 +153,18 @@ admin:
     finished: "<prefix><green>Reindex done: scanned <white><scanned><green>, recovered <white><recovered><green>."
   reload:
     success: "<prefix><green>Configuration reloaded."
+    failed: "<prefix><red>Reload failed; the previous configuration stays active. See the server log."
 
 general:
   unknown_player: "<gray>unknown"
   never: "<gray>never"
+
+# Names shown in messages. Types that are not listed are shown as plain words.
+names:
+  state:
+    active: "active"
+    parked: "parked"
+    locked: "locked"
+    rental: "rented out"
+    missing: "missing"
+    released: "released"

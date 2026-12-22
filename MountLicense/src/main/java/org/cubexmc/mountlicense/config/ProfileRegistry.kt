@@ -7,6 +7,7 @@ import org.cubexmc.mountlicense.MountLicensePlugin
 import org.cubexmc.mountlicense.model.VehicleFeature
 import org.cubexmc.mountlicense.model.VehicleProfile
 import java.io.File
+import java.io.InputStreamReader
 import java.util.ArrayList
 import java.util.Collections
 import java.util.EnumSet
@@ -33,16 +34,26 @@ class ProfileRegistry(private val plugin: MountLicensePlugin) {
             return
         }
 
+        val shipped = shippedEntityNames()
+        val skipped = ArrayList<String>()
         for (id in root.getKeys(false)) {
             val section: ConfigurationSection = root.getConfigurationSection(id) ?: continue
 
             val entityTypes = EnumSet.noneOf(EntityType::class.java)
+            val unknown = ArrayList<String>()
             for (name in section.getStringList("entityTypes")) {
-                try {
-                    entityTypes.add(EntityType.valueOf(name.uppercase(Locale.getDefault())))
-                } catch (ex: IllegalArgumentException) {
-                    plugin.logger.warning("Profile $id references unknown EntityType: $name")
+                val type = EntityTypeNames.resolve(name)
+                when {
+                    type != null -> entityTypes.add(type)
+                    name.uppercase(Locale.ROOT) in shipped -> skipped.add(name)
+                    else -> unknown.add(name)
                 }
+            }
+            if (unknown.isNotEmpty()) {
+                plugin.logger.warning(
+                    "Profile $id lists entity types this server does not know: ${unknown.joinToString()}. " +
+                        "Check the spelling in vehicle-profiles.yml.",
+                )
             }
 
             val features = EnumSet.noneOf(VehicleFeature::class.java)
@@ -58,7 +69,7 @@ class ProfileRegistry(private val plugin: MountLicensePlugin) {
 
             val requiresTamed = section.getBoolean("requiresTamedOwner", false)
             val requiresSaddle = section.getBoolean("requiresSaddle", false)
-            if (entityTypes.isEmpty()) {
+            if (entityTypes.isEmpty() && unknown.isNotEmpty()) {
                 plugin.logger.warning(
                     "Profile $id has no valid EntityType on this server API and will not match entities.",
                 )
@@ -77,6 +88,17 @@ class ProfileRegistry(private val plugin: MountLicensePlugin) {
         }
 
         plugin.logger.info("Loaded ${profilesById.size} vehicle profile(s).")
+        if (skipped.isNotEmpty()) {
+            plugin.logger.info("Not available on this Minecraft version, skipped: ${skipped.joinToString()}")
+        }
+    }
+
+    /** 自带默认配置里的实体名。它们在旧版本上缺席是正常的，不该当成服主写错。 */
+    private fun shippedEntityNames(): Set<String> {
+        val resource = plugin.getResource("vehicle-profiles.yml") ?: return emptySet()
+        val profiles = resource.use { YamlConfiguration.loadConfiguration(InputStreamReader(it, Charsets.UTF_8)) }
+            .getConfigurationSection("profiles") ?: return emptySet()
+        return profiles.getKeys(false).flatMapTo(HashSet()) { profiles.getStringList("$it.entityTypes") }
     }
 
     fun byId(id: String?): VehicleProfile? = if (id == null) null else profilesById[id]
