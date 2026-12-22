@@ -32,7 +32,7 @@ FAWEReplace 借 FastAsyncWorldEdit 的异步能力，把**批量方块替换与�
 
 - 不是建筑/选区编辑工具，那是 WorldEdit/FAWE 本身的职责。
 - 不做地形生成或重置。
-- 没有 FAWE 就无法工作——它是硬依赖，不是可选加速。
+- 没有 FAWE 就无法工作——它是硬依赖，不是可选加速。普通 WorldEdit 不能代替。
 
 ### 简介
 
@@ -53,7 +53,7 @@ FAWEReplace 借 FastAsyncWorldEdit 的异步能力，把**批量方块替换与�
 - 🛡️ **内存保护** - 自动监控内存使用，防止 OutOfMemoryError
 - 🔧 **智能区块修复** - 自动修复高度图，防止 MCA Selector 中出现黑色区块
 - 📊 **实时进度监控** - 实时进度与详细日志输出，包含替换数量和实体统计
-- ⚙️ **灵活配置** - 支持在线服务器和离线处理两种模式，可根据需求调整性能参数ace
+- ⚙️ **灵活配置** - 支持在线服务器和离线处理两种模式，可根据需求调整性能参数
 
 FAWEReplace 是一个面向大型世界清理任务的 Paper 插件，依托 FastAsyncWorldEdit (FAWE) 的异步能力实现高效的批量替换与实体移除。本项目目前内置一套面向“垃圾方块回收/服务器清理”的工作流：
 
@@ -71,63 +71,56 @@ FAWEReplace 是一个面向大型世界清理任务的 Paper 插件，依托 Fas
 **方式一：从 Releases 下载**
 ```bash
 # 下载预编译的 JAR 文件
-# 将 FAWEReplace-1.0.3-all.jar 放入服务器 plugins/ 目录
+# 将 FAWEReplace-1.0.4.jar 放入服务器 plugins/ 目录
 ```
 
 **方式二：从源码构建**
 ```bash
 ./gradlew clean build
-# 生成的 build/libs/FAWEReplace-1.0.3-all.jar 放入服务器 plugins/ 目录
+# 生成的 build/libs/FAWEReplace-1.0.4.jar 放入服务器 plugins/ 目录
 ```
 
-#### 2. 配置插件
+#### 2. 选区域、加规则
 
-启动服务器后，编辑 `plugins/FAWEReplace/config.yml`：
+全部可以在游戏里完成。先用 WorldEdit 的木斧选好区域，然后：
+
+```text
+/fawereplace setregion                 # 把当前选区存成要清理的区域
+/fawereplace addrule SHULKER_BOX AIR   # 把潜影盒替换成空气
+/fawereplace addrule ITEM AIR          # 清除掉落物（实体，目标只能是 AIR）
+/fawereplace rules                     # 看看现在有哪些规则
+```
+
+这些内容保存在 `plugins/FAWEReplace/rules.yml`，也可以直接编辑它，再 `/fawereplace reload`：
 
 ```yaml
-# 选择语言
-language: zh_CN  # 或 en_US
-
-# 设置目标世界和区域
 world: "world"
 target:
-  start:
-    x: -1000
-    z: -1000
-  end:
-    x: 1000
-    z: 1000
-
-# 配置要替换的方块
+  start: { x: -1000, y: -64, z: -1000 }
+  end:   { x: 1000,  y: 320, z: 1000 }
 blocks:
   - origin: SHULKER_BOX
     target: AIR
-  - origin: CHEST
-    target: AIR
-
-# 开启自动修复黑色区块
-auto-fix-heightmap: true
-
-# 根据使用场景选择配置
-# 🔵 在线服务器（安全稳定）
-parallel: 2
-delay-between-batches-ms: 100
-
-# 🟢 离线处理（最大速度）
-# parallel: 8
-# delay-between-batches-ms: 0
+entities:
+  - ITEM
 ```
 
-#### 3. 执行命令
+清除实体还要在 `config.yml` 里打开 `entities.enabled: true`，否则实体规则不会执行（`rules` 和 `addrule` 会提醒你）。
 
-```bash
-/fawereplace start   # 启动清理任务
-/fawereplace stop    # 停止任务并保存进度
-/fawereplace status  # 查看当前进度
-/fawereplace reload  # 重载配置和语言文件
-```
+> ⚠️ **先备份世界。** 区域内所有已生成的区块都会按规则替换，包括正在加载的区块和玩家的建筑，没有撤销。
 
-**权限节点**: `fawereplace.use`
+#### 3. 开始清理
+
+| 命令 | 说明 |
+|---|---|
+| `/fawereplace start` | 开始清理；有上次的进度就接着跑 |
+| `/fawereplace start --fresh` | 忽略上次进度，从头开始 |
+| `/fawereplace status` | 查看进度 |
+| `/fawereplace stop` | 停止并保存进度 |
+| `/fawereplace removerule <方块或实体>` | 删除一条规则 |
+| `/fawereplace reload` | 重新加载 `config.yml`、`rules.yml` 和语言文件 |
+
+简写 `/frl`、`/fawerl`。**权限节点**: `fawereplace.use`（默认 OP）。
 
 ### 📋 配置说明
 
@@ -136,9 +129,7 @@ delay-between-batches-ms: 100
 | 配置项 | 类型 | 说明 |
 |--------|------|------|
 | `language` | string | 语言设置：`zh_CN` (中文) 或 `en_US` (英文) |
-| `world` | string | 目标世界名称 |
 | `parallel` | int | 并行处理线程数，建议根据内存和 CPU 核心数设置 |
-| `target.start/end` | 坐标 | 需要清理的区域范围（x, z, y 坐标） |
 | `region.x/z/y` | int | 单个切片的尺寸，`region.y` 可省略以覆盖全部高度 |
 | `auto-fix-heightmap` | bool | **[新]** 自动修复区块高度图，防止黑色区块问题 |
 | `skip-ungenerated-chunks` | bool | 跳过未生成的区块，避免区块加载错误 |
@@ -170,42 +161,50 @@ delay-between-batches-ms: 100
 
 #### 方块和实体清理
 
-| 配置项 | 类型 | 说明 |
+| 配置项 | 所在文件 | 说明 |
 |--------|------|------|
-| `blocks` | list | 方块替换规则列表（origin → target） |
-| `entities.enabled` | bool | 启用实体清理功能 |
-| `entities.types` | list | 要清理的实体类型列表（如 ITEM, ZOMBIE） |
+| `world` | `rules.yml` | 目标世界名称 |
+| `target.start/end` | `rules.yml` | 需要清理的区域范围（x, y, z 坐标） |
+| `blocks` | `rules.yml` | 方块替换规则列表（origin → target） |
+| `entities` | `rules.yml` | 要清理的实体类型列表（如 ITEM, ZOMBIE） |
+| `entities.enabled` | `config.yml` | 是否真的清理实体，默认关闭 |
 
 ### 🎯 配置预设推荐
 
 #### 🔵 在线服务器（安全稳定）
 ```yaml
-parallel: 2-3
-delay-between-batches-ms: 100
-delay-between-chunks-ms: 20
-gc-every-chunks: 50
-min-free-memory-percent: 0.20
+parallel: 2  # 2-3
 auto-fix-heightmap: true
+performance:
+  delay-between-batches-ms: 100
+  delay-between-chunks-ms: 20
+  gc-every-chunks: 50
+memory-protection:
+  min-free-memory-percent: 0.20
 ```
 
 #### 🟢 离线高性能处理（最大速度）
 ```yaml
-parallel: 8-12  # 根据 RAM 调整
-delay-between-batches-ms: 0
-delay-between-chunks-ms: 0
-gc-every-chunks: 0
-min-free-memory-percent: 0.12
+parallel: 8  # 8-12，根据 RAM 调整
 auto-fix-heightmap: true
+performance:
+  delay-between-batches-ms: 0
+  delay-between-chunks-ms: 0
+  gc-every-chunks: 0
+memory-protection:
+  min-free-memory-percent: 0.12
 ```
 
 #### 🟡 平衡配置（性能与稳定兼顾）
 ```yaml
 parallel: 4
-delay-between-batches-ms: 50
-delay-between-chunks-ms: 10
-gc-every-chunks: 0
-min-free-memory-percent: 0.15
 auto-fix-heightmap: true
+performance:
+  delay-between-batches-ms: 50
+  delay-between-chunks-ms: 10
+  gc-every-chunks: 0
+memory-protection:
+  min-free-memory-percent: 0.15
 ```
 
 > **💡 提示**: 16w×16w 大型地图建议使用 `region.x/z = 512`、并行度 4-8、启用 `resume.enabled = true`
@@ -216,7 +215,7 @@ auto-fix-heightmap: true
 
 - **进度文件位置**: `plugins/FAWEReplace/progress.yml`
 - **保存时机**: 
-  - 执行 `/fawereplace stop` 时强制保存
+  - 执行 `/fawereplace stop` 或正常关服时保存
   - 运行过程中按 `resume.save-every` 频率自动保存
   - 任务完成后自动删除进度文件
 - **保存内容**: 当前区域、切片尺寸、已完成切片数、替换统计
@@ -251,10 +250,9 @@ auto-fix-heightmap: true
 
 #### 安全保障机制
 
-1. **三层区块安全检查**:
-   - 检查区块是否已生成
-   - 过滤已加载的区块
-   - 验证 TileEntity 兼容性
+1. **区块检查**:
+   - 跳过未生成的区块，不会因为清理而生成新地形
+   - 替换后清掉残留在空气方块上的方块实体数据，避免区块保存报错
 
 2. **数据完整性保护**:
    - 配置一致性验证
@@ -347,27 +345,25 @@ src/main/resources/
 
 #### Q4: 如何只清理掉落物不清理方块？
 
-**答**: 
-```yaml
-blocks: []  # 清空方块替换列表
-entities:
-  enabled: true
-  types:
-    - ITEM
-    - ARROW
+**答**: 在 `config.yml` 打开 `entities.enabled: true`，`/fawereplace reload`，然后只加实体规则：
+```text
+/fawereplace addrule ITEM AIR
+/fawereplace addrule ARROW AIR
 ```
 
 #### Q5: 支持分布式处理吗？
 
 **答**: 支持！使用 `scripts/split_world.sh` 和 `scripts/merge_worlds.sh` 工具。
 
-#### Q6: 会误删玩家建筑的区块吗？
+#### Q6: 会误删玩家建筑吗？
 
-**答**: 不会。插件有三层安全保护：
-1. 只处理已生成的区块
-2. 跳过当前加载的区块
-3. 验证 TileEntity 兼容性
-区块安全策略见配置注释与 `### 🏗️ 技术架构` 一节
+**答**: **会，只要方块在区域内、又写在规则里。** 插件不区分方块是自然生成的还是玩家放的，也不跳过已加载的区块；
+它只会跳过还没有生成的区块。开始之前请备份世界，用 `/fawereplace rules` 确认规则，并先在一小块区域试跑。
+
+#### Q6b: `/fawereplace start` 提示需要 FAWE？
+
+**答**: 只装普通 WorldEdit 时可以编辑规则，但不能开始清理：清理在后台线程写方块，只有 FAWE 支持这样做。
+请换成支持你服务端版本的 FastAsyncWorldEdit。
 
 #### Q7: 大范围清实体或清容器物品应该在线跑吗？
 
@@ -396,4 +392,3 @@ entities:
 
 - **GitHub Issues**: [提交问题](https://github.com/CubeX-MC/FAWEReplacer/issues)
 - **查看日志**: `plugins/FAWEReplace/clean-log.txt`
-- **调试模式**: 在配置中启用详细日志

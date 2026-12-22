@@ -3,12 +3,11 @@ package org.cubexmc.fawereplace.commands
 import com.sk89q.worldedit.IncompleteRegionException
 import com.sk89q.worldedit.WorldEdit
 import com.sk89q.worldedit.bukkit.BukkitAdapter
+import com.sk89q.worldedit.regions.Region
 import java.util.Locale
-import org.bukkit.Material
 import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
-import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
 import org.cubexmc.fawereplace.FAWEReplace
 import org.cubexmc.fawereplace.LanguageManager
@@ -22,40 +21,55 @@ class FaweReplaceCommand(
     private val cleaningTask: CleaningTask,
 ) : CommandExecutor {
     private val lang: LanguageManager = plugin.getLanguageManager()
+    private val help = FaweCommandHelp(lang)
+    private val rules = RuleCommands(plugin, help)
 
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<out String>): Boolean {
-        // 权限检查
-        if (!sender.hasPermission("fawereplace.use")) {
+        if (!sender.hasPermission(FaweCommandHelp.PERMISSION)) {
             sender.sendMessage(lang.getMessage("no_permission"))
             return true
         }
 
-        // 参数检查
-        if (args.isEmpty()) {
-            sendUsage(sender, label)
-            return true
-        }
-
-        // 处理子命令
-        when (args[0].lowercase(Locale.ROOT)) {
-            "start" -> handleStart(sender, args)
+        val rest = args.drop(1)
+        when (args.firstOrNull()?.lowercase(Locale.ROOT)) {
+            null, "help" -> help.sendHelp(sender, rest)
+            "start" -> handleStart(sender, rest)
             "stop" -> handleStop(sender)
             "status" -> handleStatus(sender)
             "reload" -> handleReload(sender)
-            "help" -> sendHelp(sender, label)
             "setregion" -> handleSetRegion(sender)
-            "addrule" -> handleAddRule(sender, args)
-            "removerule" -> handleRemoveRule(sender, args)
-            "rules" -> handleRules(sender)
-            else -> sendUsage(sender, label)
+            "addrule" -> changeRules(sender) { rules.add(sender, rest) }
+            "removerule" -> changeRules(sender) { rules.remove(sender, rest) }
+            "rules" -> rules.list(sender)
+            else -> help.sendUnknown(sender, args.toList())
         }
         return true
+    }
+
+    /** A running task keeps the rules it started with, so changing them now would only mislead. */
+    private fun changeRules(sender: CommandSender, change: () -> Unit) {
+        if (cleaningTask.isRunning) {
+            sender.sendMessage(lang.getMessage("rule.cannot_while_running"))
+            return
+        }
+        change()
     }
 
     /**
      * 处理 start 子命令
      */
-    private fun handleStart(sender: CommandSender, args: Array<out String>) {
+    private fun handleStart(sender: CommandSender, options: List<String>) {
+        val fresh = options.singleOrNull().equals(FRESH_OPTION, ignoreCase = true)
+        if (options.isNotEmpty() && !fresh) {
+            help.sendUsage(sender, "start")
+            return
+        }
+
+        if (!plugin.isFaweEnabled()) {
+            sender.sendMessage(lang.getMessage("start.fawe_required"))
+            return
+        }
+
         // 检查世界是否已正确配置
         if (!plugin.isWorldConfigured()) {
             sender.sendMessage(lang.getMessage("start.world_not_configured", "world", plugin.getConfiguredWorldName()))
@@ -68,13 +82,8 @@ class FaweReplaceCommand(
             return
         }
 
-        // 检查是否有 --fresh 参数，强制重新开始
-        var forceRestart = false
-        if (args.size > 1 && args[1].equals("--fresh", ignoreCase = true)) {
-            forceRestart = true
-        }
-
-        cleaningTask.start(sender, forceRestart)
+        if (!cleaningTask.hasWork) sender.sendMessage(lang.getMessage("start.no_rules"))
+        cleaningTask.start(sender, fresh)
     }
 
     /**
@@ -140,284 +149,48 @@ class FaweReplaceCommand(
             sender.sendMessage(lang.getMessage("player_only"))
             return
         }
-
-        val player = sender
-        try {
-            val session = WorldEdit.getInstance().sessionManager.get(BukkitAdapter.adapt(player))
-            val weWorld = BukkitAdapter.adapt(player.world)
-            val region = session.getSelection(weWorld)
-
-            if (region == null) {
-                sender.sendMessage(lang.getMessage("setregion.no_selection"))
-                return
-            }
-
-            // 获取选区坐标
-            val minX = region.minimumPoint.blockX
-            val minY = region.minimumPoint.blockY
-            val minZ = region.minimumPoint.blockZ
-            val maxX = region.maximumPoint.blockX
-            val maxY = region.maximumPoint.blockY
-            val maxZ = region.maximumPoint.blockZ
-
-            // 更新配置 (写入 rules.yml)
-            plugin.getRulesConfig().set("world", player.world.name)
-            plugin.getRulesConfig().set("target.start.x", minX)
-            plugin.getRulesConfig().set("target.start.y", minY)
-            plugin.getRulesConfig().set("target.start.z", minZ)
-            plugin.getRulesConfig().set("target.end.x", maxX)
-            plugin.getRulesConfig().set("target.end.y", maxY)
-            plugin.getRulesConfig().set("target.end.z", maxZ)
-
-            plugin.saveRulesConfig()
-            plugin.reloadConfiguration() // 立即应用更改
-
-            sender.sendMessage(lang.getMessage("setregion.success"))
-            sender.sendMessage(
-                lang.getMessage(
-                    "setregion.coords",
-                    "x1",
-                    minX.toString(),
-                    "y1",
-                    minY.toString(),
-                    "z1",
-                    minZ.toString(),
-                    "x2",
-                    maxX.toString(),
-                    "y2",
-                    maxY.toString(),
-                    "z2",
-                    maxZ.toString(),
-                ),
-            )
-            sender.sendMessage(lang.getMessage("setregion.saved"))
-        } catch (exception: IncompleteRegionException) {
+        val selection = selectionOf(sender)
+        if (selection == null) {
             sender.sendMessage(lang.getMessage("setregion.no_selection"))
-        } catch (exception: Exception) {
-            sender.sendMessage(lang.getMessage("error.file_error", "error", exception.message))
-            exception.printStackTrace()
+            return
         }
+        changeRules(sender) { saveRegion(sender, selection) }
     }
 
-    /**
-     * 处理 addrule 子命令
-     */
-    private fun handleAddRule(sender: CommandSender, args: Array<out String>) {
-        if (args.size < 3) {
-            sender.sendMessage(lang.getMessage("rule.add_usage"))
-            return
-        }
-
-        val origin = args[1].uppercase(Locale.ROOT)
-        val target = args[2].uppercase(Locale.ROOT)
-
-        // 检查是否为实体类型
-        var entityType: EntityType? = null
-        try {
-            entityType = EntityType.valueOf(origin)
-        } catch (ignored: IllegalArgumentException) {
-        }
-
-        if (Material.getMaterial(origin) == null && entityType == null) {
-            sender.sendMessage(lang.getMessage("rule.invalid_type", "type", origin))
-            return
-        }
-
-        // 如果是实体，目标必须是 AIR
-        if (entityType != null) {
-            if (target != "AIR") {
-                sender.sendMessage(lang.getMessage("rule.entity_target_error"))
-                return
-            }
-
-            // 添加实体规则
-            val entities = plugin.getRulesConfig().getStringList("entities")
-            if (!entities.contains(origin)) {
-                entities.add(origin)
-                plugin.getRulesConfig().set("entities", entities)
-                plugin.saveRulesConfig()
-                plugin.reloadConfiguration()
-            }
-
-            sender.sendMessage(lang.getMessage("rule.add_success", "origin", origin, "target", "AIR (Entity)"))
-            sender.sendMessage(lang.getMessage("setregion.saved"))
-            return
-        }
-
-        if (Material.getMaterial(target) == null && target != "AIR") {
-            sender.sendMessage(lang.getMessage("rule.invalid_material", "material", target))
-            return
-        }
-
-        // 获取当前规则列表 (从 rules.yml)
-        val blocks = plugin.getRulesConfig().getMapList("blocks")
-
-        // 检查是否已存在（如果存在则更新）
-        var found = false
-        val newBlocks = ArrayList<Map<String, Any?>>()
-        for (map in blocks) {
-            val newMap = HashMap<String, Any?>()
-            for ((key, value) in map) {
-                newMap[key.toString()] = value
-            }
-
-            val currentOrigin = newMap["origin"] ?: error("Missing origin in FAWEReplace rule")
-            if (currentOrigin.toString() == origin) {
-                newMap["target"] = target
-                found = true
-            }
-            newBlocks.add(newMap)
-        }
-
-        if (!found) {
-            val newRule = HashMap<String, Any?>()
-            newRule["origin"] = origin
-            newRule["target"] = target
-            newBlocks.add(newRule)
-        }
-
-        plugin.getRulesConfig().set("blocks", newBlocks)
-        plugin.saveRulesConfig()
-        plugin.reloadConfiguration()
-
-        sender.sendMessage(lang.getMessage("rule.add_success", "origin", origin, "target", target))
-        sender.sendMessage(lang.getMessage("setregion.saved"))
+    private fun selectionOf(player: Player): Region? = try {
+        WorldEdit.getInstance().sessionManager.get(BukkitAdapter.adapt(player))
+            .getSelection(BukkitAdapter.adapt(player.world))
+    } catch (ignored: IncompleteRegionException) {
+        null
     }
 
-    /**
-     * 处理 removerule 子命令
-     */
-    private fun handleRemoveRule(sender: CommandSender, args: Array<out String>) {
-        if (args.size < 2) {
-            sender.sendMessage(lang.getMessage("rule.remove_usage"))
+    private fun saveRegion(player: Player, region: Region) {
+        val min = region.minimumPoint
+        val max = region.maximumPoint
+        val saved = plugin.updateRules {
+            set("world", player.world.name)
+            set("target.start.x", min.blockX)
+            set("target.start.y", min.blockY)
+            set("target.start.z", min.blockZ)
+            set("target.end.x", max.blockX)
+            set("target.end.y", max.blockY)
+            set("target.end.z", max.blockZ)
+        }
+        if (!saved) {
+            player.sendMessage(lang.getMessage("rule.save_failed"))
             return
         }
-
-        val origin = args[1].uppercase(Locale.ROOT)
-
-        // 检查是否为实体类型
-        var entityType: EntityType? = null
-        try {
-            entityType = EntityType.valueOf(origin)
-        } catch (ignored: IllegalArgumentException) {
-        }
-
-        if (entityType != null) {
-            val entities = plugin.getRulesConfig().getStringList("entities")
-            if (!entities.contains(origin)) {
-                sender.sendMessage(lang.getMessage("rule.remove_failed", "origin", origin))
-                return
-            }
-
-            entities.remove(origin)
-            plugin.getRulesConfig().set("entities", entities)
-            plugin.saveRulesConfig()
-            plugin.reloadConfiguration()
-
-            sender.sendMessage(lang.getMessage("rule.remove_success", "origin", origin))
-            sender.sendMessage(lang.getMessage("setregion.saved"))
-            return
-        }
-
-        // 获取当前规则列表 (从 rules.yml)
-        val blocks = plugin.getRulesConfig().getMapList("blocks")
-        if (blocks.isEmpty()) {
-            sender.sendMessage(lang.getMessage("rule.remove_failed", "origin", origin))
-            return
-        }
-
-        var found = false
-        val newBlocks = ArrayList<Map<String, Any?>>()
-        for (map in blocks) {
-            val newMap = HashMap<String, Any?>()
-            for ((key, value) in map) {
-                newMap[key.toString()] = value
-            }
-
-            val currentOrigin = newMap["origin"] ?: error("Missing origin in FAWEReplace rule")
-            if (currentOrigin.toString() == origin) {
-                found = true
-                continue // Skip adding this to new list
-            }
-            newBlocks.add(newMap)
-        }
-
-        if (!found) {
-            sender.sendMessage(lang.getMessage("rule.remove_failed", "origin", origin))
-            return
-        }
-
-        plugin.getRulesConfig().set("blocks", newBlocks)
-        plugin.saveRulesConfig()
-        plugin.reloadConfiguration()
-
-        sender.sendMessage(lang.getMessage("rule.remove_success", "origin", origin))
-        sender.sendMessage(lang.getMessage("setregion.saved"))
+        player.sendMessage(lang.getMessage("setregion.success"))
+        player.sendMessage(
+            lang.getMessage(
+                "setregion.coords",
+                "x1", min.blockX, "y1", min.blockY, "z1", min.blockZ,
+                "x2", max.blockX, "y2", max.blockY, "z2", max.blockZ,
+            ),
+        )
     }
 
-    /**
-     * 处理 rules 子命令
-     */
-    private fun handleRules(sender: CommandSender) {
-        // 优先读取 rules.yml
-        var blocks: List<Map<*, *>> = plugin.getRulesConfig().getMapList("blocks")
-        if (blocks.isEmpty()) {
-            blocks = plugin.config.getMapList("blocks")
-        }
-
-        var entities: List<String> = plugin.getRulesConfig().getStringList("entities")
-        if (entities.isEmpty()) {
-            entities = plugin.config.getStringList("entities.types")
-        }
-
-        if (blocks.isEmpty() && entities.isEmpty()) {
-            sender.sendMessage(lang.getMessage("rule.list_empty"))
-            return
-        }
-
-        val total = blocks.size + entities.size
-        sender.sendMessage(lang.getMessage("rule.list_header", "count", total.toString()))
-
-        for (map in blocks) {
-            val origin = (map["origin"] ?: error("Missing origin in FAWEReplace rule")).toString()
-            val target = (map["target"] ?: error("Missing target in FAWEReplace rule")).toString()
-            sender.sendMessage(lang.getMessage("rule.list_format", "origin", origin, "target", target))
-        }
-
-        for (entity in entities) {
-            sender.sendMessage(lang.getMessage("rule.list_format", "origin", entity, "target", "AIR (Entity)"))
-        }
-    }
-
-    /**
-     * 发送命令用法
-     */
-    private fun sendUsage(sender: CommandSender, label: String) {
-        sender.sendMessage(lang.getMessage("usage", "label", label))
-    }
-
-    /**
-     * 发送帮助信息
-     */
-    private fun sendHelp(sender: CommandSender, label: String) {
-        sender.sendMessage(lang.getMessage("help.header"))
-        sender.sendMessage(lang.getMessage("help.title"))
-        sender.sendMessage("")
-        sender.sendMessage(lang.getMessage("help.start", "label", label))
-        sender.sendMessage(lang.getMessage("help.start_desc"))
-        sender.sendMessage(lang.getMessage("help.start_fresh", "label", label))
-        sender.sendMessage(lang.getMessage("help.start_fresh_desc"))
-        sender.sendMessage(lang.getMessage("help.stop", "label", label))
-        sender.sendMessage(lang.getMessage("help.stop_desc"))
-        sender.sendMessage(lang.getMessage("help.status", "label", label))
-        sender.sendMessage(lang.getMessage("help.reload", "label", label))
-        sender.sendMessage(lang.getMessage("help.setregion", "label", label))
-        sender.sendMessage(lang.getMessage("help.rules", "label", label))
-        sender.sendMessage(lang.getMessage("help.addrule", "label", label))
-        sender.sendMessage(lang.getMessage("help.removerule", "label", label))
-        sender.sendMessage(lang.getMessage("help.help", "label", label))
-        sender.sendMessage("")
-        sender.sendMessage(lang.getMessage("help.aliases"))
-        sender.sendMessage(lang.getMessage("help.footer"))
+    private companion object {
+        const val FRESH_OPTION = "--fresh"
     }
 }

@@ -5,8 +5,10 @@ import com.sk89q.worldedit.world.World
 import com.sk89q.worldedit.world.block.BlockType
 import com.sk89q.worldedit.world.block.BlockTypes
 import java.io.File
+import java.io.IOException
 import java.util.Arrays
 import java.util.Locale
+import java.util.logging.Level
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.command.Command
@@ -42,6 +44,7 @@ class FAWEReplace : CubexPlugin() {
     private lateinit var resourceFiles: ResourceFiles
 
     override fun enablePlugin() {
+        requireWorldEdit()
         resourceFiles = ResourceFiles(this)
 
         // 初始化统计
@@ -57,6 +60,10 @@ class FAWEReplace : CubexPlugin() {
         }
         reloadConfig()
 
+        // 初始化语言管理器
+        val language = config.getString("language", "zh_CN") ?: "zh_CN"
+        languageManager = LanguageManager(this, language)
+
         // 加载/创建 rules.yml
         rulesFile = File(dataFolder, "rules.yml")
         if (!rulesFile.exists()) {
@@ -67,10 +74,6 @@ class FAWEReplace : CubexPlugin() {
         } else {
             rulesConfig = YamlConfiguration.loadConfiguration(rulesFile)
         }
-
-        // 初始化语言管理器
-        val language = config.getString("language", "zh_CN") ?: "zh_CN"
-        languageManager = LanguageManager(this, language)
 
         // 初始化清理任务
         cleaningTask = CleaningTask(logger, dataFolder, languageManager)
@@ -90,12 +93,30 @@ class FAWEReplace : CubexPlugin() {
             logger.warning(languageManager.getMessage("plugin.command_unavailable"))
         } else {
             // 自动启动（仅当配置成功加载时）
-            if (config.getBoolean("confirm", false)) {
+            if (config.getBoolean("confirm", false) && isFaweEnabled()) {
                 Bukkit.getScheduler().runTask(this, Runnable { cleaningTask.start(null) })
             }
         }
 
         logger.info(languageManager.getMessage("plugin.enabled"))
+        if (!isFaweEnabled()) logger.warning(languageManager.getMessage("plugin.fawe_missing"))
+    }
+
+    /**
+     * Cleaning writes blocks from worker threads, which only FastAsyncWorldEdit supports. Plain WorldEdit
+     * satisfies `depend: [WorldEdit]` too, but there every block waits for the main thread and is unsafe.
+     */
+    fun isFaweEnabled(): Boolean = server.pluginManager.isPluginEnabled(FAWE_PLUGIN)
+
+    /**
+     * WorldEdit can be installed and still have disabled itself, which happens on a Minecraft version it
+     * does not support yet. Every later call would then fail with an unreadable error.
+     */
+    private fun requireWorldEdit() {
+        if (WORLD_EDIT_PLUGINS.any { server.pluginManager.isPluginEnabled(it) }) return
+        logger.severe("FAWEReplace needs a running FastAsyncWorldEdit or WorldEdit, but neither is enabled.")
+        logger.severe("Install a WorldEdit build that supports Minecraft ${Bukkit.getBukkitVersion()}, then restart.")
+        abortEnable("WorldEdit is not enabled.")
     }
 
     override fun disablePlugin() {
@@ -111,7 +132,7 @@ class FAWEReplace : CubexPlugin() {
         try {
             val fawereplaceCommand: Command = object : Command("fawereplace") {
                 private val executor = FaweReplaceCommand(this@FAWEReplace, cleaningTask)
-                private val tabCompleter = FaweReplaceTabCompleter()
+                private val tabCompleter = FaweReplaceTabCompleter { rulesConfig }
 
                 override fun execute(sender: CommandSender, label: String, args: Array<out String>): Boolean =
                     executor.onCommand(sender, this, label, args)
@@ -152,6 +173,7 @@ class FAWEReplace : CubexPlugin() {
             return false
         }
         reloadConfig()
+        rulesConfig = YamlConfiguration.loadConfiguration(rulesFile)
 
         // 重新加载语言
         val language = config.getString("language", "zh_CN") ?: "zh_CN"
@@ -168,7 +190,11 @@ class FAWEReplace : CubexPlugin() {
     /**
      * 获取配置的世界名称
      */
-    fun getConfiguredWorldName(): String = config.getString("world", "world") ?: "world"
+    fun getConfiguredWorldName(): String =
+        rulesConfig.getString("world") ?: config.getString("world") ?: "world"
+
+    /** 实体规则只有在 config.yml 打开 entities.enabled 后才会执行 */
+    fun isEntityCleanupEnabled(): Boolean = config.getBoolean("entities.enabled", false)
 
     /**
      * 获取 rules 配置
@@ -176,15 +202,22 @@ class FAWEReplace : CubexPlugin() {
     fun getRulesConfig(): YamlConfiguration = rulesConfig
 
     /**
-     * 保存 rules 配置
+     * 修改 rules.yml 并立即应用；写入失败时返回 false，并恢复为磁盘上的内容
      */
-    fun saveRulesConfig() {
-        try {
-            rulesConfig.save(rulesFile)
-        } catch (exception: Exception) {
-            logger.severe(languageManager.getMessage("log.rules_save_failed"))
-            exception.printStackTrace()
-        }
+    fun updateRules(change: YamlConfiguration.() -> Unit): Boolean {
+        rulesConfig.change()
+        val saved = saveRulesConfig()
+        if (!saved) rulesConfig = YamlConfiguration.loadConfiguration(rulesFile)
+        loadConfiguration()
+        return saved
+    }
+
+    private fun saveRulesConfig(): Boolean = try {
+        rulesConfig.save(rulesFile)
+        true
+    } catch (exception: IOException) {
+        logger.log(Level.SEVERE, languageManager.getMessage("log.rules_save_failed"), exception)
+        false
     }
 
     private fun saveDefaultResources() {
@@ -323,7 +356,7 @@ class FAWEReplace : CubexPlugin() {
             val blockRules = buildBlockRulesFromConfig()
 
             // 读取实体清理配置
-            val entityCleanup = config.getBoolean("entities.enabled", false)
+            val entityCleanup = isEntityCleanupEnabled()
             val entityTypes = buildEntityTypesFromConfig()
 
             // 读取区块跳过配置
@@ -398,7 +431,7 @@ class FAWEReplace : CubexPlugin() {
                     "ez",
                     endZ,
                     "skip",
-                    if (skipUngeneratedChunks) languageManager.getMessage("log.on") else languageManager.getMessage("log.off"),
+                    if (skipUngeneratedChunks) languageManager.getMessage("log.enabled") else languageManager.getMessage("log.disabled"),
                 ),
             )
             logger.info(
@@ -536,5 +569,10 @@ class FAWEReplace : CubexPlugin() {
 
         val bukkitWorld = Bukkit.getWorld(worldName)
         return if (bukkitWorld == null) null else BukkitAdapter.adapt(bukkitWorld)
+    }
+
+    private companion object {
+        private const val FAWE_PLUGIN = "FastAsyncWorldEdit"
+        val WORLD_EDIT_PLUGINS = listOf("FastAsyncWorldEdit", "WorldEdit")
     }
 }

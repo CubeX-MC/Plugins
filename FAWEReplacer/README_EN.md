@@ -24,10 +24,9 @@
 
 **FAWEReplace** is a high-performance Paper plugin designed for large-scale Minecraft world cleanup tasks. Built on FastAsyncWorldEdit (FAWE)'s asynchronous capabilities, it efficiently handles bulk block replacement and entity removal operations.
 
-**Version**: 1.0.3  
-**Release Date**: October 7, 2025  
+**Version**: 1.0.4  
 **Supports**: Minecraft 1.20.2+, Paper/Spigot  
-**Requires**: FastAsyncWorldEdit (FAWE)
+**Requires**: FastAsyncWorldEdit (FAWE); plain WorldEdit is not enough
 
 ## ✨ Key Features
 
@@ -49,63 +48,57 @@
 **Option A: Download from Releases**
 ```bash
 # Download the pre-built JAR file from GitHub Releases
-# Place FAWEReplace-1.0.3-all.jar in your server's plugins/ directory
+# Place FAWEReplace-1.0.4.jar in your server's plugins/ directory
 ```
 
 **Option B: Build from Source**
 ```bash
 ./gradlew clean build
-# Place the generated build/libs/FAWEReplace-1.0.3-all.jar in plugins/ directory
+# Place the generated build/libs/FAWEReplace-1.0.4.jar in plugins/ directory
 ```
 
-### 2. Configure the Plugin
+### 2. Pick a region and add rules
 
-After starting the server, edit `plugins/FAWEReplace/config.yml`:
+Everything can be done in game. Select the region with the WorldEdit wand, then:
+
+```text
+/fawereplace setregion                 # store the current selection as the region to clean
+/fawereplace addrule SHULKER_BOX AIR   # replace shulker boxes with air
+/fawereplace addrule ITEM AIR          # remove dropped items (entities; the target must be AIR)
+/fawereplace rules                     # list the current rules
+```
+
+This is saved in `plugins/FAWEReplace/rules.yml`. You can also edit that file and run `/fawereplace reload`:
 
 ```yaml
-# Choose language
-language: en_US  # or zh_CN for Chinese
-
-# Set target world and region
 world: "world"
 target:
-  start:
-    x: -1000
-    z: -1000
-  end:
-    x: 1000
-    z: 1000
-
-# Configure blocks to replace
+  start: { x: -1000, y: -64, z: -1000 }
+  end:   { x: 1000,  y: 320, z: 1000 }
 blocks:
   - origin: SHULKER_BOX
     target: AIR
-  - origin: CHEST
-    target: AIR
-
-# Enable auto-fix for black chunks
-auto-fix-heightmap: true
-
-# Choose configuration based on your use case
-# 🔵 Online Server (Safe & Stable)
-parallel: 2
-delay-between-batches-ms: 100
-
-# 🟢 Offline Processing (Maximum Speed)
-# parallel: 8
-# delay-between-batches-ms: 0
+entities:
+  - ITEM
 ```
 
-### 3. Execute Commands
+Entity rules only run once `entities.enabled: true` is set in `config.yml` (`rules` and `addrule` remind you).
 
-```bash
-/fawereplace start   # Start cleanup task
-/fawereplace stop    # Stop and save progress
-/fawereplace status  # View current progress
-/fawereplace reload  # Reload config and language files
-```
+> ⚠️ **Back up the world first.** Every generated chunk in the region is processed, including loaded chunks and
+> player builds, and there is no undo.
 
-**Permission**: `fawereplace.use`
+### 3. Start cleaning
+
+| Command | What it does |
+|---|---|
+| `/fawereplace start` | Start, or continue from saved progress |
+| `/fawereplace start --fresh` | Ignore saved progress and start over |
+| `/fawereplace status` | Show progress |
+| `/fawereplace stop` | Stop and save progress |
+| `/fawereplace removerule <block or entity>` | Remove a rule |
+| `/fawereplace reload` | Reload `config.yml`, `rules.yml` and the language files |
+
+Short forms: `/frl`, `/fawerl`. **Permission**: `fawereplace.use` (default: op).
 
 ## 📋 Configuration Guide
 
@@ -114,9 +107,7 @@ delay-between-batches-ms: 100
 | Option | Type | Description |
 |--------|------|-------------|
 | `language` | string | Language: `zh_CN` (Chinese) or `en_US` (English) |
-| `world` | string | Target world name |
 | `parallel` | int | Parallel processing threads, adjust based on RAM and CPU cores |
-| `target.start/end` | coords | Region to clean (x, z, y coordinates) |
 | `region.x/z/y` | int | Tile size, `region.y` optional to cover full height |
 | `auto-fix-heightmap` | bool | **[New]** Auto-fix chunk heightmaps to prevent black chunks |
 | `skip-ungenerated-chunks` | bool | Skip ungenerated chunks to avoid loading errors |
@@ -148,11 +139,13 @@ delay-between-batches-ms: 100
 
 ### Blocks and Entities
 
-| Option | Type | Description |
+| Option | File | Description |
 |--------|------|-------------|
-| `blocks` | list | Block replacement rules (origin → target) |
-| `entities.enabled` | bool | Enable entity cleanup |
-| `entities.types` | list | Entity types to remove (e.g., ITEM, ZOMBIE) |
+| `world` | `rules.yml` | Target world name |
+| `target.start/end` | `rules.yml` | Region to clean (x, y, z coordinates) |
+| `blocks` | `rules.yml` | Block replacement rules (origin → target) |
+| `entities` | `rules.yml` | Entity types to remove (e.g., ITEM, ZOMBIE) |
+| `entities.enabled` | `config.yml` | Whether entity rules run at all, off by default |
 
 ## 🎯 Configuration Presets
 
@@ -160,13 +153,14 @@ delay-between-batches-ms: 100
 **Recommended for servers with players online**
 
 ```yaml
-parallel: 2-3
-delay-between-batches-ms: 100
-delay-between-chunks-ms: 20
-gc-every-chunks: 50
-min-free-memory-percent: 0.20
+parallel: 2  # 2-3
 auto-fix-heightmap: true
-skip-ungenerated-chunks: true
+performance:
+  delay-between-batches-ms: 100
+  delay-between-chunks-ms: 20
+  gc-every-chunks: 50
+memory-protection:
+  min-free-memory-percent: 0.20
 ```
 
 **Expected Performance**: ~1,000-2,000 chunks/sec
@@ -175,13 +169,14 @@ skip-ungenerated-chunks: true
 **Recommended for offline world processing**
 
 ```yaml
-parallel: 8-12  # Adjust based on available RAM
-delay-between-batches-ms: 0
-delay-between-chunks-ms: 0
-gc-every-chunks: 0
-min-free-memory-percent: 0.12
+parallel: 8  # 8-12, adjust to available RAM
 auto-fix-heightmap: true
-skip-ungenerated-chunks: true
+performance:
+  delay-between-batches-ms: 0
+  delay-between-chunks-ms: 0
+  gc-every-chunks: 0
+memory-protection:
+  min-free-memory-percent: 0.12
 ```
 
 **Expected Performance**: ~2,000-4,000 chunks/sec  
@@ -192,12 +187,13 @@ skip-ungenerated-chunks: true
 
 ```yaml
 parallel: 4
-delay-between-batches-ms: 50
-delay-between-chunks-ms: 10
-gc-every-chunks: 0
-min-free-memory-percent: 0.15
 auto-fix-heightmap: true
-skip-ungenerated-chunks: true
+performance:
+  delay-between-batches-ms: 50
+  delay-between-chunks-ms: 10
+  gc-every-chunks: 0
+memory-protection:
+  min-free-memory-percent: 0.15
 ```
 
 **Expected Performance**: ~1,500-3,000 chunks/sec
@@ -210,7 +206,7 @@ skip-ungenerated-chunks: true
 
 - **Location**: `plugins/FAWEReplace/progress.yml`
 - **Save Triggers**: 
-  - Manual: `/fawereplace stop` command
+  - `/fawereplace stop`, or a normal server shutdown
   - Automatic: Every `resume.save-every` tiles processed
   - Auto-delete: After task completion
 - **Contents**: Current region, tile size, completed tiles, replacement statistics
@@ -245,10 +241,9 @@ skip-ungenerated-chunks: true
 
 ### Safety Mechanisms
 
-#### 1. Three-Layer Chunk Safety
-- **Layer 1**: Check if chunk is generated before processing
-- **Layer 2**: Filter out currently loaded chunks
-- **Layer 3**: Verify TileEntity compatibility
+#### 1. Chunk checks
+- Ungenerated chunks are skipped, so cleaning never generates new terrain
+- Block entity data left behind on air blocks is removed, which avoids chunk save errors
 
 #### 2. Data Integrity Protection
 - Config consistency validation before resume
@@ -336,7 +331,6 @@ We welcome Issues and Pull Requests! Before submitting a PR, please ensure:
 2. **Manual Repair**: Use repair scripts:
    - Windows: `scripts/fix_black_chunks.bat`
    - Linux/Mac: `scripts/fix_black_chunks.sh`
-3. **Detailed Info**: See `BLACK_CHUNKS_SOLUTION.md` for technical explanation
 
 ---
 
@@ -345,10 +339,9 @@ We welcome Issues and Pull Requests! Before submitting a PR, please ensure:
 **Answer**: Optimize your configuration:
 
 1. **Reduce parallel processing**: Set `parallel: 2-4`
-2. **Add delays**: Set `delay-between-batches-ms: 50-100`
-3. **Increase memory threshold**: Set `min-free-memory-percent: 0.20` or higher
-4. **Enable periodic GC**: Set `gc-every-chunks: 50`
-5. **Check documentation**: See `PERFORMANCE_GUIDE.md` for detailed optimization tips
+2. **Add delays**: Set `performance.delay-between-batches-ms: 50-100`
+3. **Increase memory threshold**: Set `memory-protection.min-free-memory-percent: 0.20` or higher
+4. **Enable periodic GC**: Set `performance.gc-every-chunks: 50`
 
 **JVM Arguments (Recommended)**:
 ```bash
@@ -363,16 +356,11 @@ java -Xms5G -Xmx5G -XX:+UseG1GC -XX:+ParallelRefProcEnabled \
 
 ### Q4: How to clean only entities, not blocks?
 
-**Answer**: 
-```yaml
-blocks: []  # Empty block replacement list
-
-entities:
-  enabled: true
-  types:
-    - ITEM          # Dropped items
-    - ARROW         # Arrows
-    - EXPERIENCE_ORB  # XP orbs
+**Answer**: Set `entities.enabled: true` in `config.yml`, run `/fawereplace reload`, then add entity rules only:
+```text
+/fawereplace addrule ITEM AIR
+/fawereplace addrule ARROW AIR
+/fawereplace addrule EXPERIENCE_ORB AIR
 ```
 
 ---
@@ -385,10 +373,6 @@ entities:
 1. Split your world into regions using `scripts/split_world.sh`
 2. Process each region on different machines
 3. Merge the results using `scripts/merge_worlds.sh`
-
-**Documentation**:
-- `DISTRIBUTED_QUICKSTART.md` - Quick start guide
-- `DISTRIBUTED_PROCESSING_GUIDE.md` - Detailed distributed processing guide
 
 **Example**:
 ```bash
@@ -404,43 +388,24 @@ entities:
 
 ---
 
-### Q6: Will it delete player-built chunks?
+### Q6: Will it change player builds?
 
-**Answer**: **No, it's completely safe!** 
-
-The plugin has **three layers of safety protection**:
-
-1. **Generated Chunk Check**: Only processes chunks that are already generated
-2. **Loaded Chunk Filter**: Skips chunks that are currently loaded (where players might be)
-3. **TileEntity Verification**: Validates block entity compatibility before processing
-
-See `CHUNK_SAFETY_ANALYSIS.md` for detailed technical analysis.
+**Answer**: **Yes, if a block is inside the region and matches a rule.** The plugin cannot tell natural blocks from
+placed ones and does not skip loaded chunks; only ungenerated chunks are skipped. Back up the world, check
+`/fawereplace rules`, and try a small region first.
 
 ---
 
 ### Q7: Can I add custom block types to replace?
 
-**Answer**: Yes! Edit the `blocks` section in `config.yml`:
-
-```yaml
-blocks:
-  - origin: SHULKER_BOX
-    target: AIR
-  - origin: YELLOW_SHULKER_BOX
-    target: AIR
-  - origin: CHEST
-    target: STONE
-  - origin: FURNACE
-    target: COBBLESTONE
-```
-
-Use Bukkit Material names. Full list: https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Material.html
+**Answer**: Yes, with `/fawereplace addrule <origin> <target>` (Tab completes block and entity names), or in the
+`blocks` list of `rules.yml`. Use Bukkit Material names.
 
 ---
 
 ### Q8: How to process only specific Y levels?
 
-**Answer**: Set Y coordinates in target region:
+**Answer**: Select only those levels before `/fawereplace setregion`, or set Y in `rules.yml`:
 
 ```yaml
 target:
@@ -464,18 +429,6 @@ This will only process blocks between Y=-64 and Y=100.
 - **[README_EN.md](README_EN.md)** - This document (English)
 - **[README.md](README.md)** - Chinese version
 - **[tools/OFFLINE_CLEANING.md](tools/OFFLINE_CLEANING.md)** - Offline entity and container cleanup
-- **[PERFORMANCE_GUIDE.md](PERFORMANCE_GUIDE.md)** - Complete performance optimization guide
-- **[BLACK_CHUNKS_SOLUTION.md](BLACK_CHUNKS_SOLUTION.md)** - Black chunks issue explained
-- **[LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md)** - Multi-language feature documentation
-
-### Advanced Topics
-- **[DISTRIBUTED_QUICKSTART.md](DISTRIBUTED_QUICKSTART.md)** - Distributed processing quickstart
-- **[DISTRIBUTED_PROCESSING_GUIDE.md](DISTRIBUTED_PROCESSING_GUIDE.md)** - Detailed distributed processing guide
-- **[CHUNK_SAFETY_ANALYSIS.md](CHUNK_SAFETY_ANALYSIS.md)** - Detailed chunk safety analysis
-- **[CONFIG_COMPARISON.md](CONFIG_COMPARISON.md)** - Configuration comparison and examples
-
-### Quick References
-- **[SAFETY_QUICK_REFERENCE.md](SAFETY_QUICK_REFERENCE.md)** - Safety quick reference
 
 ## 🔧 Utility Scripts
 
@@ -491,50 +444,60 @@ Located in `scripts/` directory:
 
 ## 🎮 Usage Examples
 
-### Example 1: Clean Shulker Boxes in Spawn Area
+### Example 1: Clean shulker boxes around spawn
+
+`rules.yml`:
 
 ```yaml
 world: "world"
 target:
-  start: { x: -500, z: -500 }
-  end: { x: 500, z: 500 }
+  start: { x: -500, y: -64, z: -500 }
+  end: { x: 500, y: 320, z: 500 }
 blocks:
   - origin: SHULKER_BOX
     target: AIR
   - origin: YELLOW_SHULKER_BOX
     target: AIR
-parallel: 4
-auto-fix-heightmap: true
 ```
 
-### Example 2: Remove All Entities Except Players
+### Example 2: Remove dropped items and hostile mobs
+
+`rules.yml`:
 
 ```yaml
 world: "world"
 target:
-  start: { x: -10000, z: -10000 }
-  end: { x: 10000, z: 10000 }
-blocks: []  # Don't replace any blocks
+  start: { x: -10000, y: -64, z: -10000 }
+  end: { x: 10000, y: 320, z: 10000 }
+blocks: []
 entities:
-  enabled: true
-  types:
-    - ITEM
-    - ARROW
-    - ZOMBIE
-    - SKELETON
-    - CREEPER
+  - ITEM
+  - ARROW
+  - ZOMBIE
+  - SKELETON
+  - CREEPER
 ```
 
-### Example 3: High-Performance Offline Processing
+`config.yml`:
 
 ```yaml
-world: "world_nether"
+entities:
+  enabled: true
+```
+
+### Example 3: Offline processing at full speed
+
+`config.yml`:
+
+```yaml
 parallel: 12
-delay-between-batches-ms: 0
-delay-between-chunks-ms: 0
-gc-every-chunks: 0
-min-free-memory-percent: 0.10
 auto-fix-heightmap: true
+performance:
+  delay-between-batches-ms: 0
+  delay-between-chunks-ms: 0
+  gc-every-chunks: 0
+memory-protection:
+  min-free-memory-percent: 0.10
 resume:
   enabled: true
   save-every: 100
@@ -581,8 +544,8 @@ java -Xms8G -Xmx8G \
 ### Optimization Checklist
 
 - ✅ Use offline processing mode for best performance
-- ✅ Set `delay-between-batches-ms: 0` for offline processing
-- ✅ Disable `gc-every-chunks` for maximum speed (if enough RAM)
+- ✅ Set `performance.delay-between-batches-ms: 0` for offline processing
+- ✅ Disable `performance.gc-every-chunks` for maximum speed (if enough RAM)
 - ✅ Enable `auto-fix-heightmap: true` to prevent issues
 - ✅ Enable `resume.enabled: true` for large jobs
 - ✅ Use appropriate `parallel` value based on RAM
@@ -623,14 +586,6 @@ We welcome contributions! Here's how:
 - **🐛 Bug Reports**: [Submit an issue](https://github.com/CubeX-MC/FAWEReplacer/issues)
 - **💡 Feature Requests**: [Open a discussion](https://github.com/CubeX-MC/FAWEReplacer/discussions)
 - **📝 Logs**: Check `plugins/FAWEReplace/clean-log.txt` for debugging
-
-### Debug Mode
-
-Enable verbose logging in `config.yml`:
-```yaml
-# Add to config for detailed logging
-debug: true
-```
 
 ### Common Log Locations
 

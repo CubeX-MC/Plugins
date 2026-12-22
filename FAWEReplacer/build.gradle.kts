@@ -15,6 +15,8 @@ dependencies {
     testImplementation(CubexDeps.junitJupiter)
     testImplementation(CubexDeps.mockitoCore)
     testImplementation(CubexDeps.paperApi("1.20.2-R0.1-SNAPSHOT"))
+    testImplementation("com.sk89q.worldedit:worldedit-core:7.2.17") { isTransitive = false }
+    testImplementation("com.sk89q.worldedit:worldedit-bukkit:7.2.17") { isTransitive = false }
 }
 
 tasks.shadowJar {

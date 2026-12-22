@@ -1,9 +1,10 @@
 # ===================================================================================================
 #  FAWEReplace 配置文件 / Configuration File
 # ===================================================================================================
-# 插件版本 / Plugin Version: 1.0.3
-# 更新日期 / Last Updated: 2025-10-07
-# 文档 / Documentation: 查看 README.md 和 PERFORMANCE_GUIDE.md
+# 清理哪个世界、哪块区域、替换哪些方块写在 rules.yml，或者直接用指令：
+#   /fawereplace setregion · addrule · removerule · rules
+# The world, the region and the blocks to replace live in rules.yml, or use the commands above.
+# 文档 / Documentation: https://github.com/CubeX-MC/FAWEReplace
 # ===================================================================================================
 
 config-version: 2
@@ -105,9 +106,18 @@ skip-ungenerated-chunks: true
 # 说明 / Notes:
 #   - 如果您看到黑色区块，请运行: scripts/fix_black_chunks.bat (或 .sh)
 #   - If you see black chunks, run: scripts/fix_black_chunks.bat (or .sh)
-#   - 详细信息见 BLACK_CHUNKS_SOLUTION.md / See BLACK_CHUNKS_SOLUTION.md for details
 #
 auto-fix-heightmap: true
+
+# ===================================================================================================
+# 实体清理 / Entity Cleanup
+# ===================================================================================================
+# 实体类型写在 rules.yml 的 entities 列表里，或用 /fawereplace addrule <实体> AIR 添加；
+# 只有把下面的开关打开，它们才会真的被清除。
+# Entity types live in the entities list of rules.yml (or /fawereplace addrule <entity> AIR).
+# Nothing is removed until this switch is on.
+entities:
+  enabled: false
 
 # ===================================================================================================
 # 内存保护 / Memory Protection
@@ -211,28 +221,28 @@ resume:
 #
 # 在线服务器配置 / Online Server Setup (Safe & Stable):
 #   parallel: 2-3
-#   delay-between-batches-ms: 100
-#   delay-between-chunks-ms: 20
-#   gc-every-chunks: 50
-#   min-free-memory-percent: 0.20
+#   performance.delay-between-batches-ms: 100
+#   performance.delay-between-chunks-ms: 20
+#   performance.gc-every-chunks: 50
+#   memory-protection.min-free-memory-percent: 0.20
 #   auto-fix-heightmap: true
 #   skip-ungenerated-chunks: true
 #
 # 离线高性能配置 / Offline High-Performance Setup (Maximum Speed):
 #   parallel: 6-12 (根据 RAM / based on RAM)
-#   delay-between-batches-ms: 0
-#   delay-between-chunks-ms: 0
-#   gc-every-chunks: 0
-#   min-free-memory-percent: 0.12
+#   performance.delay-between-batches-ms: 0
+#   performance.delay-between-chunks-ms: 0
+#   performance.gc-every-chunks: 0
+#   memory-protection.min-free-memory-percent: 0.12
 #   auto-fix-heightmap: true
 #   skip-ungenerated-chunks: true
 #
 # 平衡配置 / Balanced Setup (Good Performance & Safety):
 #   parallel: 4
-#   delay-between-batches-ms: 50
-#   delay-between-chunks-ms: 10
-#   gc-every-chunks: 0
-#   min-free-memory-percent: 0.15
+#   performance.delay-between-batches-ms: 50
+#   performance.delay-between-chunks-ms: 10
+#   performance.gc-every-chunks: 0
+#   memory-protection.min-free-memory-percent: 0.15
 #   auto-fix-heightmap: true
 #   skip-ungenerated-chunks: true
 #
@@ -277,11 +287,7 @@ resume:
 # ===================================================================================================
 #
 # 文档 / Documentation:
-#   - README.md - 基本使用说明 / Basic usage
-#   - PERFORMANCE_GUIDE.md - 详细性能优化指南 / Detailed performance guide
-#   - BLACK_CHUNKS_SOLUTION.md - 黑色区块问题解决方案 / Black chunks solution
-#   - LANGUAGE_SUPPORT.md - 多语言支持说明 / Multi-language support
-#   - SAFETY_QUICK_REFERENCE.md - 安全性参考 / Safety reference
+#   - https://github.com/CubeX-MC/FAWEReplace
 #
 # 工具脚本 / Utility Scripts:
 #   - scripts/fix_black_chunks.bat (.sh) - 修复黑色区块 / Fix black chunks
@@ -290,6 +296,6 @@ resume:
 #
 # 支持 / Support:
 #   - GitHub Issues: https://github.com/CubeX-MC/FAWEReplacer/issues
-#   - 查看日志文件 / Check log file: plugins/FAWEReplacer/clean-log.txt
+#   - 查看日志文件 / Check log file: plugins/FAWEReplace/clean-log.txt
 #
 # ===================================================================================================

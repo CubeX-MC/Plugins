@@ -20,18 +20,19 @@ target:
 
 # 替换规则
 # 格式:
-#   - origin: 原方块 (支持带属性，如 "CHEST[facing=north]")
+#   - origin: 原方块 (方块名，不支持 "CHEST[facing=north]" 这样的属性)
 #     target: 目标方块
 blocks:
   # 示例: 将石头替换为空气
   #- origin: STONE
   #  target: AIR
   
-  # 示例: 将特定朝向的箱子替换为空气
+  # 示例: 将箱子替换为空气
   #- origin: CHEST
   #  target: AIR
 
 # 实体清理规则
+# 只有在 config.yml 设置 entities.enabled: true 后才会执行
 # 需要清除的实体类型列表 (仅支持作为原对象，目标必须是 AIR)
 entities:
   #- ARMOR_STAND

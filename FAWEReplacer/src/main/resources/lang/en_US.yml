@@ -5,15 +5,11 @@
 lang-version: 2
 prefix: "<reset><gray>[<reset><gold>FAWEReplace<reset><gray>]"
 no_permission: "<reset><red>You don't have permission to execute this command."
-unknown_command: "<reset><red>Unknown subcommand. Use <reset><yellow>/<label> help <reset><red>for help."
-console_only: "<reset><red>This command can only be executed from the console."
 player_only: "<reset><red>This command can only be executed by a player."
 
 # Command Help
 help:
-  header: "<reset><gray><strikethrough>                                                    "
   title: "<reset><gold><bold>FAWE Replace <reset><gray>- Command Help"
-  footer: "<reset><gray><strikethrough>                                                    "
   start: "<reset><yellow>/<label> start <reset><gray>- Start cleaning task"
   start_desc: "  <reset><dark_gray>→ <reset><gray>Will automatically resume if previous progress exists"
   start_fresh: "<reset><yellow>/<label> start --fresh <reset><gray>- Force restart"
@@ -22,7 +18,6 @@ help:
   stop_desc: "  <reset><dark_gray>→ <reset><gray>Will save current progress (if resume is enabled)"
   status: "<reset><yellow>/<label> status <reset><gray>- Check task status"
   reload: "<reset><yellow>/<label> reload <reset><gray>- Reload configuration"
-  help: "<reset><yellow>/<label> help <reset><gray>- Show this help"
   aliases: "<reset><gray>Aliases: <reset><yellow>/fawerl, /frl"
   setregion: "<reset><yellow>/<label> setregion <reset><gray>- Set cleaning region from selection"
   addrule: "<reset><yellow>/<label> addrule \\<origin> \\<target> <reset><gray>- Add replacement rule"
@@ -31,15 +26,22 @@ help:
 
   # Command Registration
   description: "FAWE-based world cleaning and block replacement"
-  usage: "/\\<command> \\<start|stop|status|reload|help>"
+  usage: "/\\<command> help"
 
-# Command Usage
-usage: "<reset><yellow>Usage: /<label> \\<start|stop|status|reload|help>"
+# Command guide (unknown subcommands, usage hints, paging)
+guide:
+  unknown: "<reset><red>Unknown subcommand: <reset><white><input>"
+  did_you_mean: "<reset><gray>Did you mean: <reset><yellow><command> <reset><dark_gray>(click to fill in)"
+  usage: "<reset><red>Missing or invalid arguments. Usage:"
+  click_hint: "<reset><gray>Click to fill in <reset><yellow><command>"
+  page: "<reset><gray>Page <page>/<pages> · <reset><yellow>Click for more <reset><dark_gray>(<command>)"
 
 # Start Command
 start:
+  fawe_required: "<reset><red>Cleaning needs FastAsyncWorldEdit (FAWE). Plain WorldEdit cannot write blocks in the background, so nothing was started."
   world_not_configured: "<reset><red>Cannot start cleaning task: World '<world>' not found"
   check_config: "<reset><yellow>Please check the world name in config file, then use <reset><green>/fawereplace reload <reset><yellow>to reload."
+  no_rules: "<reset><yellow>Note: no rule is active, so this run will not replace blocks or remove entities. Add one with /fawereplace addrule first."
   already_running: "<reset><yellow>Cleaning task is already running. Use /fawereplace status to check progress."
   starting: "<reset><green>Starting cleaning task..."
   starting_fresh: "<reset><green>Starting cleaning task (fresh start)..."
@@ -55,19 +57,16 @@ start:
   resume_disabled: "<reset><gray>  Resume: <reset><red>Disabled"
   total_chunks: "<reset><gray>  Total Tiles: <reset><yellow><total>"
 
-  total_chunks: "<reset><gray>  Total Tiles: <reset><yellow><total>"
-
 # SetRegion Command
 setregion:
   no_selection: "<reset><red>Please make a WorldEdit selection first."
   success: "<reset><green>Successfully set cleaning region!"
   coords: "<reset><gray>New Bounds: <reset><yellow>(<x1>, <y1>, <z1>) <reset><gray>-> <reset><yellow>(<x2>, <y2>, <z2>)"
-  saved: "<reset><green>Configuration saved."
 
 # Rule Management Commands
 rule:
-  add_usage: "<reset><red>Usage: /fawereplace addrule \\<origin> \\<target>"
-  remove_usage: "<reset><red>Usage: /fawereplace removerule \\<origin>"
+  entities_disabled: "<reset><yellow>Note: entity cleanup is off. Set entities.enabled: true in config.yml and run /fawereplace reload, otherwise entity rules do nothing."
+  cannot_while_running: "<reset><red>Rules and region cannot change while a task is running. Stop it with /fawereplace stop first."
   invalid_material: "<reset><red>Invalid material name: <material>"
   invalid_type: "<reset><red>Invalid block or entity name: <type>"
   entity_target_error: "<reset><red>Entities can only be removed (target must be AIR)."
@@ -119,6 +118,7 @@ reload:
 
 # Task Messages
 task:
+  starting: "Starting cleaning task..."
   preparing: "Preparing cleaning task..."
   loading_config: "Loading configuration..."
   config_loaded: "Configuration loaded successfully"
@@ -166,6 +166,7 @@ error:
 
 # Plugin Start/Stop
 plugin:
+  fawe_missing: "Only plain WorldEdit was found. You can edit rules, but /fawereplace start needs FastAsyncWorldEdit (FAWE)."
   enabled: "FAWEReplace enabled! Command: /fawereplace"
   disabled: "FAWEReplace disabled."
   config_invalid: "Configuration load failed! Please fix the configuration and use /fawereplace reload to reload."
@@ -212,8 +213,6 @@ log:
   config_performance_info: "Memory Protection: <memory> | Performance: BatchDelay=<batch>ms, ChunkDelay=<chunk>ms, GC Frequency=<gc> chunks"
   enabled: "Enabled"
   disabled: "Disabled"
-  on: "On"
-  off: "Off"
 
 # Chunk Repair Strings
 repair:

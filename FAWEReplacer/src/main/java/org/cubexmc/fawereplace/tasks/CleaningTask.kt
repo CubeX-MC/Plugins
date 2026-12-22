@@ -213,6 +213,10 @@ class CleaningTask(
         totalTileCount = tilesX * tilesY * tilesZ
     }
 
+    /** 是否有任何会生效的规则；没有时任务照样能跑，但不会改动世界 */
+    val hasWork: Boolean
+        get() = !groupedBlockRules.isNullOrEmpty() || (entityCleanupEnabled && !entityTypes.isNullOrEmpty())
+
     /**
      * 开始清理任务
      *
@@ -238,6 +242,7 @@ class CleaningTask(
         totalBlocksReplaced.set(0)
         totalEntitiesRemoved.set(0)
         nextTileIndex.set(0L)
+        total.set(minOf(totalTileCount, Int.MAX_VALUE.toLong()).toInt())
 
         // 尝试加载进度（除非强制重新开始）
         var resumed = false
@@ -254,8 +259,6 @@ class CleaningTask(
             clearProgressFile()
             invoker?.sendMessage(lang.getMessage("start.starting_fresh"))
         }
-
-        total.set(minOf(totalTileCount, Int.MAX_VALUE.toLong()).toInt())
 
         logToFile(
             "START",
@@ -386,27 +389,15 @@ class CleaningTask(
 
         // 中断所有工作线程
         val currentExecutor = executor
-        if (currentExecutor != null) {
-            currentExecutor.shutdownNow()
-            // 等待线程池关闭（异步等待，不阻塞命令执行）
-            Bukkit.getScheduler().runTaskAsynchronously(getPlugin(), Runnable {
-                try {
-                    if (currentExecutor.awaitTermination(30, TimeUnit.SECONDS)) {
-                        logger.info(lang.getMessage("log.all_stopped"))
-                    } else {
-                        logger.warning(lang.getMessage("log.stop_timeout"))
-                    }
-                } catch (exception: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    logger.warning(lang.getMessage("log.wait_interrupted"))
-                }
-            })
-        }
+        currentExecutor?.shutdownNow()
 
-        // 保存当前进度
+        // 先保存进度：服务器关闭时，后面的异步等待已经无法再调度
         if (resumeEnabled) {
             saveProgress(processed.get())
             logger.info(lang.getMessage("log.progress_saved_resume"))
+        }
+        if (currentExecutor != null && getPlugin().isEnabled) {
+            Bukkit.getScheduler().runTaskAsynchronously(getPlugin(), Runnable { logWhenStopped(currentExecutor) })
         }
 
         logToFile(
@@ -420,6 +411,19 @@ class CleaningTask(
             ),
         )
         logger.info(lang.getMessage("log.stopping_wait"))
+    }
+
+    private fun logWhenStopped(workers: ExecutorService) {
+        try {
+            if (workers.awaitTermination(30, TimeUnit.SECONDS)) {
+                logger.info(lang.getMessage("log.all_stopped"))
+            } else {
+                logger.warning(lang.getMessage("log.stop_timeout"))
+            }
+        } catch (exception: InterruptedException) {
+            Thread.currentThread().interrupt()
+            logger.warning(lang.getMessage("log.wait_interrupted"))
+        }
     }
 
     /**
@@ -880,8 +884,10 @@ class CleaningTask(
                             val chunk = bukkitWorld.getChunkAt(chunkX, chunkZ)
                             // 强制标记区块需要保存，触发高度图重新计算
                             // 这个技巧会让 Minecraft 在保存时重新生成高度图
-                            chunk.isForceLoaded = true
-                            chunk.isForceLoaded = false
+                            // 最后必须回到原状态，否则服主用 /forceload 固定的区块会被取消
+                            val wasForceLoaded = chunk.isForceLoaded
+                            chunk.isForceLoaded = !wasForceLoaded
+                            chunk.isForceLoaded = wasForceLoaded
                         }
                     }
                 }
