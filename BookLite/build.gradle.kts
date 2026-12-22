@@ -6,6 +6,7 @@ description = "BookLite"
 dependencies {
     compileOnly(CubexDeps.spigotApi("1.18.2-R0.1-SNAPSHOT"))
     implementation(project(":modules:cubex-core"))
+    implementation(project(":modules:cubex-command"))
     implementation(project(":modules:cubex-config"))
     implementation(project(":modules:cubex-i18n"))
     implementation(project(":modules:cubex-database"))

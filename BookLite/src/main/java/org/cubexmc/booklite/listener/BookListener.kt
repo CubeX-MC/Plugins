@@ -316,10 +316,10 @@ class BookListener(
         if (currentId == null) {
             return false
         }
-        val current = currentId.lowercase(Locale.getDefault())
+        val current = currentId.lowercase(Locale.ROOT)
         val input = inputId ?: ""
-        val resolved = resolvedId.lowercase(Locale.getDefault())
-        return current == input.lowercase(Locale.getDefault()) || current == resolved || resolved.startsWith(current)
+        val resolved = resolvedId.lowercase(Locale.ROOT)
+        return current == input.lowercase(Locale.ROOT) || current == resolved || resolved.startsWith(current)
     }
 
     private class ReadAttempt(

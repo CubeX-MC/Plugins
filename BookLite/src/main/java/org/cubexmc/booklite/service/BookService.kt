@@ -40,7 +40,7 @@ class BookService(
         if (exact != null) {
             return Resolution.found(exact)
         }
-        val matches = repository.findByPrefix(input.lowercase(Locale.getDefault()), 2)
+        val matches = repository.findByPrefix(input.lowercase(Locale.ROOT), 2)
         if (matches.isEmpty()) {
             return Resolution.notFound()
         }

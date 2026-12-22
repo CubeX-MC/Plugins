@@ -286,7 +286,7 @@ class BookCodec(
         if (candidate.startsWith("#")) {
             candidate = candidate.substring(1)
         }
-        return if (looksLikeBookId(candidate)) candidate.lowercase(Locale.getDefault()) else null
+        return if (looksLikeBookId(candidate)) candidate.lowercase(Locale.ROOT) else null
     }
 
     private fun looksLikeBookId(candidate: String?): Boolean {

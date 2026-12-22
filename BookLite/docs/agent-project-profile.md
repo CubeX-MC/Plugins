@@ -89,8 +89,8 @@ BookLite UX happens through:
 - Signed book conversion and right-click reading.
 - Crafting copy behavior.
 - Lectern read compatibility.
-- Admin list, info, read, soft delete, undelete, purge, status, and restore
-  commands.
+- Admin list, info, read, delete (permanent, needs `confirm`), purge, status, and
+  restore commands.
 - Uninstall mode passive restoration on player join and inventory open.
 - Localized messages, plus item title/author behavior for visually transparent
   BookLite shell items.
@@ -99,9 +99,9 @@ Human-facing changes should preserve:
 
 - Clear distinction between original vanilla books, BookLite shells, deleted
   records, and missing records.
-- No accidental content leak for soft-deleted books.
+- No content left behind for deleted books.
 - Copy generation limits and vanilla-like restoration behavior.
-- Admin destructive-action clarity for delete, undelete, and purge.
+- Admin destructive-action clarity for delete and purge.
 - Localized messages across all locale files.
 
 ## High-Risk Runtime Flows
@@ -112,7 +112,7 @@ Treat these as R3 unless proven narrower:
 - Book conversion, restoration, signing, and crafting copy generation.
 - PDC schema for shell items.
 - Cache invalidation and reload behavior.
-- Soft delete, undelete, purge, and admin reads.
+- Delete, purge, and admin reads.
 - Uninstall mode passive restoration.
 - Lectern compatibility and inventory event handling.
 - Dependency shading or SQLite driver packaging.
@@ -134,7 +134,7 @@ Manual runtime checks:
 
 - Use README command and uninstall-mode flows for live server scenarios.
 - Prioritize conversion, read, restore, admin review, storage reload, and
-  soft-delete/purge paths.
+  delete/purge paths.
 
 ## Documentation Sync Map
 

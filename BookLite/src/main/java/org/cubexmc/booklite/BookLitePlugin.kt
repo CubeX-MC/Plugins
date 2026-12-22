@@ -76,7 +76,8 @@ class BookLitePlugin : CubexPlugin() {
     override fun disablePlugin() {
     }
 
-    fun reloadAll() {
+    /** Returns false when a failed migration kept the running configuration in place. */
+    fun reloadAll(): Boolean {
         val oldSqliteFile = configManager.getSqliteFile()
         val oldWal = configManager.isWal()
         saveDefaultResources()
@@ -84,7 +85,7 @@ class BookLitePlugin : CubexPlugin() {
             migrateConfigAndLang()
         } catch (exception: MigrationException) {
             logger.severe("BookLite reload aborted: migration failed. ${exception.message}")
-            return
+            return false
         }
         reloadConfig()
         configManager.load()
@@ -96,6 +97,7 @@ class BookLitePlugin : CubexPlugin() {
             cache.clear()
         }
         cache.resize(configManager.getCacheMaximumSize(), configManager.getCacheExpireAfterAccessMillis())
+        return true
     }
 
     private fun saveDefaultResources() {

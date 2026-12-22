@@ -54,10 +54,10 @@ permissions:
     description: Get a BookLite shell bound to a stored book id.
   booklite.admin.delete:
     default: op
-    description: Soft delete or undelete stored book content.
+    description: Permanently delete a stored book.
   booklite.admin.purge:
     default: op
-    description: Permanently purge soft-deleted book content.
+    description: Permanently delete books nobody has read for a given number of days.
   booklite.admin.restorecontainer:
     default: op
     description: Restore BookLite books in a targeted container.

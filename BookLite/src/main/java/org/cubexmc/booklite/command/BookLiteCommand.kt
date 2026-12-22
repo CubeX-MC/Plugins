@@ -2,6 +2,8 @@ package org.cubexmc.booklite.command
 
 import java.sql.SQLException
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.bukkit.block.Container
 import org.bukkit.command.Command
@@ -19,6 +21,12 @@ import org.cubexmc.booklite.model.BookRecord
 import org.cubexmc.booklite.service.BookCodec
 import org.cubexmc.booklite.service.BookRestorer
 import org.cubexmc.booklite.service.BookService
+import org.cubexmc.command.ClickableLine
+import org.cubexmc.command.CommandGuide
+import org.cubexmc.command.CommandGuideKeys
+import org.cubexmc.command.CommandGuideView
+import org.cubexmc.command.CommandTopic
+import org.cubexmc.core.CubexCommandSuggestions
 
 class BookLiteCommand(
     private val plugin: BookLitePlugin,
@@ -27,12 +35,14 @@ class BookLiteCommand(
     private val restorer: BookRestorer,
     private val lang: LanguageManager,
 ) : CommandExecutor, TabCompleter {
+    private val help = CommandGuideView(GUIDE, GUIDE_KEYS) { _, key, placeholders -> lang.msg(key, placeholders) }
+
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<out String>): Boolean {
         if (args.isEmpty() || "help".equals(args[0], ignoreCase = true)) {
-            sendHelp(sender)
+            help.sendHelp(sender, args.drop(1))
             return true
         }
-        return when (args[0].lowercase(Locale.getDefault())) {
+        return when (args[0].lowercase(Locale.ROOT)) {
             "status" -> handleStatus(sender)
             "reload" -> handleReload(sender)
             "convert" -> handleConvert(sender)
@@ -45,29 +55,10 @@ class BookLiteCommand(
             "list" -> handleList(sender, args)
             "restorecontainer" -> handleRestoreContainer(sender)
             else -> {
-                val placeholders = HashMap<String, String>()
-                placeholders["input"] = args[0]
-                lang.send(sender, "commands.unknown", placeholders)
+                help.sendUnknown(sender, args.toList())
                 true
             }
         }
-    }
-
-    private fun sendHelp(sender: CommandSender) {
-        sender.sendMessage(lang.msg("commands.header"))
-        if (sender.hasPermission("booklite.convert")) sender.sendMessage(lang.msg("commands.help_convert"))
-        if (sender.hasPermission("booklite.restore")) sender.sendMessage(lang.msg("commands.help_restore"))
-        if (sender.hasPermission("booklite.admin.status")) sender.sendMessage(lang.msg("commands.help_status"))
-        if (sender.hasPermission("booklite.admin.list")) sender.sendMessage(lang.msg("commands.help_list"))
-        if (sender.hasPermission("booklite.admin.info")) sender.sendMessage(lang.msg("commands.help_info"))
-        if (sender.hasPermission("booklite.admin.read")) sender.sendMessage(lang.msg("commands.help_read"))
-        if (sender.hasPermission("booklite.admin.get")) sender.sendMessage(lang.msg("commands.help_get"))
-        if (sender.hasPermission("booklite.admin.delete")) sender.sendMessage(lang.msg("commands.help_delete"))
-        if (sender.hasPermission("booklite.admin.purge")) sender.sendMessage(lang.msg("commands.help_purge"))
-        if (sender.hasPermission("booklite.admin.restorecontainer")) {
-            sender.sendMessage(lang.msg("commands.help_restorecontainer"))
-        }
-        if (sender.hasPermission("booklite.admin.reload")) sender.sendMessage(lang.msg("commands.help_reload"))
     }
 
     private fun handleStatus(sender: CommandSender): Boolean {
@@ -95,8 +86,7 @@ class BookLiteCommand(
             lang.send(sender, "commands.no_permission")
             return true
         }
-        plugin.reloadAll()
-        lang.send(sender, "commands.reload_done")
+        lang.send(sender, if (plugin.reloadAll()) "commands.reload_done" else "commands.reload_failed")
         return true
     }
 
@@ -188,26 +178,17 @@ class BookLiteCommand(
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
         try {
             // Admin reads must not touch last_accessed_at; the stale-purge logic
             // relies on it reflecting real player usage only.
-            val resolution = books.resolve(args[1])
-            if (resolution.ambiguous()) {
-                lang.send(sender, "commands.ambiguous_id")
-                return true
-            }
-            val record = resolution.record()
+            val record = findRequested(sender, args[1]) ?: return true
             sender.openBook(codec.createReadable(record, 0))
-            if (record == null) {
-                lang.send(sender, "book.fail_missing")
-            } else {
-                lang.send(sender, "admin.read_opened", placeholders(record))
-                if (plugin.configManager().isLogAdminReads()) {
-                    plugin.logger.info(sender.name + " admin-read book " + record.id())
-                }
+            lang.send(sender, "admin.read_opened", placeholders(record))
+            if (plugin.configManager().isLogAdminReads()) {
+                plugin.logger.info(sender.name + " admin-read book " + record.id())
             }
         } catch (exception: SQLException) {
             books.logStorageFailure("read", exception)
@@ -216,31 +197,35 @@ class BookLiteCommand(
         return true
     }
 
+    /** Finds the book an admin typed, or tells them why there is none and returns null. */
+    @Throws(SQLException::class)
+    private fun findRequested(sender: CommandSender, input: String): BookRecord? {
+        val resolution = books.resolve(input)
+        if (resolution.ambiguous()) {
+            lang.send(sender, "commands.ambiguous_id")
+            return null
+        }
+        val record = resolution.record()
+        if (record == null) lang.send(sender, "commands.book_not_found", mapOf("id" to input))
+        return record
+    }
+
     private fun handleInfo(sender: CommandSender, args: Array<out String>): Boolean {
         if (!sender.hasPermission("booklite.admin.info")) {
             lang.send(sender, "commands.no_permission")
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
         try {
-            val resolution = books.resolve(args[1])
-            if (resolution.ambiguous()) {
-                lang.send(sender, "commands.ambiguous_id")
-                return true
-            }
-            val record = resolution.record()
-            if (record == null) {
-                lang.send(sender, "book.fail_missing")
-                return true
-            }
+            val record = findRequested(sender, args[1]) ?: return true
             val placeholders = placeholders(record)
             placeholders["pages"] = record.totalPages().toString()
             placeholders["hash"] = record.contentHash()
-            placeholders["created"] = Instant.ofEpochMilli(record.createdAt()).toString()
-            placeholders["updated"] = Instant.ofEpochMilli(record.updatedAt()).toString()
+            placeholders["created"] = formatTime(record.createdAt())
+            placeholders["updated"] = formatTime(record.updatedAt())
             placeholders["last_accessed"] = formatTime(record.lastAccessedAt())
             sender.sendMessage(lang.msg("admin.info_header", placeholders))
             sender.sendMessage(lang.msg("admin.info_title", placeholders))
@@ -265,20 +250,11 @@ class BookLiteCommand(
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
         try {
-            val resolution = books.resolve(args[1])
-            if (resolution.ambiguous()) {
-                lang.send(sender, "commands.ambiguous_id")
-                return true
-            }
-            val record = resolution.record()
-            if (record == null) {
-                lang.send(sender, "book.fail_missing")
-                return true
-            }
+            val record = findRequested(sender, args[1]) ?: return true
             val leftover: Map<Int, ItemStack> = sender.inventory.addItem(codec.createShell(record, 0, 1))
             for (item in leftover.values) {
                 sender.world.dropItemNaturally(sender.location, item)
@@ -297,18 +273,16 @@ class BookLiteCommand(
             return true
         }
         if (args.size < 2) {
-            sendHelp(sender)
+            help.sendUsage(sender, args.toList())
             return true
         }
         try {
-            val resolution = books.resolve(args[1])
-            if (resolution.ambiguous()) {
-                lang.send(sender, "commands.ambiguous_id")
-                return true
-            }
-            val record = resolution.record()
-            if (record == null) {
-                lang.send(sender, "book.fail_missing")
+            val record = findRequested(sender, args[1]) ?: return true
+            if (args.size < 3 || !"confirm".equals(args[2], ignoreCase = true)) {
+                val confirm = "/booklite delete ${record.shortId()} confirm"
+                val placeholders = placeholders(record)
+                placeholders["command"] = confirm
+                ClickableLine.suggest(sender, lang.msg("admin.delete_confirm", placeholders), confirm)
                 return true
             }
             val changed = books.delete(record.id())
@@ -363,15 +337,35 @@ class BookLiteCommand(
             for (record in records) {
                 val placeholders = placeholders(record)
                 placeholders["pages"] = record.totalPages().toString()
-                placeholders["created"] = Instant.ofEpochMilli(record.createdAt()).toString()
+                placeholders["created"] = formatTime(record.createdAt())
                 placeholders["last_accessed"] = formatTime(record.lastAccessedAt())
-                sender.sendMessage(lang.msg("admin.list_line", placeholders))
+                ClickableLine.suggest(
+                    sender,
+                    lang.msg("admin.list_line", placeholders),
+                    "/booklite info ${record.shortId()}",
+                    lang.msg("admin.list_hint"),
+                )
             }
+            sendListFooter(sender, page)
         } catch (exception: SQLException) {
             books.logStorageFailure("list", exception)
             lang.send(sender, "book.fail_storage")
         }
         return true
+    }
+
+    @Throws(SQLException::class)
+    private fun sendListFooter(sender: CommandSender, page: Int) {
+        val total = books.stats().total()
+        val pages = ((total + LIST_PAGE_SIZE - 1) / LIST_PAGE_SIZE).coerceAtLeast(1)
+        val next = "/booklite list ${if (page >= pages) 1 else page + 1}"
+        val placeholders = mapOf(
+            "page" to page.toString(),
+            "pages" to pages.toString(),
+            "total" to total.toString(),
+            "command" to next,
+        )
+        ClickableLine.run(sender, lang.msg("admin.list_footer", placeholders), next)
     }
 
     private fun handleRestoreContainer(sender: CommandSender): Boolean {
@@ -447,32 +441,27 @@ class BookLiteCommand(
         alias: String,
         args: Array<out String>,
     ): List<String> {
-        if (args.size == 1) {
-            return filter(ROOT_SUBS, args[0])
+        val commands = GUIDE.literals(sender)
+        CubexCommandSuggestions.root(args, listOf("help") + commands)?.let { return it }
+        val subcommand = args[0].lowercase(Locale.ROOT)
+        if (args.size == 2 && subcommand == "help") {
+            return CubexCommandSuggestions.matching(commands, args[1])
         }
-        if (args.size == 2 && "purge".equals(args[0], ignoreCase = true)) {
-            return filter(listOf("30", "90", "0"), args[1])
+        if (subcommand !in commands) return emptyList()
+        if (args.size == 2 && subcommand == "purge") {
+            return CubexCommandSuggestions.matching(listOf("30", "90", "0"), args[1])
         }
-        if (args.size == 3 && "purge".equals(args[0], ignoreCase = true)) {
-            return filter(listOf("confirm"), args[2])
+        if (args.size == 3 && (subcommand == "purge" || subcommand == "delete")) {
+            return CubexCommandSuggestions.matching(listOf("confirm"), args[2])
         }
         if (args.size == 2) {
-            return completeBookIds(sender, args[0], args[1])
+            return completeBookIds(subcommand, args[1])
         }
         return emptyList()
     }
 
-    private fun completeBookIds(sender: CommandSender, subcommand: String, prefix: String): List<String> {
-        val permission = when (subcommand.lowercase(Locale.getDefault())) {
-            "info" -> "booklite.admin.info"
-            "read" -> "booklite.admin.read"
-            "get" -> "booklite.admin.get"
-            "delete" -> "booklite.admin.delete"
-            else -> null
-        }
-        if (permission == null || !sender.hasPermission(permission)) {
-            return emptyList()
-        }
+    private fun completeBookIds(subcommand: String, prefix: String): List<String> {
+        if (subcommand !in BOOK_ID_COMMANDS) return emptyList()
         return try {
             books.completeIds(prefix, TAB_ID_LIMIT)
         } catch (exception: SQLException) {
@@ -481,37 +470,44 @@ class BookLiteCommand(
         }
     }
 
-    private fun filter(source: List<String>, prefix: String?): List<String> {
-        val normalizedPrefix = prefix?.lowercase(Locale.getDefault()) ?: ""
-        val out = ArrayList<String>()
-        for (value in source) {
-            if (value.lowercase(Locale.getDefault()).startsWith(normalizedPrefix)) {
-                out.add(value)
-            }
-        }
-        return out
-    }
-
     private fun formatTime(millis: Long?): String =
-        if (millis == null) "-" else Instant.ofEpochMilli(millis).toString()
+        if (millis == null) "-" else TIME_FORMAT.format(Instant.ofEpochMilli(millis))
 
     private companion object {
         const val LIST_PAGE_SIZE: Int = 8
         const val TAB_ID_LIMIT: Int = 20
         const val DAY_MILLIS: Long = 86_400_000L
-        val ROOT_SUBS: List<String> = listOf(
-            "help",
-            "status",
-            "reload",
-            "convert",
-            "restore",
-            "info",
-            "read",
-            "get",
-            "delete",
-            "purge",
-            "list",
-            "restorecontainer",
+        val TIME_FORMAT: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
+        val BOOK_ID_COMMANDS: Set<String> = setOf("info", "read", "get", "delete")
+
+        val GUIDE_KEYS = CommandGuideKeys(
+            header = "commands.header",
+            unknown = "commands.unknown",
+            didYouMean = "commands.did_you_mean",
+            usage = "commands.usage",
+            clickHint = "commands.click_hint",
+            page = "commands.help_page",
+        )
+        val GUIDE = CommandGuide(
+            "booklite",
+            listOf(
+                CommandTopic("convert", "commands.help_convert", "booklite.convert"),
+                CommandTopic("restore", "commands.help_restore", "booklite.restore"),
+                CommandTopic("status", "commands.help_status", "booklite.admin.status"),
+                CommandTopic("list", "commands.help_list", "booklite.admin.list"),
+                CommandTopic("info", "commands.help_info", "booklite.admin.info", takesArguments = true),
+                CommandTopic("read", "commands.help_read", "booklite.admin.read", takesArguments = true),
+                CommandTopic("get", "commands.help_get", "booklite.admin.get", takesArguments = true),
+                CommandTopic("delete", "commands.help_delete", "booklite.admin.delete", takesArguments = true),
+                CommandTopic("purge", "commands.help_purge", "booklite.admin.purge", takesArguments = true),
+                CommandTopic(
+                    "restorecontainer",
+                    "commands.help_restorecontainer",
+                    "booklite.admin.restorecontainer",
+                ),
+                CommandTopic("reload", "commands.help_reload", "booklite.admin.reload"),
+            ),
         )
     }
 }

@@ -7,7 +7,6 @@
     <a href="https://github.com/CubeX-MC/BookLite/issues"><img src="https://img.shields.io/github/issues/CubeX-MC/BookLite?style=flat-square&label=Issues" alt="GitHub Issues"></a>
     <img src="https://img.shields.io/badge/Java-17%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17+">
     <img src="https://img.shields.io/badge/Spigot%20%2F%20Paper-1.18%2B-5D8AA8?style=flat-square" alt="Spigot / Paper 1.18+">
-    <img src="https://img.shields.io/badge/Folia-supported-brightgreen?style=flat-square" alt="Folia">
   </p>
   <p>
     <a href="https://github.com/CubeX-MC/BookLite">项目主页</a>
@@ -21,7 +20,7 @@
 
 BookLite 是一个面向 Paper / Spigot 服务器的轻量化成书存储插件。
 
-它不会把每一本成书的完整页面都塞在物品数据里，而是把正文保存到本地 SQLite 数据库中，物品本身只保留极小的 BookLite 标记。玩家仍然可以通过接近原版的方式写书、读书、复制书，管理员也能审查、软删除、恢复和最终清理书籍数据。
+它不会把每一本成书的完整页面都塞在物品数据里，而是把正文保存到本地 SQLite 数据库中，物品本身只保留极小的 BookLite 标记。玩家仍然可以通过接近原版的方式写书、读书、复制书，管理员也能审查、补发和清理书籍数据。
 
 ## 定位
 
@@ -55,22 +54,22 @@ BookLite 更适合被当作**服务器图书馆基础设施**：可查询的 SQL
 - 玩家签名成书时可自动接管并轻量化。
 - 右键 BookLite 空壳书时从数据库读取并打开完整内容。
 - 支持工作台复制，正确递增复制代数并限制 copy-of-copy。
-- 管理员可 list/read/info/get/delete/undelete/status。
-- 支持软删除，已删除书籍打开时只显示友好提示，不泄露原文。
-- 支持 `/booklite purge <天数> confirm` 永久清理已软删除记录。
+- 管理员可 list/read/info/get/delete/status；书名、ID 和用法提示都能点击填入。
+- 删除是永久的，执行前必须加 `confirm`；书已被删除时，玩家打开空壳书只会看到友好提示。
+- 支持 `/booklite purge <天数> confirm` 永久清理长期无人阅读的书。
 - 记录每本书最近一次成功读取时间，便于管理员判断长期未访问记录。
 - 基础讲台读取兼容：讲台上放置 BookLite 空壳书后，右键可打开数据库中的内容。
 - 卸载模式支持被动恢复玩家背包和打开过的容器，并提供 `/booklite restorecontainer` 恢复视线目标容器。
-- 管理命令支持 `/booklite list` 显示的短 ID，`info/read/get/delete/undelete` 可 Tab 补全完整 ID。
+- 管理命令支持 `/booklite list` 显示的短 ID，`info/read/get/delete` 可 Tab 补全完整 ID。
 
 ## 运行要求
 
 | 项 | 要求 |
 |---|---|
-| 服务端 | Spigot / Paper 1.18+ |
+| 服务端 | Spigot / Paper 1.18+，已在 26.4.1（ALPHA 构建）上检查启动、部分控制台指令与重载 |
 | Java | 17 |
 | 必需依赖 | 无（SQLite 已内置） |
-| Folia | 支持 |
+| Folia | 未支持（`plugin.yml` 未声明 `folia-supported`，未在 Folia 验证） |
 
 ## 安装
 
@@ -86,7 +85,7 @@ BookLite 更适合被当作**服务器图书馆基础设施**：可查询的 SQL
 
 | 命令 | 权限 | 说明 |
 | --- | --- | --- |
-| `/booklite help` | 任意玩家 | 查看可用命令 |
+| `/booklite help [指令]` | 任意玩家 | 查看自己能用的命令；写指令名则只看那一条 |
 | `/booklite convert` | `booklite.convert` | 将手中原版成书转换为 BookLite 空壳书 |
 | `/booklite restore` | `booklite.restore` | 将手中 BookLite 空壳书还原为原版成书 |
 | `/booklite status` | `booklite.admin.status` | 查看数据库、缓存和卸载模式状态 |
@@ -94,9 +93,8 @@ BookLite 更适合被当作**服务器图书馆基础设施**：可查询的 SQL
 | `/booklite info <id>` | `booklite.admin.info` | 查看单本书元数据，支持短 ID |
 | `/booklite read <id>` | `booklite.admin.read` | 管理员打开数据库中的书 |
 | `/booklite get <id>` | `booklite.admin.get` | 获取绑定指定 ID 的 BookLite 空壳书 |
-| `/booklite delete <id>` | `booklite.admin.delete` | 软删除一本书 |
-| `/booklite undelete <id>` | `booklite.admin.delete` | 撤销软删除 |
-| `/booklite purge <天数> confirm` | `booklite.admin.purge` | 永久清理软删除时间超过指定天数的书。填 `0` 表示清理全部已软删除记录 |
+| `/booklite delete <id> confirm` | `booklite.admin.delete` | **永久**删除一本书；不写 `confirm` 只显示要删的是哪本 |
+| `/booklite purge <天数> confirm` | `booklite.admin.purge` | **永久**清理超过指定天数没人读过的书；从未读过的按创建时间算。填 `0` 会清理**所有**书 |
 | `/booklite restorecontainer` | `booklite.admin.restorecontainer` | 恢复视线 6 格内目标容器中的 BookLite 空壳书 |
 | `/booklite reload` | `booklite.admin.reload` | 补齐缺失的默认配置/语言文件，并重新加载配置与语言 |
 
@@ -162,7 +160,6 @@ BookLite 会在插件数据目录中创建 `books.db`，并维护 `books` 表：
 - `total_pages`：页数。
 - `created_at` / `updated_at`：创建和更新时间。
 - `last_accessed_at`：最近一次成功读取完整内容的时间，未读取时为空。
-- `deleted_at`：软删除时间，未删除时为空。
 
 空壳物品只保存：
 
@@ -174,8 +171,8 @@ BookLite 会在插件数据目录中创建 `books.db`，并维护 `books` 表：
 
 BookLite 不会自动根据“当前存档里是否还能扫描到物品”来物理删除记录。离线玩家、
 未加载区块、潜影盒、外部菜单或备份恢复都可能让自动引用计数误判。推荐通过
-`/booklite list` 和 `/booklite status` 观察最近访问时间，先软删除，再用
-`/booklite purge <天数> confirm` 做确认式清理。
+`/booklite list` 和 `/booklite status` 观察最近访问时间，再用
+`/booklite purge <天数> confirm` 清理长期无人阅读的书。清理不可恢复，请先备份 `books.db`。
 
 ## 写入策略
 
@@ -224,7 +221,7 @@ Windows 必须用 PowerShell 跑 `.\gradlew.bat`（仓库路径含空格）。
 - 讲台是"读取兼容"：可以放 BookLite 空壳书并右键打开完整内容，但比较器输出、
   原版讲台翻页状态与复杂红石装置行为不宣称完全一致。
 - 不会根据"当前存档里是否还扫得到物品"自动物理删除记录——离线玩家、未加载区块、
-  潜影盒、外部菜单与备份恢复都会让引用计数误判。清理请走软删除 + `purge` 确认式流程。
+  潜影盒、外部菜单与备份恢复都会让引用计数误判。清理请用带确认的 `delete` / `purge`，并先备份 `books.db`。
 
 ## 相关文档
 

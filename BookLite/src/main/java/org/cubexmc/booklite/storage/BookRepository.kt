@@ -149,7 +149,7 @@ class BookRepository(
         requireConnection().prepareStatement(
             "SELECT id FROM books WHERE id LIKE ? ORDER BY created_at DESC LIMIT ?",
         ).use { statement ->
-            statement.setString(1, (prefix ?: "").lowercase(Locale.getDefault()) + "%")
+            statement.setString(1, (prefix ?: "").lowercase(Locale.ROOT) + "%")
             statement.setInt(2, maxOf(1, limit))
             statement.executeQuery().use { resultSet ->
                 while (resultSet.next()) {
