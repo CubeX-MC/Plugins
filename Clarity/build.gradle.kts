@@ -8,6 +8,7 @@ dependencies {
     // 故对 Paper 1.21 编译(其余插件走 1.16.5 兼容线,本插件是例外)。
     compileOnly(CubexDeps.paperApi("1.21.11-R0.1-SNAPSHOT"))
     implementation(project(":modules:cubex-core"))
+    implementation(project(":modules:cubex-command"))
     testImplementation(CubexDeps.junitJupiter)
 }
 
@@ -19,6 +20,6 @@ tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
 }
 
-tasks.runServer { minecraftVersion("1.21.4") }
+cubex { runServerVersion.set("1.21.4") }
 
 tasks.shadowJar { archiveBaseName.set("Clarity") }

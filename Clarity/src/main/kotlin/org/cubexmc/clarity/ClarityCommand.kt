@@ -6,6 +6,10 @@ import org.bukkit.command.Command
 import org.bukkit.command.CommandSender
 import org.bukkit.command.TabExecutor
 import org.bukkit.entity.Player
+import org.cubexmc.command.CommandGuide
+import org.cubexmc.command.CommandGuideKeys
+import org.cubexmc.command.CommandGuideView
+import org.cubexmc.command.CommandTopic
 import org.cubexmc.core.CubexCommandSuggestions
 
 /** /clarity 命令:player / item / reload。目标支持玩家名或原版选择器(@a/@s/@p/@r)。 */
@@ -13,9 +17,13 @@ class ClarityCommand(
     private val plugin: ClarityPlugin,
     private val service: ClarityService,
 ) : TabExecutor {
+    private val help = CommandGuideView(GUIDE, GUIDE_KEYS) { _, text, placeholders ->
+        placeholders.entries.fold(text) { line, (key, value) -> line.replace("{$key}", value) }
+    }
+
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
-        if (args.isEmpty()) {
-            usage(sender)
+        if (args.isEmpty() || args[0].equals("help", ignoreCase = true)) {
+            help.sendHelp(sender, args.drop(1))
             return true
         }
         when (args[0].lowercase(Locale.ROOT)) {
@@ -29,14 +37,14 @@ class ClarityCommand(
                 )
             }
             "scan", "sweep", "purge" -> handleLegacyPlayer(sender, args)
-            else -> usage(sender)
+            else -> help.sendUnknown(sender, args.toList())
         }
         return true
     }
 
     private fun handlePlayer(sender: CommandSender, args: Array<String>) {
         if (args.size < 2) {
-            playerUsage(sender)
+            help.sendUsage(sender, args.toList())
             return
         }
         when (args[1].lowercase(Locale.ROOT)) {
@@ -44,7 +52,7 @@ class ClarityCommand(
             "sweep" -> resolveTargets(sender, args, 2).forEach { service.sweep(sender, it, 0L) }
             "purge" -> {
                 if (args.size < 5) {
-                    sender.sendMessage("§cUsage: /clarity player purge <player|@selector> attr <namespace|id>  |  effect <type|all-infinite>")
+                    help.sendUsage(sender, listOf("player", "purge"))
                     return
                 }
                 val kind = args[3].lowercase(Locale.ROOT)
@@ -57,13 +65,13 @@ class ClarityCommand(
                     else service.purgeEffect(sender, target, args[4])
                 }
             }
-            else -> playerUsage(sender)
+            else -> help.sendUnknown(sender, args.toList())
         }
     }
 
     private fun handleItem(sender: CommandSender, args: Array<String>) {
         if (args.size < 2) {
-            itemUsage(sender)
+            help.sendUsage(sender, args.toList())
             return
         }
         when (args[1].lowercase(Locale.ROOT)) {
@@ -84,7 +92,7 @@ class ClarityCommand(
                 }
                 purge.targets().forEach { service.purgeLevelToolsItems(sender, it, purge.scope()) }
             }
-            else -> itemUsage(sender)
+            else -> help.sendUnknown(sender, args.toList())
         }
     }
 
@@ -95,7 +103,7 @@ class ClarityCommand(
             "sweep" -> resolveTargets(sender, args, 1).forEach { service.sweep(sender, it, 0L) }
             "purge" -> {
                 if (args.size < 4) {
-                    sender.sendMessage("§cUsage: /clarity player purge <player|@selector> attr <namespace|id>  |  effect <type|all-infinite>")
+                    help.sendUsage(sender, listOf("player", "purge"))
                     return
                 }
                 val kind = args[2].lowercase(Locale.ROOT)
@@ -108,7 +116,6 @@ class ClarityCommand(
                     else service.purgeEffect(sender, target, args[3])
                 }
             }
-            else -> usage(sender)
         }
     }
 
@@ -120,7 +127,7 @@ class ClarityCommand(
         }
         if (args.size > index + 2) {
             sender.sendMessage("§cToo many arguments.")
-            itemUsage(sender)
+            help.sendUsage(sender, args.toList())
             return TargetScope.empty(defaultScope)
         }
         val firstAsScope = ItemScope.parse(args[index])
@@ -142,13 +149,13 @@ class ClarityCommand(
 
     private fun parseItemPurge(sender: CommandSender, args: Array<String>, index: Int): ItemPurgeArgs {
         if (args.size <= index) {
-            itemPurgeUsage(sender)
+            help.sendUsage(sender, args.toList())
             return ItemPurgeArgs.empty()
         }
         val rule = args.last().lowercase(Locale.ROOT)
         val beforeRule = args.size - index - 1
         if (beforeRule > 2) {
-            itemPurgeUsage(sender)
+            help.sendUsage(sender, args.toList())
             return ItemPurgeArgs.empty()
         }
         var scope = ItemScope.HAND
@@ -211,33 +218,10 @@ class ClarityCommand(
         return listOf(player)
     }
 
-    private fun usage(sender: CommandSender) {
-        sender.sendMessage("§6Clarity §7— clean orphaned player state and item metadata")
-        playerUsage(sender)
-        itemUsage(sender)
-        sender.sendMessage("§e  /clarity reload §7— reload config.yml")
-    }
-
-    private fun playerUsage(sender: CommandSender) {
-        sender.sendMessage("§e  /clarity player scan <player|@selector> §7— list attribute modifiers + potion effects")
-        sender.sendMessage("§e  /clarity player sweep <player|@selector> §7— apply configured player blacklist (honours dry-run)")
-        sender.sendMessage("§e  /clarity player purge <player|@selector> attr <namespace|id> §7— remove matching modifiers")
-        sender.sendMessage("§e  /clarity player purge <player|@selector> effect <type|all-infinite> §7— remove potion effect(s)")
-    }
-
-    private fun itemUsage(sender: CommandSender) {
-        sender.sendMessage("§e  /clarity item scan <player|@selector> [hand|inventory|equipment|ender|all] §7— list suspicious item metadata")
-        sender.sendMessage("§e  /clarity item sweep <player|@selector> [hand|inventory|equipment|ender|all] §7— apply configured item rules (honours dry-run)")
-        itemPurgeUsage(sender)
-    }
-
-    private fun itemPurgeUsage(sender: CommandSender) {
-        sender.sendMessage("§e  /clarity item purge <player|@selector> [hand|inventory|equipment|ender|all] leveltools §7— remove LevelTools item residue")
-    }
-
     override fun onTabComplete(sender: CommandSender, command: Command, alias: String, args: Array<String>): List<String> {
         CubexCommandSuggestions.root(args, ROOT_SUBS)?.let { return it }
         val root = args[0].lowercase(Locale.ROOT)
+        if (root == "help") return if (args.size == 2) filter(listOf("player", "item", "reload"), args[1]) else emptyList()
         if (root == "player") return completePlayer(args)
         if (root == "item") return completeItem(args)
         if (args.size == 2 && root in listOf("scan", "purge", "sweep")) return filter(targetSuggestions(), args[1])
@@ -310,10 +294,37 @@ class ClarityCommand(
     }
 
     private companion object {
-        val ROOT_SUBS = listOf("player", "item", "reload", "scan", "purge", "sweep")
+        val ROOT_SUBS = listOf("help", "player", "item", "reload")
         val PLAYER_SUBS = listOf("scan", "purge", "sweep")
         val ITEM_SUBS = listOf("scan", "sweep", "purge")
         val ITEM_SCOPES = listOf("hand", "inventory", "equipment", "ender", "all")
         val SELECTORS = listOf("@a", "@s", "@p", "@r")
+
+        val GUIDE_KEYS = CommandGuideKeys(
+            header = "§6Clarity §7— clean orphaned player state and item metadata",
+            unknown = "§cUnknown subcommand: §f{input}",
+            didYouMean = "§7Did you mean: §e{command} §8(click to fill in)",
+            usage = "§cMissing or invalid arguments. Usage:",
+            clickHint = "§7Click to fill in §e{command}",
+            page = "§7Page §f{page}§7/§f{pages} §7· §eclick for the next page §8({command})",
+        )
+
+        // No language files in v1 (see docs/decision-baseline-2026-10-18.md): textKey is the text itself.
+        val GUIDE = CommandGuide(
+            "clarity",
+            listOf(
+                topic("player scan", "player scan <player|@selector>", "list attribute modifiers and potion effects", takesArguments = true),
+                topic("player sweep", "player sweep <player|@selector>", "apply the configured player blacklist (honours dry-run)", takesArguments = true),
+                topic("player purge", "player purge <player|@selector> attr <namespace|id>", "remove matching modifiers", takesArguments = true),
+                topic("player purge", "player purge <player|@selector> effect <type|all-infinite>", "remove potion effect(s)", takesArguments = true),
+                topic("item scan", "item scan <player|@selector> [hand|inventory|equipment|ender|all]", "list suspicious item metadata", takesArguments = true),
+                topic("item sweep", "item sweep <player|@selector> [hand|inventory|equipment|ender|all]", "apply configured item rules (honours dry-run)", takesArguments = true),
+                topic("item purge", "item purge <player|@selector> [hand|inventory|equipment|ender|all] leveltools", "remove LevelTools item residue", takesArguments = true),
+                topic("reload", "reload", "reload config.yml"),
+            ),
+        )
+
+        private fun topic(path: String, syntax: String, text: String, takesArguments: Boolean = false) =
+            CommandTopic(path, "§e/clarity $syntax §7— $text", null as String?, takesArguments)
     }
 }

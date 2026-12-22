@@ -7,7 +7,6 @@
     <a href="https://github.com/CubeX-MC/Clarity/issues"><img src="https://img.shields.io/github/issues/CubeX-MC/Clarity?style=flat-square&label=Issues" alt="GitHub Issues"></a>
     <img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21+">
     <img src="https://img.shields.io/badge/Paper-1.21%2B-5D8AA8?style=flat-square" alt="Paper 1.21+">
-    <img src="https://img.shields.io/badge/Folia-supported-brightgreen?style=flat-square" alt="Folia">
   </p>
   <p>
     <a href="https://github.com/CubeX-MC/Clarity">项目主页</a>
@@ -44,10 +43,10 @@ Clarity 专门处理这一类残留：走 Bukkit Attribute API 按**服主显式
 
 | 项 | 要求 |
 |---|---|
-| 服务端 | Paper 1.21+ |
+| 服务端 | Paper 1.21+，已在 26.4.1（ALPHA 构建）上检查启动、部分控制台指令与重载 |
 | Java | **21**（本插件用 1.21 属性 API，是全仓唯一的 Java 21 目标） |
 | 必需依赖 | 无 |
-| Folia | 走 EntityScheduler，Folia 安全 |
+| Folia | 未支持（`plugin.yml` 未声明 `folia-supported`，未在 Folia 验证；内部玩家操作已按 EntityScheduler 设计） |
 
 ## 安装
 
@@ -72,6 +71,7 @@ Clarity 专门处理这一类残留：走 Bukkit Attribute API 按**服主显式
 | `/clarity item sweep <player\|@selector> [范围]` | `clarity.use` | 按配置清理物品残留元数据 |
 | `/clarity item purge <player\|@selector> [范围] leveltools` | `clarity.use` | 强制走 LevelTools 规则清理 |
 | `/clarity reload` | `clarity.use` | 重新加载配置 |
+| `/clarity help [命令]` | `clarity.use` | 查看全部或某一条命令的用法 |
 
 物品范围可选：`hand` / `inventory` / `equipment` / `ender` / `all`。
 
@@ -109,6 +109,8 @@ Windows 必须用 PowerShell 跑 `.\gradlew.bat`（仓库路径含空格）。
 - 只能清理**已加载**的玩家与其物品；离线玩家需要等其上线后处理。
 - 黑名单是显式的：没填进配置的残留不会被动到。这是有意的安全默认，不是缺陷。
 - 只走 Bukkit Attribute API，不解析也不改写原始 NBT。
+- 命令反馈目前为**英文硬编码**（没有语言文件，未提供 i18n）；v1 接受该限制，
+  中文命令反馈需要另立 i18n 任务（见 [决策记录](docs/decision-baseline-2026-10-18.md)）。
 
 ## 相关文档
 
