@@ -3,9 +3,8 @@ package org.cubexmc.ecobalancer.commands
 import net.md_5.bungee.api.chat.ClickEvent
 import net.md_5.bungee.api.chat.TextComponent
 import org.bukkit.command.Command
+import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
-import org.bukkit.command.TabExecutor
-import org.bukkit.util.StringUtil
 import org.cubexmc.ecobalancer.EcoBalancer
 import org.cubexmc.ecobalancer.utils.DatabaseUtils
 import org.cubexmc.ecobalancer.utils.SchedulerUtils
@@ -14,11 +13,10 @@ import java.sql.SQLException
 import java.util.Locale
 import kotlin.math.ceil
 
-class CheckRecordCommand(private val plugin: EcoBalancer) : TabExecutor {
+class CheckRecordCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
-        sender.sendMessage(plugin.getFormattedMessage("messages.processing", null))
-        if (args.size < 1 || args.size > 3) {
-            sender.sendMessage(plugin.getFormattedMessage("messages.record_usage", null))
+        if (args.size !in 1..3) {
+            help.sendUsage(sender, "checkrecord")
             return true
         }
 
@@ -33,7 +31,7 @@ class CheckRecordCommand(private val plugin: EcoBalancer) : TabExecutor {
         var sortBy = "deduction"
         if (args.size >= 2) {
             if (args[1].equals("alphabet", ignoreCase = true) || args[1].equals("deduction", ignoreCase = true)) {
-                sortBy = args[1].lowercase(Locale.getDefault())
+                sortBy = args[1].lowercase(Locale.ROOT)
                 if (args.size == 3) {
                     page = try {
                         args[2].toInt()
@@ -52,6 +50,7 @@ class CheckRecordCommand(private val plugin: EcoBalancer) : TabExecutor {
             }
         }
 
+        sender.sendMessage(plugin.getFormattedMessage("messages.processing", null))
         SchedulerUtils.runTaskAsync(plugin, Runnable { loadAndSendRecord(sender, operationId, sortBy, page) })
         return true
     }
@@ -211,29 +210,5 @@ class CheckRecordCommand(private val plugin: EcoBalancer) : TabExecutor {
 
         sender.sendMessage(plugin.getFormattedMessage("messages.record_player_header", placeholders))
         sender.sendMessage(plugin.getFormattedMessage("messages.record_player_detail", placeholders))
-    }
-
-    override fun onTabComplete(commandSender: CommandSender, command: Command, s: String, strings: Array<String>): List<String> {
-        val suggestions: MutableList<String> = ArrayList()
-
-        if (strings.isEmpty()) return suggestions
-
-        if (strings.size == 2) {
-            suggestions.add("deduction")
-            suggestions.add("alphabet")
-            return StringUtil.copyPartialMatches(strings[1], suggestions, ArrayList())
-        }
-
-        if (strings.size == 3) {
-            val arg2 = strings[1].lowercase(Locale.ROOT)
-            if (arg2 == "deduction" || arg2 == "alphabet") {
-                suggestions.add("1")
-                suggestions.add("2")
-                suggestions.add("3")
-                return StringUtil.copyPartialMatches(strings[2], suggestions, ArrayList())
-            }
-        }
-
-        return suggestions
     }
 }

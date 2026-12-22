@@ -1,4 +1,4 @@
-lang-version: 7
+lang-version: 9
 prefix: '<gray>[<gold>EcoBalancer<gray>]<reset>'
 messages:
   # reload
@@ -6,26 +6,26 @@ messages:
   reload_failed: '<prefix> <red>Reload failed at <stage>. Check the server log.'
   # help
   commands:
-    help: '<white>/ecobal help <gold>- Help'
-    checkall: '<white>/ecobal checkall <gold>- Check and clean all player balances'
-    checkplayer: '<white>/ecobal checkplayer \<player> <gold>- Check and clean a single player balance'
-    gini: '<white>/ecobal gini [days] <gold>- Calculate Gini Coefficient'
-    concentration: '<white>/ecobal concentration [%...] <gold>- Wealth concentration analysis'
-    report: '<white>/ecobal report [operation_id] <gold>- Tax report'
-    checkrecords: '<white>/ecobal checkrecords [page] <gold>- View tax operation records'
-    checkrecord: '<white>/ecobal checkrecord \<operation_id> [alphabet|deduction] [page] <gold>- View player balance change records'
-    restore: '<white>/ecobal restore \<operation_id> <gold>- Restore operation'
-    stats: '<white>/ecobal stats \<number of bars> [low] [up] <gold>- Show descriptive statistics'
-    interval: '<white>/ecobal interval [alphabet|balance] [low] [up] [page] <gold>- Show players in the specified interval'
-    perc: '<white>/ecobal perc \<balance> [low] [up] <gold>- Show player balance percentile'
-    health: '<white>/ecobal health <gold>- Economy health report'
-    impact: '<white>/ecobal impact [operation_id] <gold>- Tax impact analysis'
-    trends: '<white>/ecobal trends [days] <gold>- Economy trends report'
-    tax: '<white>/ecobal tax <gold>- Manage tax configuration'
-    policy: '<white>/ecobal tax policy \<list|create|set|execute> <gold>- Manage policies via tax command'
-    migrate: '<white>/ecobal migrate <gold>- Manage configuration migration'
-    gui: '<white>/ecobal gui <gold>- Open EcoBalancer GUI'
-    reload: '<white>/ecobal reload <gold>- Reload configuration file'
+    checkall: '<white>/ecobal checkall [filters...] <gold>- Apply the active tax policy to all players now'
+    checkplayer: '<white>/ecobal checkplayer \<player> <gold>- Apply the active tax policy to one player now'
+    gini: '<white>/ecobal gini [filters...] <gold>- Gini coefficient (wealth gap)'
+    concentration: '<white>/ecobal concentration [%...] [filters...] <gold>- Share of money held by the richest players'
+    report: '<white>/ecobal report [operation ID] <gold>- Report of one tax run, the latest by default'
+    checkrecords: '<white>/ecobal checkrecords [page] <gold>- List past tax operations'
+    checkrecord: '<white>/ecobal checkrecord \<operation ID> [alphabet|deduction] [page] <gold>- Balance changes of every player in one operation'
+    restore: '<white>/ecobal restore \<operation ID> <gold>- Undo this and all later tax operations and refund the players'
+    stats: '<white>/ecobal stats \<bars> [filters...] <gold>- Histogram of player balances'
+    interval: '<white>/ecobal interval [alphabet|balance] [page] [filters...] <gold>- List the matching players'
+    perc: '<white>/ecobal perc \<balance> [filters...] <gold>- Percentile of this balance'
+    health: '<white>/ecobal health [filters...] <gold>- Economy health report'
+    impact: '<white>/ecobal impact [operation ID] <gold>- How one tax run changed the economy, the latest by default'
+    trends: '<white>/ecobal trends [days] <gold>- Economy trend report'
+    tax: '<white>/ecobal tax \<subcommand> <gold>- View and change tax settings (/ecobal help tax)'
+    policy: '<white>/ecobal policy \<subcommand> <gold>- Manage tax policies (/ecobal help policy)'
+    migrate: '<white>/ecobal migrate \<check|run|backup> <gold>- Check, upgrade or back up the config files'
+    gui: '<white>/ecobal gui <gold>- Open the menu'
+    reload: '<white>/ecobal reload <gold>- Reload config and language files'
+    filters: '<gray>Filters: <white>d:\<days> <gray>seen within <white>p:\<hours> <gray>min playtime <white>l:\<amount> u:\<amount> <gray>min/max balance <white>lr:\<%> ur:\<%> <gray>min/max percentile, e.g. <white>d:30 l:1000'
   help_footer: ''
   help_header: '<yellow><bold>EcoBalancer <white>Help:'
   prev_page: "<gold>Previous Page"
@@ -37,7 +37,6 @@ messages:
   processing: "<prefix> <gray>Processing, please wait..."
   # check
   scanning_offline_players: '<gray>Scanning offline players<white>...'
-  enter_player_name_or_use_checkall: '<gold>Please enter player name or use <white>/checkall'
   # ecobal
   negative_balance: "<gold>Player <dark_red><player><gold>'s balance is <gold><balance><gold>.\\n<gold>Balance has been set to <gold><new_balance><gold>."
   offline_extreme: "<gold>Player <dark_red><player> <gold>has been offline for <dark_red><days_offline> <gold>days, <red>extremely inactive.\\n<gold>Balance has been set to <gold><new_balance><gold>."
@@ -46,7 +45,7 @@ messages:
   deduction_made: "<gold>Deducted <gold><deduction><gold> from <dark_red><player><gold>'s balance."
   players_processing: "<gray>Processed <dark_red><batch> <gray>players, total processed: <dark_red><end>"
   players_processed: "<gray>Total <gold><end> <gray>players, total processed: <gold><end>"
-  all_players_processed: "<green>All players have been robbed :D"
+  all_players_processed: '<green>All players have been processed.'
   zero_balance: "<gold>Player <dark_red><player><gold>'s balance is <red>0<gold>!"
   player_not_found: "<red>Player not found <white>(case-sensitive)."
   policy_not_found: "<red>Policy not found: <white><name>"
@@ -58,24 +57,27 @@ messages:
   records_operation: "<gray>[<restored>] <yellow><type> <white><time> <gray><deduction_amount> <reset>[<operation_id>]"
   records_page: "<prev> <yellow>Page <white><page><yellow>, total <white><total> <yellow>pages <next>"
   records_click: "<gray>Click to view details."
-  records_footer: "<gray><italic>Use /checkrecords [page] to view more."
+  records_footer: '<gray><italic>Click an ID for details, or use /ecobal checkrecords \<page>.'
   records_error: "<red>An error occurred: <error>"
   no_records: "<red>No records found."
-  unknown_command: "<red>Unknown subcommand. Use /ecobal help."
+  unknown_command: '<red>Unknown subcommand: <white><input>'
+  did_you_mean: '<gray>Did you mean: <yellow><command> <dark_gray>(click to fill in)'
+  usage: '<red>Missing or invalid arguments. Usage:'
+  click_hint: '<gray>Click to fill in <yellow><command>'
+  help_page: '<gray>Page <page>/<pages> · <yellow>Click for more <dark_gray>(<command>)'
+  invalid_filter: '<red>Unknown condition: <white><input><red>. Nothing was done.'
   # record
-  record_usage: "<gold>Usage: <white>/checkrecord \\<operation ID> [page]"
   record_invalid_id: "<red>Invalid operation ID!"
   record_all_header: "<gold>Details of operation <dark_red><operation_id> <gold>(server-wide check):"
   record_all_detail: "<white>[<dark_red><player><white>] <red><old_balance><white>→<green><new_balance> <gray><deduction> <dark_gray>(<result>: <reason>)"
   record_page: "<prev> <white>Page <dark_red><page><white>, total <dark_red><total> <white>pages <next>"
-  record_footer: "<gray><italic>Use /checkrecord \\<operation_id> [alphabet|deduction] [page] to view more."
+  record_footer: '<gray><italic>Use /ecobal checkrecord \<operation ID> [alphabet|deduction] [page] to view more.'
   record_player_header: "<green>Details of operation <operation_id> (player check):"
   record_player_detail: "<white>[<dark_red><player><white>] <red><old_balance><white>→<green><new_balance> <gray><deduction> <dark_gray>(<result>: <reason>)"
   record_operation_not_found: "<red>Operation not found!"
   record_not_found: "<red>Record not found!"
   record_error: "<red>An error occurred: <error>"
   # restore
-  restore_usage: "<gold>Usage: <white>/restore \\<operation ID>"
   restoring_all: "<gray>Restoring operation <operation_id> (server-wide check)..."
   restored_all: "<green>Operation <operation_id> has been restored (server-wide check)!"
   restored_player: "<green>Operation <operation_id> has been restored (player check)!"
@@ -86,10 +88,7 @@ messages:
   restore_operation_not_found: "<red>Operation not found!"
   restore_not_found: "<red>Record not found!"
   # stats
-  stats_usage: "<white>/stats \\<number_of_bars> [low] [up] <gold>- Show descriptive statistics"
-  stats_limits: "<gold>Use '_' to indicate unlimited."
   stats_invalid_number_of_bars: "<red>Number of bars cannot be less than 1."
-  stats_invalid_args: "<red>Invalid arguments, please use numbers or '_' to limit the range."
   stats_min_max: "Minimum: <yellow><min> <white>Maximum: <yellow><max>"
   stats_bar: "<bar> <yellow><frequency> <gray>(<low> - <up>)"
   stats_hist_drawing: "<gray>Calculating statistics...<reset>"
@@ -98,21 +97,12 @@ messages:
   stats_mean_median: "Mean: <yellow><mean> <white>Median: <yellow><median>"
   stats_sd: "Standard Deviation: <yellow><sd>"
   # interval
-  interval_usage: "<white>/interval [alphabet|balance] [low] [up] [page] <gold>- Show players in the specified interval"
-  interval_limits: "<gold>Use '_' to indicate unlimited."
-  interval_invalid_args: "<red>Invalid arguments. <white>Please use numbers or '_' to limit the range."
-  interval_invalid_low: "<red>Invalid lower bound."
-  interval_invalid_up: "<red>Invalid upper bound."
-  interval_collecting: "<gray>Collecting player balance information..."
   interval_sorting: "<gray>Sorting..."
   interval_header: "<gold>Players with balance between <yellow><low> - <up><gold>:"
   interval_player: "<white><player> <gold>Balance:<yellow><balance> <gold>Offline:<yellow><days_offline> <gold>days"
   interval_page: "<prev> <yellow>Page <white><page><yellow>, total <white><total> <yellow>pages <next>"
-  interval_footer: "<gray><italic>Use /interval \\<page> to view more."
+  interval_footer: '<gray><italic>Use /ecobal interval [alphabet|balance] \<page> to view more.'
   # perc
-  perc_usage: "<white>/perc \\<balance> [low] [up] <gold>- Show the percentile corresponding to the balance"
-  perc_limits: "<gray>Use '_' to indicate unlimited."
-  perc_invalid_args: "<red>Invalid arguments. <white>Please use numbers or '_' to limit the range."
   perc_success: "<gold>Balance <yellow><balance> <gold>is at the <yellow><percentile>%<gold> percentile in the <yellow><low> - <up> <gold>interval."
   # impact
   impact:
@@ -258,10 +248,62 @@ messages:
     invalid_days: "<red>Days must be between 1 and 365"
     no_data: "<red>No snapshot history yet. Snapshots are generated automatically; please try later."
     error: "<red>Failed to load trends. Please check console logs"
+    title: "<yellow><bold>         Economy Trend Report"
+    range: "<gray>Period: <white><from> ~ <to> <gray>(<white><days> <gray>days)"
+    samples: "<gray>Data points: <white><count> <gray>snapshots"
+    section_gini: "<yellow><bold>▸ Inequality (Gini coefficient):"
+    section_top1: "<yellow><bold>▸ Wealth concentration (top 1%):"
+    section_money: "<yellow><bold>▸ Economy size (total money):"
+    section_players: "<yellow><bold>▸ Number of players:"
+    section_assessment: "<yellow><bold>▸ Overall:"
+    change_better: "  <white><before> → <after> <gray>(<green><delta>, <percent><gray>)"
+    change_worse: "  <white><before> → <after> <gray>(<red><delta>, <percent><gray>)"
+    direction:
+      stable: "  <yellow>→ Stable"
+      better_major: "  <green><arrow> Much better"
+      better_noticeable: "  <green><arrow> Clearly better"
+      better_slight: "  <green><arrow> Slightly better"
+      worse_major: "  <red><arrow> Much worse"
+      worse_noticeable: "  <red><arrow> Clearly worse"
+      worse_slight: "  <red><arrow> Slightly worse"
+    assessment:
+      strong: "  <green><bold>✓ Steadily improving: wealth is spread more evenly and the economy grows"
+      positive: "  <green><bold>✓ Positive trend overall"
+      mixed: "  <yellow><bold>⚠ Mixed signals, keep an eye on it"
+      worsening: "  <red><bold>✗ Inequality is not improving, consider adjusting the tax policy"
 
   # tax
   tax:
-    usage: "<white>Usage: /eb tax \\<show|schedule|time|days|dates|inactive|clear|bracket|mode|debt|filter|account|status|fund|stats|save|reload>"
+    commands:
+      show: '<white>/ecobal tax show <gold>- Show the current tax settings'
+      status: '<white>/ecobal tax status <gold>- Progress of the running tax run'
+      schedule: '<white>/ecobal tax schedule \<daily|weekly|monthly> <gold>- How often to tax'
+      time: '<white>/ecobal tax time \<HH:mm> <gold>- Time of day'
+      days: '<white>/ecobal tax days \<1-7...> <gold>- Days of the week (1=Sunday, 7=Saturday)'
+      dates: '<white>/ecobal tax dates \<1-31...> <gold>- Days of the month'
+      bracket: '<white>/ecobal tax bracket \<add|remove|list|clear> <gold>- Manage tax brackets'
+      mode: '<white>/ecobal tax mode \<absolute|percentile> <gold>- Brackets by amount or by rank'
+      inactive: '<white>/ecobal tax inactive \<days> <gold>- Days offline before tax applies'
+      clear: '<white>/ecobal tax clear \<days> <gold>- Days offline before the balance is cleared'
+      debt: '<white>/ecobal tax debt \<inherit|skip|drain|allow-negative> <gold>- What to do when a player cannot pay'
+      filter: '<white>/ecobal tax filter \<filters...|clear> <gold>- Tax only matching players by default'
+      account: '<white>/ecobal tax account \<enable|disable|name \<account>> <gold>- Where the tax money goes'
+      fund: '<white>/ecobal tax fund <gold>- Collected tax and balance'
+      stats: '<white>/ecobal tax stats [player] <gold>- Tax paid by a player'
+      policy: '<white>/ecobal tax policy \<subcommand> <gold>- Manage tax policies'
+      save: '<white>/ecobal tax save <gold>- Save edited policies'
+      reload: '<white>/ecobal tax reload <gold>- Read policies from disk again, dropping unsaved edits'
+    policy_commands:
+      list: '<white>/ecobal tax policy list <gold>- List all policies'
+      info: '<white>/ecobal tax policy info \<policy> <gold>- Show a policy'
+      set: '<white>/ecobal tax policy set \<policy> <gold>- Make it the active policy'
+      execute: '<white>/ecobal tax policy execute \<policy> <gold>- Run it once now without activating it'
+      create: '<white>/ecobal tax policy create \<name> <gold>- Create a policy'
+      clone: '<white>/ecobal tax policy clone \<source> \<new name> <gold>- Copy a policy'
+      rename: '<white>/ecobal tax policy rename \<old name> \<new name> <gold>- Rename a policy'
+      delete: '<white>/ecobal tax policy delete \<policy> <gold>- Delete a policy'
+      edit: '<white>/ecobal tax policy edit \<policy> \<setting> \<value...> <gold>- Change a policy, then /ecobal tax save'
+    policy_properties: '<gray>Settings: <white>schedule, time, days, dates, inactive, clear, bracket, mode, debt'
     show_header: "<yellow><bold>━━━━━━━ Current Tax Configuration ━━━━━━━"
     schedule_line: "<gray>Schedule: <white><type> <gray>at <white><time>"
     days_of_week_line: "<gray>Days of Week: <white><days>"
@@ -269,7 +311,7 @@ messages:
     inactive_deduct_line: "<gray>Inactive to Deduct: <white><days> <gray>days"
     inactive_clear_line: "<gray>Inactive to Clear: <white><days> <gray>days"
     mode_line: "<gray>Threshold Mode: <white><mode>"
-    filter_line: "<gray>Default Filter: <white><filter>"
+    filter_line: '<gray>Default tax filter: <white><filter>'
     account_line: "<gray>Tax Account: <status> <gray>(<white><name><gray>)"
     debt_line: "<gray>Debt Mode: <white><mode> <gray>(global: <white><global><gray>)"
     exempt_line: "<gray>Policy Exempt Permission: <white><permission>"
@@ -284,7 +326,7 @@ messages:
     set_inactive_clear: "<green>Inactive days to clear set to <white><days>"
     set_mode: "<green>Threshold mode set to <white><mode>"
     set_debt_mode: "<green>Debt mode set to <white><mode>"
-    set_filter: "<green>Default tax filter set to <white><filter>"
+    set_filter: '<green>Default tax filter saved as <white><filter>'
     bracket_added: "<green>Tax bracket added: <white><threshold> <gray>→ <yellow><rate>"
     bracket_removed: "<green>Tax bracket removed: <white><threshold>"
     brackets_cleared: "<green>All tax brackets cleared"
@@ -305,8 +347,7 @@ messages:
     zero_deduction: "<gold>Player <dark_red><player> <gold>has no tax due."
     economy_failed: "<red>Could not take <yellow><deduction><red> of tax from <dark_red><player><red>: the economy provider refused the transaction. Nothing was recorded."
     run_failed: "<red>Tax run #<operation_id> failed and was unlocked. Error: <error>"
-    saved: "<green>Configuration saved to config.yml"
-    reset: "<yellow>Configuration reset from config.yml"
+    saved: '<green>Saved policies: <white><policies>'
     
     error_invalid_time: "<red>Invalid time format. Use HH:mm (e.g., 20:00)"
     error_invalid_rate: "<red>Rate must be between 0 and 1 (e.g., 0.05)"
@@ -316,7 +357,6 @@ messages:
     error_bracket_not_found: "<red>No bracket found with threshold <threshold>"
     error_no_changes: "<yellow>No changes to save"
     reload_policies: "<green>Reloaded all policies from disk."
-    policy_usage: "<gold>/eb tax policy \\<list|set|execute|create|delete|clone|info|edit> <gray>- Manage tax policies"
     policy_list_header: "<gold>Loaded Policies:"
     policy_item_active: " <green>➤ <name> <gray>(Active)"
     policy_item_inactive: " <gray>- <name>"
@@ -338,7 +378,6 @@ messages:
     policy_execute_usage: "<red>Usage: /eb tax policy execute \\<name>"
     policy_execute_hint: "<gray>Executes the specified policy immediately without changing the active policy."
     policy_execute_start: "<yellow>Executing policy: <gold><name>"
-    unknown_action: "<red>Unknown action. Use list, set, or execute."
     no_active_policy_selected: "<red>No active policy selected!"
     active_policy_line: "<gray>Active Policy: <yellow><name>"
     no_active_policy_found: "<red>No active policy found."
@@ -365,7 +404,11 @@ messages:
     error_invalid_threshold_format: "<red>Invalid threshold format"
     error_invalid_mode: "<red>Invalid mode."
     error_invalid_debt_mode: "<red>Invalid debt mode. Use inherit, skip, drain, or allow-negative."
-    error_save_failed: "<red>Failed to save configuration: <error>"
+    error_save_failed: '<red>Could not save, see the server log: <white><error>'
+
+  # event tax (ECO-C01)
+  event_tax:
+    charged: "<prefix> <gray>Event tax <white><entry><gray> took <yellow><amount><gray> (destination: <white><destination><gray>)."
 
   # migration
   migration:
@@ -373,7 +416,8 @@ messages:
     config_upgraded: "<green>Config upgraded from v<old> to v<new>"
     lang_upgraded: "<green>Language file upgraded from v<old> to v<new>"
     new_options_added: "<gray>New options added to config. Check config.yml for details."
-    command_usage: "<red>Usage: /eb migrate \\<check|run|backup>"
+    status_outdated: '<red>Outdated (v<current> → v<target>)'
+    status_current: '<green>Up to date (v<target>)'
     status_check: "<yellow>Migration Status Check:"
     status_config_line: "<gray>Config: <status>"
     status_lang_line: "<gray>Language (<lang>): <status>"

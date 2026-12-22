@@ -1,4 +1,4 @@
-config-version: 5
+config-version: 6
 language: 'en_US' # 语言 # Language en_US, zh_CN
 info-on-login: true # 登录时显示用户信息 # Show user info on login
 file-logging: true # 是否将日志写入插件日志文件（最新日志位于 plugins/EcoBalancer/logs/latest.log）# Whether to write messages to plugin log file
@@ -42,3 +42,36 @@ stats-world: '' # 读取 vanilla 统计(stats/)的世界名，留空则取第一
 tax-filters: '' # 默认征税过滤器（与分析命令相同的 key:value 语法）# Default tax filters
 require-confirmation: true # 执行毁灭性命令时是否需要确认 # Require confirmation for destructive commands
 record-zero-deduction: false # 是否记录扣款为0的记录 # Record zero-deduction entries
+
+# 事件税（ECO-C01）：把税挂在游戏事件上，条目可以增删，不需要为每种税写一个监听器。
+# Event tax (ECO-C01): attach taxes to game events. Entries can be added/removed; no per-tax listener.
+event-tax:
+  enabled: false # 总开关；false 时不注册事件监听器 # Master switch; no event listener is registered while false
+  dedupe-window-ticks: 40 # 同一(条目,玩家)重复事件去重窗口（tick，40≈2秒）# Duplicate-event window per (entry, player), in ticks
+  notify-player: true # 默认是否私聊通知被征税玩家 # Default: notify the taxed player privately
+  entries:
+    # 条目 ID 会写进账本/记录的 policy_name，并出现在提示与日志里。
+    # The entry id becomes policy_name in the ledger/records and shows up in messages/logs.
+    death-keep-inventory:
+      enabled: false # 缺省示例关闭：改为 true 并启用上面的总开关后才收税 # Sample entry is off; enable it and the master switch to tax
+      source: player_death # 目前唯一支持的事件源 # The only supported event source for now
+      conditions:
+        keep-inventory: true # 只有 keepInventory 生效的死亡才收；any/true/false # Tax only deaths where keepInventory is active; any/true/false
+        pvp-only: false # 仅被玩家击杀 # Only when killed by another player
+        worlds: [] # 世界白名单，空 = 全部 # World whitelist; empty = all
+        ignored-worlds: [] # 世界黑名单 # World blacklist
+        permission: '' # 玩家必须拥有的权限；空 = 不要求 # Required permission; empty = none
+        exempt-permission: '' # 条目级免税权限 # Per-entry exemption permission
+        min-balance: 0.0 # >0 时余额低于它不收 # Skip when the balance is below it (0 = off)
+        max-balance: 0.0 # >0 时余额高于它不收 # Skip when the balance is above it (0 = off)
+      amount:
+        type: flat # flat=定额, percent=按余额比例, policy=复用 policies/ # flat | percent | policy
+        flat: 50.0 # 定额 # Flat amount
+        percent: 0.0 # 比例，0.05 = 5% # Fraction of the balance; 0.05 = 5%
+        policy: '' # type=policy 时引用 policies/<name>.yml # Policy name when type=policy
+        min: 0.0 # >0 时对最终税额取下限 # Lower bound for the final amount (0 = off)
+        max: 0.0 # >0 时对最终税额取上限 # Upper bound for the final amount (0 = off)
+      destination: treasury # destroy=销毁, system=专用系统账户, treasury=现有税金账户 # destroy | system | treasury
+      system-account: '' # destination=system 时必填（Vault 账户名）# Required when destination is 'system'
+      debt-mode: inherit # inherit | skip | drain | allow-negative # inherit = 使用全局 debt-mode
+      notify-player: true # 覆盖全局通知开关 # Override the global notify switch

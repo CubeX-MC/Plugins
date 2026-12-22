@@ -15,15 +15,16 @@ import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-class HealthCommand(private val plugin: EcoBalancer) : CommandExecutor {
+class HealthCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
+        val filters = AnalysisFilters.parse(args)
+        if (help.rejectUnknownFilters(sender, filters.remainingArgs)) return true
         MessageUtils.sendMessage(sender, plugin.getFormattedMessage("messages.health.calculating", null), plugin.logger, false)
         SchedulerUtils.asyncRun(
             plugin,
             Runnable {
                 try {
-                    val criteria = AnalysisFilters.parse(args).criteria
-                    val balances = AnalysisFilters.collectFilteredBalances(criteria, plugin.config.getString("stats-world", ""))
+                    val balances = AnalysisFilters.collectFilteredBalances(filters.criteria, plugin.config.getString("stats-world", ""))
                     if (balances.isEmpty()) {
                         SchedulerUtils.runTask(plugin, Runnable {
                             MessageUtils.sendMessage(sender, plugin.getFormattedMessage("messages.health.no_data", null), plugin.logger, false)

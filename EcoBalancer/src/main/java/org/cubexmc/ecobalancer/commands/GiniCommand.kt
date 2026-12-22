@@ -8,9 +8,10 @@ import org.cubexmc.ecobalancer.utils.AnalysisFilters
 import org.cubexmc.ecobalancer.utils.EconomicMetrics
 import org.cubexmc.ecobalancer.utils.SchedulerUtils
 
-class GiniCommand(private val plugin: EcoBalancer) : CommandExecutor {
+class GiniCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         val pr = AnalysisFilters.parse(args)
+        if (help.rejectUnknownFilters(sender, pr.remainingArgs)) return true
         val criteria = pr.criteria
 
         sender.sendMessage(plugin.getFormattedMessage("messages.gini.calculating", null))

@@ -2,9 +2,8 @@ package org.cubexmc.ecobalancer.commands
 
 import org.bukkit.OfflinePlayer
 import org.bukkit.command.Command
+import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
-import org.bukkit.command.TabExecutor
-import org.cubexmc.core.CubexCommandSuggestions
 import org.cubexmc.ecobalancer.EcoBalancer
 import org.cubexmc.ecobalancer.utils.AnalysisFilters
 import org.cubexmc.ecobalancer.utils.MessageUtils
@@ -12,33 +11,26 @@ import org.cubexmc.ecobalancer.utils.PageUtils
 import org.cubexmc.ecobalancer.utils.VaultUtils
 import java.util.Locale
 
-class IntervalCommand(private val plugin: EcoBalancer) : TabExecutor {
+class IntervalCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
-        val pr = AnalysisFilters.parse(args)
-        var sortBy = "alphabet"
-        var page = 1
+        val filters = AnalysisFilters.parse(args)
+        val words = filters.remainingArgs
+        val sortWord = words.firstOrNull()?.lowercase(Locale.ROOT)?.takeIf { it in SORT_ORDERS }
+        val paging = if (sortWord == null) words else words.drop(1)
+        val page = paging.firstOrNull()?.toIntOrNull()
+        if (help.rejectUnknownFilters(sender, if (page == null) paging else paging.drop(1))) return true
+        showPage(sender, args, filters.criteria, sortWord ?: SORT_ORDERS.first(), page ?: 1)
+        return true
+    }
 
-        if (pr.remainingArgs.isNotEmpty()) {
-            val a0 = pr.remainingArgs[0]
-            if ("alphabet".equals(a0, ignoreCase = true) || "balance".equals(a0, ignoreCase = true)) {
-                sortBy = a0.lowercase(Locale.getDefault())
-                if (pr.remainingArgs.size > 1) {
-                    page = try {
-                        pr.remainingArgs[1].toInt()
-                    } catch (_: NumberFormatException) {
-                        sender.sendMessage(MessageUtils.formatMessage(plugin.langConfig, "messages.invalid_page", null, plugin.messagePrefix))
-                        return true
-                    }
-                }
-            } else {
-                try {
-                    page = a0.toInt()
-                } catch (_: NumberFormatException) {
-                }
-            }
-        }
-
-        val matchedPlayers = AnalysisFilters.collectFilteredPlayers(pr.criteria, plugin.config.getString("stats-world", "")).toMutableList()
+    private fun showPage(
+        sender: CommandSender,
+        args: Array<String>,
+        criteria: AnalysisFilters.FilterCriteria,
+        sortBy: String,
+        page: Int,
+    ) {
+        val matchedPlayers = AnalysisFilters.collectFilteredPlayers(criteria, plugin.config.getString("stats-world", "")).toMutableList()
 
         sender.sendMessage(MessageUtils.formatMessage(plugin.langConfig, "messages.interval_sorting", null, plugin.messagePrefix))
         if (sortBy == "balance") {
@@ -47,22 +39,26 @@ class IntervalCommand(private val plugin: EcoBalancer) : TabExecutor {
             matchedPlayers.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name ?: "" })
         }
 
+        if (matchedPlayers.isEmpty()) {
+            sender.sendMessage(plugin.getFormattedMessage("messages.gini.no_data", null))
+            return
+        }
+
         val pageSize = 10
         val totalPages = PageUtils.calculateTotalPages(matchedPlayers.size, pageSize)
 
         if (!PageUtils.isValidPage(page, totalPages)) {
             sender.sendMessage(MessageUtils.formatMessage(plugin.langConfig, "messages.invalid_page", null, plugin.messagePrefix))
-            return true
+            return
         }
 
         val headerPlaceholders: MutableMap<String, String> = HashMap()
-        val low = pr.criteria.minBalance ?: Double.NEGATIVE_INFINITY
-        val up = pr.criteria.maxBalance ?: Double.POSITIVE_INFINITY
+        val low = criteria.minBalance ?: Double.NEGATIVE_INFINITY
+        val up = criteria.maxBalance ?: Double.POSITIVE_INFINITY
         headerPlaceholders["low"] = if (low == Double.NEGATIVE_INFINITY) "∞" else String.format("%.2f", low)
         headerPlaceholders["up"] = if (up == Double.POSITIVE_INFINITY) "∞" else String.format("%.2f", up)
-        sender.sendMessage(MessageUtils.formatMessage(plugin.langConfig, "messages.interval_header", headerPlaceholders, plugin.messagePrefix))
 
-        val cmdFmt = StringBuilder("/interval")
+        val cmdFmt = StringBuilder("/ecobal interval")
         for (token in args) {
             if (token.contains(":")) cmdFmt.append(' ').append(token)
         }
@@ -96,11 +92,9 @@ class IntervalCommand(private val plugin: EcoBalancer) : TabExecutor {
             plugin.messagePrefix,
             headerPlaceholders,
         )
-
-        return true
     }
 
-    override fun onTabComplete(commandSender: CommandSender, command: Command, s: String, strings: Array<String>): List<String> {
-        return CubexCommandSuggestions.root(strings, listOf("alphabet", "balance")) ?: emptyList()
+    private companion object {
+        val SORT_ORDERS = listOf("alphabet", "balance")
     }
 }

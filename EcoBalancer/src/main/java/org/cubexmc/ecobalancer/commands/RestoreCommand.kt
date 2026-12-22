@@ -14,10 +14,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
-class RestoreCommand(private val plugin: EcoBalancer) : CommandExecutor {
+class RestoreCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         if (args.size != 1) {
-            sender.sendMessage(plugin.getFormattedMessage("messages.restore_usage", null))
+            help.sendUsage(sender, "restore")
             return true
         }
 

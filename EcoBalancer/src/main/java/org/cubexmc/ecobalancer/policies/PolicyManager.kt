@@ -4,6 +4,7 @@ import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import org.cubexmc.ecobalancer.EcoBalancer
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.logging.Level
 
@@ -36,12 +37,22 @@ class PolicyManager(private val plugin: EcoBalancer) {
 
         val files = policyDir.listFiles { _, name -> name.endsWith(".yml") } ?: return
 
-        for (file in files) {
+        // The file savePolicy() writes comes last, so it wins over an older copy kept elsewhere.
+        for (file in files.sortedWith(compareBy({ loadOrder(it) }, { it.name }))) {
             try {
                 loadPolicyFromFile(file)
             } catch (exception: Exception) {
                 plugin.logger.log(Level.SEVERE, "Failed to load policy file: ${file.name}", exception)
             }
+        }
+    }
+
+    private fun loadOrder(file: File): Int {
+        val config = YamlConfiguration.loadConfiguration(file)
+        return when {
+            config.isConfigurationSection("policies") -> 0
+            config.getString("name", file.nameWithoutExtension) == file.nameWithoutExtension -> 2
+            else -> 1
         }
     }
 
@@ -79,12 +90,12 @@ class PolicyManager(private val plugin: EcoBalancer) {
 
         if (sec.contains("schedule")) {
             if (sec.isConfigurationSection("schedule")) {
-                policy.scheduleType = sec.getString("schedule.type", "monthly")?.lowercase(Locale.getDefault())
+                policy.scheduleType = sec.getString("schedule.type", "monthly")?.lowercase(Locale.ROOT)
                 policy.checkTime = sec.getString("schedule.time", "00:00") ?: "00:00"
                 policy.scheduleDaysOfWeek = sec.getIntegerList("schedule.days-of-week")
                 policy.scheduleDatesOfMonth = sec.getIntegerList("schedule.dates-of-month")
             } else if (sec.isString("schedule")) {
-                policy.scheduleType = sec.getString("schedule")?.lowercase(Locale.getDefault())
+                policy.scheduleType = sec.getString("schedule")?.lowercase(Locale.ROOT)
             }
         } else {
             policy.scheduleType = "monthly"
@@ -194,14 +205,34 @@ class PolicyManager(private val plugin: EcoBalancer) {
         }
     }
 
-    fun savePolicy(name: String) {
-        val policy = policies[name] ?: return
-
+    /** @return whether the policy is safely on disk. */
+    fun savePolicy(name: String): Boolean {
+        val policy = policies[name] ?: return false
         val file = File(policyDir, "$name.yml")
+        return moveNeighboursOut(name, file) && writePolicy(policy, file)
+    }
+
+    /**
+     * The v3 migration left several policies in one `default.yml`. Saving `default` replaces that file,
+     * so the others get files of their own first instead of vanishing at the next load.
+     */
+    private fun moveNeighboursOut(name: String, file: File): Boolean {
+        val shared = YamlConfiguration.loadConfiguration(file).getConfigurationSection("policies") ?: return true
+        return (shared.getKeys(false) - name).all { neighbour ->
+            val target = File(policyDir, "$neighbour.yml")
+            val policy = policies[neighbour]
+            policy == null || target.exists() || writePolicy(policy, target)
+        }
+    }
+
+    private fun writePolicy(policy: TaxPolicy, file: File): Boolean {
         val config = YamlConfiguration()
 
         config.set("name", policy.name)
         config.set("description", policy.description)
+        // Left out, a manual-only policy would come back as an automatic one after the next restart.
+        config.set("routine", policy.isRoutine)
+        if (policy.composition.isNotEmpty()) config.set("composition", policy.composition)
         config.set("schedule.type", policy.scheduleType)
         config.set("schedule.time", policy.checkTime)
         config.set("schedule.days-of-week", policy.scheduleDaysOfWeek)
@@ -224,10 +255,12 @@ class PolicyManager(private val plugin: EcoBalancer) {
         }
         config.set("brackets", brackets)
 
-        try {
+        return try {
             config.save(file)
-        } catch (exception: Exception) {
-            plugin.logger.log(Level.SEVERE, "Failed to save policy $name", exception)
+            true
+        } catch (exception: IOException) {
+            plugin.logger.log(Level.SEVERE, "Failed to save policy ${policy.name}", exception)
+            false
         }
     }
 
@@ -281,6 +314,8 @@ class PolicyManager(private val plugin: EcoBalancer) {
         val clone = TaxPolicy(target)
 
         clone.description = "${original.description} (Clone)"
+        clone.isRoutine = original.isRoutine
+        clone.composition = ArrayList(original.composition)
         clone.scheduleType = original.scheduleType
         clone.checkTime = original.checkTime
         clone.scheduleDaysOfWeek = ArrayList(original.scheduleDaysOfWeek)
@@ -318,6 +353,7 @@ class PolicyManager(private val plugin: EcoBalancer) {
 
         renamed.description = original.description
         renamed.isRoutine = original.isRoutine
+        renamed.composition = ArrayList(original.composition)
         renamed.scheduleType = original.scheduleType
         renamed.checkTime = original.checkTime
         renamed.scheduleDaysOfWeek = ArrayList(original.scheduleDaysOfWeek)

@@ -8,7 +8,7 @@ import org.cubexmc.ecobalancer.utils.ConfigMigrator
 import java.io.File
 import java.util.Locale
 
-class MigrateCommand(private val plugin: EcoBalancer) : CommandExecutor {
+class MigrateCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         if (!sender.hasPermission("ecobalancer.admin")) {
             sender.sendMessage(plugin.getFormattedMessage("messages.no_permission", null))
@@ -16,11 +16,11 @@ class MigrateCommand(private val plugin: EcoBalancer) : CommandExecutor {
         }
 
         if (args.isEmpty()) {
-            sender.sendMessage(plugin.getFormattedMessage("messages.migration.command_usage", null))
+            help.sendUsage(sender, "migrate")
             return true
         }
 
-        val action = args[0].lowercase(Locale.getDefault())
+        val action = args[0].lowercase(Locale.ROOT)
         val migrator = ConfigMigrator(plugin)
 
         when (action) {
@@ -31,19 +31,11 @@ class MigrateCommand(private val plugin: EcoBalancer) : CommandExecutor {
 
                 sender.sendMessage(plugin.getFormattedMessage("messages.migration.status_check", null))
                 val configPh: MutableMap<String, String> = HashMap()
-                configPh["status"] = if (configNeeded) {
-                    "§cOutdated (v${migrator.getCurrentConfigVersion()} -> v${ConfigMigrator.CURRENT_CONFIG_VERSION})"
-                } else {
-                    "§aUp to date (v${ConfigMigrator.CURRENT_CONFIG_VERSION})"
-                }
+                configPh["status"] = status(migrator.getCurrentConfigVersion(), ConfigMigrator.CURRENT_CONFIG_VERSION, configNeeded)
                 sender.sendMessage(plugin.getFormattedMessage("messages.migration.status_config_line", configPh))
                 val langPh: MutableMap<String, String> = HashMap()
                 langPh["lang"] = lang
-                langPh["status"] = if (langNeeded) {
-                    "§cOutdated (v${migrator.getCurrentLangVersion(lang)} -> v${ConfigMigrator.CURRENT_LANG_VERSION})"
-                } else {
-                    "§aUp to date (v${ConfigMigrator.CURRENT_LANG_VERSION})"
-                }
+                langPh["status"] = status(migrator.getCurrentLangVersion(lang), ConfigMigrator.CURRENT_LANG_VERSION, langNeeded)
                 sender.sendMessage(plugin.getFormattedMessage("messages.migration.status_lang_line", langPh))
 
                 if (configNeeded || langNeeded) {
@@ -93,9 +85,14 @@ class MigrateCommand(private val plugin: EcoBalancer) : CommandExecutor {
                     sender.sendMessage(plugin.getFormattedMessage("messages.migration.backup_lang_missing", null))
                 }
             }
-            else -> sender.sendMessage(plugin.getFormattedMessage("messages.migration.command_usage", null))
+            else -> help.sendUsage(sender, "migrate")
         }
 
         return true
     }
+
+    private fun status(current: Int, target: Int, outdated: Boolean): String = plugin.getFormattedMessage(
+        if (outdated) "messages.migration.status_outdated" else "messages.migration.status_current",
+        mapOf("current" to current.toString(), "target" to target.toString()),
+    )
 }

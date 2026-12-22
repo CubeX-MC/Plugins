@@ -17,7 +17,7 @@ object VaultUtils {
 
     @JvmStatic
     fun setupEconomy(plugin: JavaPlugin): Boolean {
-        if (plugin.server.pluginManager.getPlugin("Vault") == null) {
+        if (!plugin.server.pluginManager.isPluginEnabled("Vault")) {
             plugin.logger.severe("未找到Vault插件，经济系统无法初始化")
             return false
         }

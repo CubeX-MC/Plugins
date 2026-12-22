@@ -10,6 +10,7 @@ import org.cubexmc.config.MigrationPlan
 import org.cubexmc.config.MigrationRunner
 import org.cubexmc.config.MigrationStep
 import org.cubexmc.config.NoOpMigrationStep
+import org.cubexmc.config.ReplaceDefaultTextStep
 import org.cubexmc.ecobalancer.EcoBalancer
 import java.io.File
 import java.io.IOException
@@ -97,10 +98,11 @@ class ConfigMigrator(private val plugin: EcoBalancer) {
             .addStep(
                 NoOpMigrationStep(
                     LEGACY_CONFIG_VERSION,
-                    CURRENT_CONFIG_VERSION,
+                    EVENT_TAX_CONFIG_VERSION,
                     "Reserve v5 for MiniMessage-era config without changing command DSL values.",
                 ),
             )
+            .addStep(MergeConfigDefaultsStep(EVENT_TAX_CONFIG_VERSION, CURRENT_CONFIG_VERSION))
 
     private fun languagePlan(langCode: String): MigrationPlan {
         val resourcePath = "lang/$langCode.yml"
@@ -113,7 +115,34 @@ class ConfigMigrator(private val plugin: EcoBalancer) {
             .addStep(ModernizeLanguageStep(3, resourcePath))
             .addStep(MergeLanguageDefaultsStep(LEGACY_MINIMESSAGE_LANG_VERSION, 5, resourcePath))
             .addStep(MergeLanguageDefaultsStep(5, 6, resourcePath))
-            .addStep(MergeLanguageDefaultsStep(6, CURRENT_LANG_VERSION, resourcePath))
+            .addStep(MergeLanguageDefaultsStep(6, EVENT_TAX_LANG_VERSION, resourcePath))
+            .addStep(MergeLanguageDefaultsStep(EVENT_TAX_LANG_VERSION, COMMAND_GUIDE_LANG_VERSION - 1, resourcePath))
+            .addStep(CommandGuideLanguageStep(resourcePath))
+    }
+
+    /**
+     * 只把新增的默认键合进来（不重写服主已写的值）。
+     *
+     * v5 -> v6 用它合入整个 `event-tax` 子树；语言侧对应 [MergeLanguageDefaultsStep]。
+     */
+    private inner class MergeConfigDefaultsStep(
+        private val fromVersionValue: Int,
+        private val toVersionValue: Int,
+    ) : MigrationStep {
+        override fun fromVersion(): Int = fromVersionValue
+
+        override fun toVersion(): Int = toVersionValue
+
+        override fun description(): String = "Merge config keys added in v$toVersionValue."
+
+        override fun migrate(context: MigrationContext) {
+            val defaults = loadDefaultConfig()
+            if (defaults == null) {
+                context.fail("config.yml", "Could not load bundled config defaults.")
+                return
+            }
+            mergeNewKeys(context.yaml(), defaults, "")
+        }
     }
 
     private inner class LegacyConfigMigrationStep(private val fromVersionValue: Int) : MigrationStep {
@@ -161,15 +190,37 @@ class ConfigMigrator(private val plugin: EcoBalancer) {
         }
     }
 
+    /** v8 -> v9: corrects bundled help texts that named commands which do not exist, then adds the new keys. */
+    private inner class CommandGuideLanguageStep(private val resourcePath: String) : MigrationStep {
+        override fun fromVersion(): Int = COMMAND_GUIDE_LANG_VERSION - 1
+
+        override fun toVersion(): Int = COMMAND_GUIDE_LANG_VERSION
+
+        override fun description(): String = "Correct wrong command names in untouched texts and add the help guide."
+
+        override fun migrate(context: MigrationContext) {
+            val defaults = loadDefaultResource(resourcePath)
+            if (defaults == null) {
+                context.fail(resourcePath, "Could not load bundled MiniMessage defaults.")
+                return
+            }
+            val replacements = OutdatedLanguageTexts.BY_KEY.mapNotNull { (key, oldTexts) ->
+                defaults.getString(key)?.let { current -> key to oldTexts.associateWith { current } }
+            }.toMap()
+            ReplaceDefaultTextStep(fromVersion(), toVersion(), description(), replacements).migrate(context)
+            mergeNewKeys(context.yaml(), defaults, "")
+        }
+    }
+
     private inner class ModernizeLanguageStep(
         private val fromVersionValue: Int,
         private val resourcePath: String,
     ) : MigrationStep {
-        private val converter = LegacyTextToMiniMessageStep(fromVersionValue, CURRENT_LANG_VERSION)
+        private val converter = LegacyTextToMiniMessageStep(fromVersionValue, COMMAND_GUIDE_LANG_VERSION - 1)
 
         override fun fromVersion(): Int = fromVersionValue
 
-        override fun toVersion(): Int = CURRENT_LANG_VERSION
+        override fun toVersion(): Int = COMMAND_GUIDE_LANG_VERSION - 1
 
         override fun description(): String =
             "Convert existing legacy language strings first, then merge current MiniMessage defaults."
@@ -485,10 +536,19 @@ class ConfigMigrator(private val plugin: EcoBalancer) {
         /** 第一个全 MiniMessage 的语言版本；从它往后只需合新键，不再做 legacy 转换。 */
         private const val LEGACY_MINIMESSAGE_LANG_VERSION = 4
 
-        @JvmField
-        val CURRENT_CONFIG_VERSION: Int = 5
+        /** 加入事件税（`event-tax`）的配置版本。 */
+        private const val EVENT_TAX_CONFIG_VERSION = 5
+
+        /** 加入 `messages.event_tax.*` 的语言版本。 */
+        private const val EVENT_TAX_LANG_VERSION = 7
+
+        /** 帮助改由 [org.cubexmc.command.CommandGuide] 渲染，并更正写错的命令名。 */
+        private const val COMMAND_GUIDE_LANG_VERSION = 9
 
         @JvmField
-        val CURRENT_LANG_VERSION: Int = 7
+        val CURRENT_CONFIG_VERSION: Int = 6
+
+        @JvmField
+        val CURRENT_LANG_VERSION: Int = COMMAND_GUIDE_LANG_VERSION
     }
 }

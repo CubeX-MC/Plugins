@@ -26,14 +26,14 @@ class ConcentrationCommand(private val plugin: EcoBalancer) : CommandExecutor {
                         val placeholders: MutableMap<String, String> = HashMap()
                         placeholders["value"] = arg
                         sender.sendMessage(plugin.getFormattedMessage("messages.concentration.invalid_percentage", placeholders))
-                        return false
+                        return true
                     }
                     percentages.add(pct)
                 } catch (_: NumberFormatException) {
                     val placeholders: MutableMap<String, String> = HashMap()
                     placeholders["input"] = arg
                     sender.sendMessage(plugin.getFormattedMessage("messages.concentration.invalid_number", placeholders))
-                    return false
+                    return true
                 }
             }
         }

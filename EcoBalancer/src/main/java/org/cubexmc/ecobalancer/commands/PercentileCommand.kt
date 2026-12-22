@@ -9,21 +9,22 @@ import org.cubexmc.ecobalancer.utils.MessageUtils
 import org.cubexmc.ecobalancer.utils.StatisticsUtils
 import java.util.Arrays
 
-class PercentileCommand(private val plugin: EcoBalancer) : CommandExecutor {
+class PercentileCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         if (args.isEmpty()) {
-            sender.sendMessage(MessageUtils.formatMessage(plugin.langConfig, "messages.perc_usage", null, plugin.messagePrefix))
-            return false
+            help.sendUsage(sender, "perc")
+            return true
         }
 
         val balance = try {
             args[0].toDouble()
         } catch (_: NumberFormatException) {
-            sender.sendMessage(MessageUtils.formatMessage(plugin.langConfig, "messages.perc_invalid_args", null, plugin.messagePrefix))
-            return false
+            help.sendUsage(sender, "perc")
+            return true
         }
 
         val pr = AnalysisFilters.parse(Arrays.copyOfRange(args, 1, args.size))
+        if (help.rejectUnknownFilters(sender, pr.remainingArgs)) return true
         val statsWorld = plugin.config.getString("stats-world", "")
         val balances = AnalysisFilters.collectFilteredBalances(pr.criteria, statsWorld)
 

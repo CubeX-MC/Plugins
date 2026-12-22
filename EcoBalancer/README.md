@@ -42,6 +42,7 @@ EcoBalancer 是一个智能的 Minecraft 经济插件，通过对不活跃玩家
 
 - 自动化且可配置的税收设置
 - 税收收入存入公共账户
+- 可配置的**事件税**（默认关闭）：例如 `keepInventory` 生效时的死亡税
 - 财富分配直方图
 - 玩家余额的基本统计数据（如平均值和标准差）
 
@@ -66,7 +67,7 @@ EcoBalancer 目前正在测试中。我们建议在部署前进行严格评估�
 所有命令需要使用 `/ecobal` 前缀（或别名 `/eb`）：
 
 ### 基础命令
-- `/ecobal help`：显示帮助信息
+- `/ecobal help [命令]`：只列出你能用的命令；写命令名则只看那一条。`tax help`、`tax policy help` 查看税收子命令
 - `/ecobal reload`：重新加载配置和语言文件，并重新安排任务；失败时提示出错阶段，详情见服务端日志
 - `/ecobal checkall [filters...]`：根据配置与过滤参数更新玩家余额
 - `/ecobal checkplayer <player>`：根据配置设置更新指定离线玩家的余额
@@ -74,6 +75,8 @@ EcoBalancer 目前正在测试中。我们建议在部署前进行严格评估�
 - GUI 文案可在 `lang/en_US.yml` 或 `lang/zh_CN.yml` 的 `messages.gui` 中调整
 - `/ecobal migrate <check|run|backup>`：检查/执行迁移并创建备份
 - `/ecobal tax ...`：管理税收配置与策略执行
+- `/ecobal tax filter [filters...|clear]`：查看、设置或清空默认征税过滤器，直接写入 `config.yml`
+- `/ecobal tax save`：保存所有改过的策略
 - `/ecobal tax status`：查看当前征税任务进度
 - `/ecobal tax fund`：查看税款账本余额、累计征收和最近一次征税
 - `/ecobal tax stats [player]`：查看玩家最近缴税与累计缴税
@@ -111,6 +114,8 @@ EcoBalancer 目前正在测试中。我们建议在部署前进行严格评估�
 - `ecobalancer.exempt.operation.<operation>`：对指定执行类型免税，例如 `checkall`、`checkplayer`、`policy`
 
 ### 过滤参数（适用于 gini / concentration / health / stats / interval / perc / checkall 等分析类命令）
+
+写错的过滤条件（如 `d30`、`d:0`）会被拒绝，命令不执行；`config.yml` 里的 `tax-filters` 写错时跳过本次征税并在日志说明。
 
 采用 WorldEdit 风格的 `key:value` 参数，可以与位置参数混用、顺序不限；同一维度多条件取交集（更严格者生效）。示例：
 
@@ -205,6 +210,69 @@ EcoBalancer 会把实际扣除的税款写入独立账本，用于 `/eb tax fund
 - `%ecobal_gini%`
 - `%ecobal_top1_concentration%`
 
+## 事件税（`event-tax`）
+
+除定时/手动征税外，还可以把税挂在**游戏事件**上。本版实现 `player_death`（玩家死亡），
+条件可要求 **keepInventory 生效**，也就是"保背包死亡税"。所有条目都在 `config.yml` 的
+`event-tax.entries` 下配置或删除，**不需要为每一种税写监听器**；默认总开关关闭、示例条目
+关闭，升级不会突然向玩家收税。
+
+```yaml
+event-tax:
+  enabled: true # 总开关；false 时不注册事件监听器
+  dedupe-window-ticks: 40 # 同一(条目,玩家)重复事件去重窗口（40 tick ≈ 2 秒）
+  notify-player: true # 默认是否私聊通知被征税玩家
+  entries:
+    death-keep-inventory:
+      enabled: true
+      source: player_death # 目前唯一支持的事件源
+      conditions:
+        keep-inventory: true # any | true | false
+        pvp-only: false
+        worlds: []
+        ignored-worlds: []
+        permission: ''
+        exempt-permission: ''
+        min-balance: 0.0
+        max-balance: 0.0
+      amount:
+        type: flat # flat | percent | policy
+        flat: 50.0
+        percent: 0.0
+        policy: '' # type: policy 时填 policies/<name>.yml 的名字
+        min: 0.0
+        max: 0.0
+      destination: treasury # destroy | system | treasury
+      system-account: '' # destination: system 时必填（Vault 账户名）
+      debt-mode: inherit # inherit | skip | drain | allow-negative
+      notify-player: true
+```
+
+已实现的行为：
+
+- **条件**：`keep-inventory`（`any`/`true`/`false`）、`pvp-only`、世界黑白名单、必须拥有的
+  权限、条目免税权限、余额上下限。未知或非法的条目配置会被**拒绝**（不监听、不收税）并在
+  控制台写明原因；不会猜一个税率去收钱。
+- **税额**：`flat` 定额、`percent` 按余额比例（`0.05` = 5%）、`policy` 复用 `policies/`
+  的 bracket / max-deduction / min-balance-protection 系统；`min`/`max` 对最终税额做上下限。
+- **去向**：`destroy` 扣款后销毁；`treasury` 进入现有 `tax-account-name` 账户；
+  `system` 进入条目自己的 `system-account` 专用账户。账户名规则与 `tax-account-name` 相同。
+- **线程**：事件分发线程只捕获事实；余额/Vault 访问在玩家所属线程执行（Paper 主线程原地执行，
+  Folia 走实体 region 线程），账本写入异步。
+- **账本**：每笔成功征收都会写进 `tax_ledger` 与 `records`（`operation_type=event`、
+  `policy_name=条目 ID`），因此 `/eb tax fund`、`/eb tax stats` 与 PlaceholderAPI 占位符
+  都会包含事件税。
+- **互斥**：与 `/eb checkall` 等运行共用同一把运行锁；批量运行进行中的死亡税会跳过
+  （日志有记录），避免同一玩家被并发扣两次。
+- **重复/取消**：同一（条目, 玩家）在 `dedupe-window-ticks` 内只处理一次；不可取消的
+  `player_death` 没有取消分支，框架已为未来可取消事件源保留该语义。
+- **失败**：经济插件拒付或抛异常 = 不扣款、不写账本、控制台 WARNING；扣到了但没能入账 =
+  玩家算已缴、账本照记并留 WARNING 供核账。
+- `/eb reload` 会按新配置撤销/重装事件监听器；关闭总开关即完全停止监听。
+
+配置版本 6 / 语言版本 8：启动时自动迁移并合并新增的 `event-tax` 键与
+`messages.event_tax.*` 语言键，不覆盖服主已写的值（也可用 `/eb migrate run` 手动执行）。
+
 ## 迁移命令
 
 - `/eb migrate check`：检查 config/lang 版本状态
@@ -243,10 +311,17 @@ Windows 必须用 PowerShell 跑 `.\gradlew.bat`（仓库路径含空格）。
 税收记录、经济快照、税款账本保存在插件数据目录的 SQLite 数据库 `records.db`。
 执行中的税务操作有运行互斥，同一时刻不会有两个 checkall 并行。
 
+启用 `file-logging` 时，文件日志只保留一个写入器。启动、重新启用文件日志及停服时归档
+`logs/latest.log`；同一分钟内的归档使用不同文件名，压缩失败时保留未压缩文件以便恢复。
+`/eb reload` 关闭文件日志会释放写入器，再开启时重新创建。
+
 ## 已知边界
 
 - 依赖 Vault 与一个经济 provider；没有 provider 时税收功能不可用。
 - 税收只作用于 Vault 可见的余额，不处理其他插件的私有货币。
+- 事件税目前只有 `player_death` 一个事件源；事件税默认关闭，静默升级不会改变玩家余额。
+- Folia 上事件处理会调度到玩家所属 region 线程，但 Vault 经济提供方自身的 region 安全性
+  不在本插件控制范围内（实服验证项见 `docs/event-tax-evidence.md`）。
 
 ## 相关文档
 

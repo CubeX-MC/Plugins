@@ -437,7 +437,7 @@ class GuiManager(private val plugin: EcoBalancer) : Listener {
         if (value.isNullOrEmpty()) {
             return value ?: ""
         }
-        return value.substring(0, 1).uppercase(Locale.getDefault()) + value.substring(1).lowercase(Locale.getDefault())
+        return value.substring(0, 1).uppercase(Locale.ROOT) + value.substring(1).lowercase(Locale.ROOT)
     }
 
     private fun formatDaysOfWeek(days: List<Int>?): String {
@@ -764,7 +764,7 @@ class GuiManager(private val plugin: EcoBalancer) : Listener {
                 plugin.executePolicy(player, policyName)
             }
             Material.COMPASS -> {
-                val currentType = (policy.scheduleType ?: "").lowercase(Locale.getDefault())
+                val currentType = (policy.scheduleType ?: "").lowercase(Locale.ROOT)
                 policy.scheduleType = if (currentType == "daily") "weekly" else if (currentType == "weekly") "monthly" else "daily"
                 plugin.policyManager.savePolicy(currentPolicyName)
                 openPolicyDetails(player, policyName)

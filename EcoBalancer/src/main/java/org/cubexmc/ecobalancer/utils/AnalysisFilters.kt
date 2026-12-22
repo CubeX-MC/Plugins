@@ -33,38 +33,26 @@ object AnalysisFilters {
                 }
                 val key = arg.substring(0, idx).lowercase(Locale.ROOT)
                 val value = arg.substring(idx + 1)
-                try {
-                    when (key) {
-                        "d" -> {
-                            val n = value.toInt()
-                            if (n > 0) criteria.activeWithinDays = n
-                        }
-                        "p" -> {
-                            val n = value.toInt()
-                            if (n >= 0) criteria.minPlaytimeHours = n
-                        }
-                        "l" -> criteria.minBalance = value.toDouble()
-                        "u" -> criteria.maxBalance = value.toDouble()
-                        "lr" -> {
-                            var p = value.toDouble()
-                            if (p < 0) p = 0.0
-                            if (p > 100) p = 100.0
-                            criteria.minPercentile = p
-                        }
-                        "ur" -> {
-                            var p = value.toDouble()
-                            if (p < 0) p = 0.0
-                            if (p > 100) p = 100.0
-                            criteria.maxPercentile = p
-                        }
-                        else -> rest.add(arg)
-                    }
-                } catch (_: NumberFormatException) {
-                    rest.add(arg)
-                }
+                if (!apply(criteria, key, value)) rest.add(arg)
             }
         }
         return ParseResult(criteria, rest)
+    }
+
+    /** @return false when [value] cannot filter anything, so that callers can refuse it. */
+    private fun apply(criteria: FilterCriteria, key: String, value: String): Boolean {
+        val whole = value.toIntOrNull()
+        val number = value.toDoubleOrNull()?.takeIf { it.isFinite() }
+        when (key) {
+            "d" -> criteria.activeWithinDays = whole?.takeIf { it > 0 } ?: return false
+            "p" -> criteria.minPlaytimeHours = whole?.takeIf { it >= 0 } ?: return false
+            "l" -> criteria.minBalance = number ?: return false
+            "u" -> criteria.maxBalance = number ?: return false
+            "lr" -> criteria.minPercentile = number?.coerceIn(0.0, 100.0) ?: return false
+            "ur" -> criteria.maxPercentile = number?.coerceIn(0.0, 100.0) ?: return false
+            else -> return false
+        }
+        return true
     }
 
     @JvmStatic

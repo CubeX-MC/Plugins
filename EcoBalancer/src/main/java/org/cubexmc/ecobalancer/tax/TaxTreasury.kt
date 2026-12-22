@@ -51,21 +51,56 @@ class TaxTreasury(private val economy: VaultEconomy) {
     fun format(amount: Double): String = economy.format(BigDecimal.valueOf(amount))
 
     /**
+     * 一次收税的入账路由。
+     *
+     * 定时税只有 [Configured] 一条路(现有 `tax-account` 语义);事件税按条目配置选择:
+     * 销毁 / 专用系统账户 / 国库。三条路都从这里走,保证"扣款 → 入账 → 记账"只有一份实现。
+     */
+    sealed interface Routing {
+        /** 现有全局路由:按 `tax-account` / `tax-account-name` 入账。 */
+        data object Configured : Routing
+
+        /** 只扣款、不入账:货币销毁。 */
+        data object Destroy : Routing
+
+        /** 扣款后转进 reload 时解析好的专用账户(事件税的 `destination: system`)。 */
+        class Dedicated(val economy: VaultEconomy) : Routing
+    }
+
+    /**
      * 从 [player] 扣走 [amount] 并转进税金账户。
      *
      * @return [Outcome.collected] = 玩家那一侧扣到没有；[Outcome.banked] = 税金账户收到没有
      */
-    fun collect(player: OfflinePlayer, amount: Double): Outcome {
+    fun collect(player: OfflinePlayer, amount: Double): Outcome = collect(player, amount, Routing.Configured)
+
+    /**
+     * 从 [player] 扣走 [amount],按 [routing] 决定去处。
+     *
+     * 三条路由共用的失败语义:扣款失败 = 没收到这笔税(`collected = false`),
+     * 调用方必须把金额记 0、不写账本;扣到但入账失败 = 玩家已缴,`banked = false`
+     * 只用来留一条人工核账日志。[Routing.Destroy] 没有可失败的入账侧,因此 `banked = true`。
+     */
+    fun collect(player: OfflinePlayer, amount: Double, routing: Routing): Outcome {
         if (amount <= 0.0) {
             return Outcome(collected = false, banked = false, reason = "nothing to collect")
         }
-        val result = economy.charge(player, BigDecimal.valueOf(amount))
+        val result = when (routing) {
+            Routing.Configured -> economy.charge(player, BigDecimal.valueOf(amount))
+            Routing.Destroy -> economy.withdraw(player, BigDecimal.valueOf(amount))
+            is Routing.Dedicated -> routing.economy.charge(player, BigDecimal.valueOf(amount))
+        }
         if (!result.success()) {
             return Outcome(collected = false, banked = false, reason = result.reason())
         }
         // 扣款成功、入账失败：钱确实从玩家身上走了,所以账本照记 —— 玩家付过了。
         // 少掉的是税金账户那一侧,模块已经记了 WARNING 留痕,服主据此对账。
-        return Outcome(collected = true, banked = !result.depositFailed(), reason = result.reason())
+        // 销毁路由没有入账侧,也就不存在"入账失败",等于按设计完成。
+        val banked = when (routing) {
+            Routing.Destroy -> true
+            else -> !result.depositFailed()
+        }
+        return Outcome(collected = true, banked = banked, reason = result.reason())
     }
 
     /**

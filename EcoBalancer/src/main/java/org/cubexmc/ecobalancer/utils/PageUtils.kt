@@ -27,6 +27,7 @@ object PageUtils {
         totalPages: Int,
         commandFormat: String,
         prefix: String,
+        messagePath: String,
     ): TextComponent {
         val placeholders: MutableMap<String, String> = HashMap()
         placeholders["page"] = currentPage.toString()
@@ -54,7 +55,7 @@ object PageUtils {
 
         return MessageUtils.formatComponent(
             langConfig,
-            "messages.page_navigation",
+            messagePath,
             placeholders,
             arrayOf("prev", "next"),
             arrayOf(prevPage, nextPage),
@@ -101,7 +102,7 @@ object PageUtils {
         }
 
         if (navigationMessagePath != null) {
-            val navigationComponent = createPageNavigation(langConfig, currentPage, totalPages, commandFormat, prefix)
+            val navigationComponent = createPageNavigation(langConfig, currentPage, totalPages, commandFormat, prefix, navigationMessagePath)
             sender.spigot().sendMessage(navigationComponent)
         }
 

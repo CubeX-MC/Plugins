@@ -9,6 +9,7 @@ import org.cubexmc.ecobalancer.EcoBalancer
 import org.cubexmc.ecobalancer.policies.TaxPolicy
 import org.cubexmc.ecobalancer.tax.TaxLedgerService
 import org.cubexmc.ecobalancer.tax.TaxRunState
+import org.cubexmc.ecobalancer.utils.AnalysisFilters
 import org.cubexmc.ecobalancer.utils.EconomicMetrics
 import org.cubexmc.ecobalancer.utils.SchedulerUtils
 import java.text.SimpleDateFormat
@@ -19,8 +20,9 @@ import java.util.Locale
 /**
  * Command handler for /eb tax - allows configuration of the ACTIVE policy.
  */
-class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
-    private var hasUnsavedChanges = false
+class TaxCommand(private val plugin: EcoBalancer, private val help: EcoCommandHelp) : CommandExecutor {
+    /** Names of the policies edited since they were last written to disk. */
+    private val unsavedPolicies = LinkedHashSet<String>()
 
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<String>): Boolean {
         if (!sender.hasPermission("ecobalancer.command.tax")) {
@@ -29,14 +31,18 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
         }
 
         if (args.isEmpty()) {
-            sendUsage(sender)
+            help.sendTaxHelp(sender)
             return true
         }
 
-        val subCommand = args[0].lowercase(Locale.getDefault())
+        val subCommand = args[0].lowercase(Locale.ROOT)
         val subArgs = args.copyOfRange(1, args.size)
 
         return when (subCommand) {
+            "help" -> {
+                help.sendTaxHelp(sender, subArgs.toList())
+                true
+            }
             "policy" -> handlePolicy(sender, subArgs)
             "show" -> {
                 showCurrentConfig(sender)
@@ -59,28 +65,25 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             "save" -> handleSave(sender)
             "reload" -> {
                 plugin.policyManager.loadPolicies()
+                unsavedPolicies.clear()
                 sender.sendMessage(plugin.getFormattedMessage("messages.tax.reload_policies", null))
                 true
             }
             else -> {
-                sendUsage(sender)
+                help.sendUnknownTax(sender, args.toList())
                 true
             }
         }
     }
 
-    private fun sendUsage(sender: CommandSender) {
-        sender.sendMessage(plugin.getFormattedMessage("messages.tax.usage", null))
-        sender.sendMessage(plugin.getFormattedMessage("messages.tax.policy_usage", null))
-    }
-
     private fun handlePolicy(sender: CommandSender, args: Array<String>): Boolean {
         if (args.isEmpty()) {
-            sender.sendMessage(plugin.getFormattedMessage("messages.tax.policy_usage", null))
+            help.sendPolicyHelp(sender)
             return true
         }
 
-        when (val action = args[0].lowercase(Locale.getDefault())) {
+        when (val action = args[0].lowercase(Locale.ROOT)) {
+            "help" -> help.sendPolicyHelp(sender, args.drop(1))
             "list" -> {
                 sender.sendMessage(plugin.getFormattedMessage("messages.tax.policy_list_header", null))
                 val active = plugin.policyManager.getActivePolicy()
@@ -127,7 +130,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
                 val name = args[1]
                 val policy = plugin.policyManager.getPolicy(name)
                 if (policy != null) {
-                    val property = args[2].lowercase(Locale.getDefault())
+                    val property = args[2].lowercase(Locale.ROOT)
                     val editArgs = args.copyOfRange(3, args.size)
                     handlePolicyEdit(sender, policy, property, editArgs)
                 } else {
@@ -200,9 +203,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
                     sender.sendMessage(plugin.getFormattedMessage("messages.tax.policy_rename_failed", null))
                 }
             }
-            else -> {
-                sender.sendMessage(plugin.getFormattedMessage("messages.tax.unknown_action", null))
-            }
+            else -> help.sendUnknownPolicy(sender, args.toList())
         }
         return true
     }
@@ -219,7 +220,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             "mode" -> handleMode(sender, policy, args)
             "debt" -> handleDebt(sender, policy, args)
             else -> {
-                sender.sendMessage(plugin.getFormattedMessage("messages.tax.unknown_action", null))
+                help.sendPolicyUsage(sender, "edit")
                 true
             }
         }
@@ -297,8 +298,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             }
         }
 
-        val activePolicy = plugin.policyManager.getActivePolicy()
-        if (hasUnsavedChanges && activePolicy != null && activePolicy.name == policy.name) {
+        if (policy.name in unsavedPolicies) {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.unsaved_changes", mapOf("policy" to (policy.name ?: ""))))
         }
     }
@@ -332,14 +332,14 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             return true
         }
 
-        val type = args[0].lowercase(Locale.getDefault())
+        val type = args[0].lowercase(Locale.ROOT)
         if (type != "daily" && type != "weekly" && type != "monthly") {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_invalid_schedule_type", null))
             return true
         }
 
         policy.scheduleType = type
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_schedule", mapOf("type" to type)))
         return true
     }
@@ -367,7 +367,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
 
         val normalizedTime = String.format("%02d:%02d", hour, minute)
         policy.checkTime = normalizedTime
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_time", mapOf("time" to normalizedTime)))
         return true
     }
@@ -395,7 +395,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
         }
         Collections.sort(days)
         policy.scheduleDaysOfWeek = days
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_days", mapOf("days" to formatDaysOfWeek(days))))
         return true
     }
@@ -423,7 +423,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
         }
         Collections.sort(dates)
         policy.scheduleDatesOfMonth = dates
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_dates", mapOf("dates" to dates.joinToString(", "))))
         return true
     }
@@ -441,7 +441,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
                 return true
             }
             policy.inactiveDaysToDeduct = days
-            hasUnsavedChanges = true
+            markUnsaved(policy)
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_inactive_deduct", mapOf("days" to days.toString())))
         } catch (exception: NumberFormatException) {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_invalid_number", null))
@@ -462,7 +462,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
                 return true
             }
             policy.inactiveDaysToClear = days
-            hasUnsavedChanges = true
+            markUnsaved(policy)
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_inactive_clear", mapOf("days" to days.toString())))
         } catch (exception: NumberFormatException) {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_invalid_number", null))
@@ -475,7 +475,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.bracket_usage", null))
             return true
         }
-        val action = args[0].lowercase(Locale.getDefault())
+        val action = args[0].lowercase(Locale.ROOT)
         val actionArgs = args.copyOfRange(1, args.size)
         return when (action) {
             "add" -> handleBracketAdd(sender, policy, actionArgs)
@@ -512,7 +512,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             brackets.add(newBracket)
             policy.taxBrackets = brackets
 
-            hasUnsavedChanges = true
+            markUnsaved(policy)
             val ph = hashMapOf(
                 "threshold" to formatThreshold(threshold),
                 "rate" to String.format("%.2f%%", rate * 100),
@@ -525,7 +525,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
     }
 
     private fun parseThreshold(inputValue: String): Int {
-        var input = inputValue.uppercase(Locale.getDefault()).trim()
+        var input = inputValue.uppercase(Locale.ROOT).trim()
         var multiplier = 1.0
         if (input.endsWith("K")) {
             multiplier = 1_000.0
@@ -555,7 +555,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
                 return true
             }
             policy.taxBrackets = brackets
-            hasUnsavedChanges = true
+            markUnsaved(policy)
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.bracket_removed", mapOf("threshold" to formatThreshold(threshold))))
         } catch (exception: NumberFormatException) {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_invalid_threshold_format", null))
@@ -573,7 +573,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
     private fun handleBracketClear(sender: CommandSender, policy: TaxPolicy?): Boolean {
         if (policy == null) return true
         policy.taxBrackets = ArrayList()
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.brackets_cleared", null))
         return true
     }
@@ -584,13 +584,13 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.mode_usage", null))
             return true
         }
-        val mode = args[0].lowercase(Locale.getDefault())
+        val mode = args[0].lowercase(Locale.ROOT)
         if (mode != "absolute" && mode != "percentile") {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_invalid_mode", null))
             return true
         }
         policy.isPercentileThresholds = mode == "percentile"
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_mode", mapOf("mode" to mode)))
         return true
     }
@@ -607,7 +607,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             return true
         }
         policy.debtMode = mode
-        hasUnsavedChanges = true
+        markUnsaved(policy)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_debt_mode", mapOf("mode" to mode)))
         return true
     }
@@ -690,9 +690,18 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
     }
 
     private fun handleFilter(sender: CommandSender, args: Array<String>): Boolean {
-        val filter = args.joinToString(" ")
+        if (args.isEmpty()) {
+            val current = plugin.config.getString("tax-filters").orEmpty().ifBlank { "-" }
+            sender.sendMessage(plugin.getFormattedMessage("messages.tax.filter_line", mapOf("filter" to current)))
+            help.sendTaxUsage(sender, "filter")
+            return true
+        }
+        val clearing = args.size == 1 && args[0].equals("clear", ignoreCase = true)
+        if (!clearing && help.rejectUnknownFilters(sender, AnalysisFilters.parse(args).remainingArgs)) return true
+        val filter = if (clearing) "" else args.joinToString(" ")
         plugin.config.set("tax-filters", filter)
-        val ph = hashMapOf("filter" to if (filter.isEmpty()) "(cleared)" else filter)
+        plugin.saveConfig()
+        val ph = hashMapOf("filter" to if (filter.isEmpty()) "-" else filter)
         sender.sendMessage(plugin.getFormattedMessage("messages.tax.set_filter", ph))
         return true
     }
@@ -702,7 +711,7 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.account_usage", null))
             return true
         }
-        when (val action = args[0].lowercase(Locale.getDefault())) {
+        when (val action = args[0].lowercase(Locale.ROOT)) {
             "enable" -> {
                 plugin.isTaxAccountEnabled = true
                 sender.sendMessage(plugin.getFormattedMessage("messages.tax.account_enabled", null))
@@ -712,40 +721,51 @@ class TaxCommand(private val plugin: EcoBalancer) : CommandExecutor {
                 sender.sendMessage(plugin.getFormattedMessage("messages.tax.account_disabled", null))
             }
             "name" -> {
-                if (args.size < 2) return true
+                if (args.size < 2) {
+                    help.sendTaxUsage(sender, "account")
+                    return true
+                }
                 val name = args[1]
                 plugin.taxAccountName = name
                 sender.sendMessage(plugin.getFormattedMessage("messages.tax.account_name_set", mapOf("name" to name)))
             }
             else -> {
                 sender.sendMessage(plugin.getFormattedMessage("messages.tax.account_usage", null))
+                return true
             }
         }
         plugin.saveCurrentConfiguration()
         return true
     }
 
+    private fun markUnsaved(policy: TaxPolicy) {
+        policy.name?.let(unsavedPolicies::add)
+    }
+
+    /** Writes every edited policy, not just the active one: `policy edit` can change any of them. */
     private fun handleSave(sender: CommandSender): Boolean {
-        if (!hasUnsavedChanges) {
+        // A policy deleted or renamed meanwhile has nothing left to save.
+        val names = unsavedPolicies.filter { plugin.policyManager.getPolicy(it) != null }
+        unsavedPolicies.clear()
+        if (names.isEmpty()) {
             sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_no_changes", null))
             return true
         }
-
-        try {
-            val policy = plugin.policyManager.getActivePolicy()
-            if (policy != null) {
-                plugin.policyManager.savePolicy(policy.name ?: return true)
-                hasUnsavedChanges = false
-                sender.sendMessage(plugin.getFormattedMessage("messages.tax.saved", null))
-            }
-        } catch (exception: Exception) {
-            sender.sendMessage(
-                plugin.getFormattedMessage(
-                    "messages.tax.error_save_failed",
-                    mapOf("error" to (exception.message ?: "unknown")),
-                ),
-            )
+        val failed = names.filterNot { plugin.policyManager.savePolicy(it) }
+        unsavedPolicies.addAll(failed)
+        val saved = names - failed.toSet()
+        if (saved.isNotEmpty()) {
+            sender.sendMessage(plugin.getFormattedMessage("messages.tax.saved", mapOf("policies" to saved.joinToString(", "))))
+        }
+        if (failed.isNotEmpty()) {
+            sender.sendMessage(plugin.getFormattedMessage("messages.tax.error_save_failed", mapOf("error" to failed.joinToString(", "))))
         }
         return true
+    }
+
+    companion object {
+        /** What `/ecobal tax policy edit <policy>` accepts next. */
+        internal val POLICY_PROPERTIES =
+            listOf("schedule", "time", "days", "dates", "inactive", "clear", "bracket", "mode", "debt")
     }
 }

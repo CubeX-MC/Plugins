@@ -21,14 +21,14 @@ class TaxReportCommand(private val plugin: EcoBalancer) : CommandExecutor {
                     val placeholders: MutableMap<String, String> = HashMap()
                     placeholders["id"] = args[0]
                     sender.sendMessage(plugin.getFormattedMessage("messages.report.invalid_id", placeholders))
-                    return false
+                    return true
                 }
                 parsed
             } catch (_: NumberFormatException) {
                 val placeholders: MutableMap<String, String> = HashMap()
                 placeholders["input"] = args[0]
                 sender.sendMessage(plugin.getFormattedMessage("messages.report.invalid_number", placeholders))
-                return false
+                return true
             }
         }
 

@@ -54,17 +54,17 @@ class EcoBalancerMigrationTest {
 
         // Assert
         YamlConfiguration config = YamlConfiguration.loadConfiguration(tempDir.resolve("config.yml").toFile());
-        assertEquals(5, config.getInt("config-version"));
+        assertEquals(6, config.getInt("config-version"));
         assertEquals("broadcast &e%player% &cdoes not have enough money to pay taxes.",
                 config.getStringList("debt-commands").get(0));
 
         YamlConfiguration lang = YamlConfiguration.loadConfiguration(langDir.resolve("en_US.yml").toFile());
-        assertEquals(7, lang.getInt("lang-version"));
+        assertEquals(9, lang.getInt("lang-version"));
         assertEquals("<gray>[<gold>EcoBalancer<gray>]<reset>", lang.getString("prefix"));
         assertEquals("<prefix> <green>Reloaded", lang.getString("messages.reload_success"));
         assertEquals("<gold>Header<reset>", lang.getString("messages.stats_hist_header"));
-        assertEquals("<white>/ecobal help <gold>- Help", lang.getString("messages.commands.help"));
-        assertFalse(lang.getString("messages.commands.help", "").contains("\\<white>"),
+        assertEquals("<white>/ecobal reload <gold>- Reload config and language files", lang.getString("messages.commands.reload"));
+        assertFalse(lang.getString("messages.commands.reload", "").contains("\\<white>"),
                 "MiniMessage defaults must be merged after conversion, not converted again.");
         assertTrue(Files.exists(tempDir.resolve("backups").resolve("migrations")));
 
@@ -98,7 +98,7 @@ class EcoBalancerMigrationTest {
 
         // Assert
         YamlConfiguration lang = YamlConfiguration.loadConfiguration(langDir.resolve("en_US.yml").toFile());
-        assertEquals(7, lang.getInt("lang-version"));
+        assertEquals(9, lang.getInt("lang-version"));
         assertNotNull(lang.getString("messages.tax.economy_failed"),
                 "a key added in v5 must reach servers that were already on v4");
         assertEquals("<gray>[<gold>Taxes & Fees<gray>]<reset>", lang.getString("prefix"),
@@ -122,7 +122,7 @@ class EcoBalancerMigrationTest {
         assertTrue(migrator.migrateLanguageFile("en_US"));
 
         YamlConfiguration lang = YamlConfiguration.loadConfiguration(langDir.resolve("en_US.yml").toFile());
-        assertEquals(7, lang.getInt("lang-version"));
+        assertEquals(9, lang.getInt("lang-version"));
         assertNotNull(lang.getString("messages.reload_failed"));
         assertEquals("<prefix> <green>Custom reload text", lang.getString("messages.reload_success"));
         assertEquals("<gray>[<gold>Taxes & Fees<gray>]<reset>", lang.getString("prefix"));
@@ -144,7 +144,7 @@ class EcoBalancerMigrationTest {
         assertTrue(migrator.migrateLanguageFile("zh_CN"));
 
         YamlConfiguration lang = YamlConfiguration.loadConfiguration(langDir.resolve("zh_CN.yml").toFile());
-        assertEquals(7, lang.getInt("lang-version"));
+        assertEquals(9, lang.getInt("lang-version"));
         assertEquals("<gold>我的经济菜单", lang.getString("messages.gui.main_menu_title"));
         assertEquals("<aqua><bold>经济仪表盘", lang.getString("messages.gui.dash_header_name"));
         assertEquals("上一页", lang.getString("messages.gui.btn_prev_page").replace("<green>", ""));
@@ -180,7 +180,7 @@ class EcoBalancerMigrationTest {
 
         // Assert
         YamlConfiguration config = YamlConfiguration.loadConfiguration(tempDir.resolve("config.yml").toFile());
-        assertEquals(5, config.getInt("config-version"));
+        assertEquals(6, config.getInt("config-version"));
         assertEquals("12:30", config.getString("check-time"));
 
         Path policyFile = tempDir.resolve("policies").resolve("default.yml");
@@ -210,6 +210,86 @@ class EcoBalancerMigrationTest {
 
         // Assert
         assertEquals(ChatColor.translateAlternateColorCodes('&', legacy), rendered);
+    }
+
+    @Test
+    void versionFiveConfigGainsEventTaxDefaultsWithoutTouchingOperatorValues() throws Exception {
+        // Arrange: a v5 config that already carries an operator-authored event-tax entry.
+        EcoBalancer plugin = mockPlugin();
+        Files.writeString(tempDir.resolve("config.yml"), """
+                config-version: 5
+                language: en_US
+                tax-account-name: 'vault_fund'
+                debt-mode: 'drain'
+                event-tax:
+                  enabled: true
+                  entries:
+                    operator-entry:
+                      source: player_death
+                      amount:
+                        type: flat
+                        flat: 123.0
+                """, StandardCharsets.UTF_8);
+
+        // Act
+        assertTrue(new ConfigMigrator(plugin).migrateConfig());
+
+        // Assert: version bump merges the bundled defaults; operator values are untouched.
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(tempDir.resolve("config.yml").toFile());
+        assertEquals(6, config.getInt("config-version"));
+        assertEquals("vault_fund", config.getString("tax-account-name"));
+        assertEquals("drain", config.getString("debt-mode"));
+        assertTrue(config.getBoolean("event-tax.enabled"));
+        assertEquals(123.0, config.getDouble("event-tax.entries.operator-entry.amount.flat"), 0.001);
+        assertNotNull(config.getString("event-tax.entries.death-keep-inventory.source"),
+                "the bundled death-keep-inventory example must reach existing v5 servers");
+        assertEquals(50.0, config.getDouble("event-tax.entries.death-keep-inventory.amount.flat"), 0.001);
+    }
+
+    @Test
+    void versionSevenLanguageGainsEventTaxKeysWithoutChangingOperatorText() throws Exception {
+        EcoBalancer plugin = mockPlugin();
+        Path langDir = Files.createDirectories(tempDir.resolve("lang"));
+        Files.writeString(langDir.resolve("en_US.yml"), """
+                lang-version: 7
+                prefix: '<gray>[<gold>Custom<gray>]<reset>'
+                messages:
+                  reload_success: '<prefix> <green>Custom reload text'
+                """, StandardCharsets.UTF_8);
+
+        ConfigMigrator migrator = new ConfigMigrator(plugin);
+        assertTrue(migrator.migrateLanguageFile("en_US"));
+
+        YamlConfiguration lang = YamlConfiguration.loadConfiguration(langDir.resolve("en_US.yml").toFile());
+        assertEquals(9, lang.getInt("lang-version"));
+        assertNotNull(lang.getString("messages.event_tax.charged"));
+        assertEquals("<prefix> <green>Custom reload text", lang.getString("messages.reload_success"));
+        assertEquals("<gray>[<gold>Custom<gray>]<reset>", lang.getString("prefix"));
+        assertFalse(migrator.migrateLanguageFile("en_US"));
+    }
+
+    @Test
+    void versionEightLanguageCorrectsWrongCommandNamesButKeepsOperatorWording() throws Exception {
+        EcoBalancer plugin = mockPlugin();
+        Path langDir = Files.createDirectories(tempDir.resolve("lang"));
+        Files.writeString(langDir.resolve("zh_CN.yml"), """
+                lang-version: 8
+                messages:
+                  interval_footer: '<gray><italic>使用 /interval \\<page> 查看更多。'
+                  all_players_processed: '<green>本月税收完成'
+                  commands:
+                    gini: '<white>/ecobal gini [days] <gold>- 计算基尼系数'
+                """, StandardCharsets.UTF_8);
+
+        assertTrue(new ConfigMigrator(plugin).migrateLanguageFile("zh_CN"));
+
+        YamlConfiguration lang = YamlConfiguration.loadConfiguration(langDir.resolve("zh_CN.yml").toFile());
+        assertEquals(9, lang.getInt("lang-version"));
+        assertTrue(lang.getString("messages.interval_footer", "").contains("/ecobal interval"));
+        assertTrue(lang.getString("messages.commands.gini", "").contains("[过滤条件...]"));
+        assertEquals("<green>本月税收完成", lang.getString("messages.all_players_processed"));
+        assertNotNull(lang.getString("messages.did_you_mean"));
+        assertNotNull(lang.getString("messages.tax.policy_commands.edit"));
     }
 
     private EcoBalancer mockPlugin() throws Exception {

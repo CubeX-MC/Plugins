@@ -1,4 +1,4 @@
-lang-version: 7
+lang-version: 9
 prefix: '<gray>[<gold>EcoBalancer<gray>]<reset>'
 messages:
   # reload
@@ -6,26 +6,26 @@ messages:
   reload_failed: '<prefix> <red>重载在 <stage> 阶段失败，请查看服务端日志。'
   # help
   commands:
-    help: '<white>/ecobal help <gold>- 帮助'
-    checkall: '<white>/ecobal checkall <gold>- 检查并清洗全部玩家余额'
-    checkplayer: '<white>/ecobal checkplayer \<player> <gold>- 检查并清洗单个玩家余额'
-    gini: '<white>/ecobal gini [days] <gold>- 计算基尼系数'
-    concentration: '<white>/ecobal concentration [%...] <gold>- 财富集中度分析'
-    report: '<white>/ecobal report [operation_id] <gold>- 税收报告'
-    checkrecords: '<white>/ecobal checkrecords [page] <gold>- 查看税收操作记录'
-    checkrecord: '<white>/ecobal checkrecord \<operation_id> [alphabet|deduction] [page] <gold>- 查看玩家余额变动记录'
-    restore: '<white>/ecobal restore \<operation_id> <gold>- 恢复操作'
-    stats: '<white>/ecobal stats \<number of bars> [low] [up] <gold>- 显示描述性统计'
-    interval: '<white>/ecobal interval [alphabet|balance] [low] [up] [page] <gold>- 显示指定区间的玩家'
-    perc: '<white>/ecobal perc \<balance> [low] [up] <gold>- 显示玩家余额百分位'
-    health: '<white>/ecobal health <gold>- 经济健康报告'
-    impact: '<white>/ecobal impact [operation_id] <gold>- 税收影响分析'
-    trends: '<white>/ecobal trends [days] <gold>- 经济趋势报告'
-    tax: '<white>/ecobal tax <gold>- 管理税收配置'
-    policy: '<white>/ecobal tax policy \<list|create|set|execute> <gold>- 通过 tax 命令管理策略'
-    migrate: '<white>/ecobal migrate <gold>- 管理配置迁移'
-    gui: '<white>/ecobal gui <gold>- 打开 EcoBalancer 图形界面'
-    reload: '<white>/ecobal reload <gold>- 重载配置文件'
+    checkall: '<white>/ecobal checkall [过滤条件...] <gold>- 立即对全部玩家执行当前税收策略'
+    checkplayer: '<white>/ecobal checkplayer \<玩家> <gold>- 立即对一名玩家执行当前税收策略'
+    gini: '<white>/ecobal gini [过滤条件...] <gold>- 计算基尼系数（贫富差距）'
+    concentration: '<white>/ecobal concentration [百分比...] [过滤条件...] <gold>- 最富有的那部分玩家占了多少财富'
+    report: '<white>/ecobal report [操作ID] <gold>- 查看某次征税的报告，默认最近一次'
+    checkrecords: '<white>/ecobal checkrecords [页码] <gold>- 列出历次征税操作'
+    checkrecord: '<white>/ecobal checkrecord \<操作ID> [alphabet|deduction] [页码] <gold>- 查看某次操作里每名玩家的余额变动'
+    restore: '<white>/ecobal restore \<操作ID> <gold>- 撤销该次及之后的全部征税，把钱退回玩家'
+    stats: '<white>/ecobal stats \<柱数> [过滤条件...] <gold>- 玩家余额分布直方图'
+    interval: '<white>/ecobal interval [alphabet|balance] [页码] [过滤条件...] <gold>- 列出符合条件的玩家'
+    perc: '<white>/ecobal perc \<余额> [过滤条件...] <gold>- 这个余额排在第几百分位'
+    health: '<white>/ecobal health [过滤条件...] <gold>- 经济健康报告'
+    impact: '<white>/ecobal impact [操作ID] <gold>- 某次征税对经济的影响，默认最近一次'
+    trends: '<white>/ecobal trends [天数] <gold>- 经济趋势报告'
+    tax: '<white>/ecobal tax \<子命令> <gold>- 查看和修改税收设置（/ecobal help tax）'
+    policy: '<white>/ecobal policy \<子命令> <gold>- 管理税收策略（/ecobal help policy）'
+    migrate: '<white>/ecobal migrate \<check|run|backup> <gold>- 检查、升级或备份配置文件'
+    gui: '<white>/ecobal gui <gold>- 打开图形界面'
+    reload: '<white>/ecobal reload <gold>- 重新加载配置和语言文件'
+    filters: '<gray>过滤条件: <white>d:\<天数> <gray>最近登录 <white>p:\<小时> <gray>最少在线时长 <white>l:\<金额> u:\<金额> <gray>余额下限/上限 <white>lr:\<%> ur:\<%> <gray>百分位下限/上限，例如 <white>d:30 l:1000'
   help_footer: '<gray><italic>来自<red><bold>Cube<white><bold>X<gray><italic>统治阶级工具包'
   help_header: '<yellow><bold>EcoBalancer <white>帮助:'
   prev_page: "<gold>上一页"
@@ -37,7 +37,6 @@ messages:
   processing: "<prefix> <gray>正在处理，请稍候..."
   # check
   scanning_offline_players: '<gray>正在扫描离线玩家<white>...'
-  enter_player_name_or_use_checkall: '<gold>请输入玩家名称或使用<white>/checkall'
   # ecobal
   negative_balance: "<gold>玩家 <dark_red><player> <gold>的余额为 <gold><balance><gold>。\\n<gold>已将余额置为 <gold><new_balance><gold>。"
   offline_extreme: "<gold>玩家 <dark_red><player> <gold>已经离线 <dark_red><days_offline> <gold>天，<red>极不活跃。\\n<gold>已将余额置为 <gold><new_balance><gold>。"
@@ -46,7 +45,7 @@ messages:
   deduction_made: "<gold>已从 <dark_red><player> <gold>的余额中扣除 <gold><deduction><gold>。"
   players_processing: "<gray>处理了 <dark_red><batch> <gray>个玩家，共处理：<dark_red><end>"
   players_processed: "<gray>共<gold><end> <gray>个玩家，处理总数：<gold><end>"
-  all_players_processed: "<green>所有玩家都已被洗劫:D"
+  all_players_processed: '<green>全部玩家处理完毕。'
   zero_balance: "<gold>玩家 <dark_red><player> <gold>的余额为 <red>0<gold>!"
   player_not_found: "<red>没找到该玩家 <white>(大小写敏感)。"
   policy_not_found: "<red>未找到策略: <white><name>"
@@ -58,24 +57,27 @@ messages:
   records_operation: "<gray>[<restored>] <yellow><type> <white><time> <gray><deduction_amount> <reset>[<operation_id>]"
   records_click: "<gray>点击查看详细信息。"
   records_page: "<prev> <yellow>第 <white><page> <yellow>页,共 <white><total> <yellow>页 <next>"
-  records_footer: "<gray><italic>使用 /checkrecords \\<页码> 查看更多。"
+  records_footer: '<gray><italic>点击编号查看详情，或使用 /ecobal checkrecords \<页码> 翻页。'
   records_error: "<red>发生错误：<error>"
   no_records: "<red>暂无记录。"
-  unknown_command: "<red>未知子命令。使用 /ecobal help 查看帮助。"
+  unknown_command: '<red>未知子命令：<white><input>'
+  did_you_mean: '<gray>你是不是想输入：<yellow><command> <dark_gray>（点击填入）'
+  usage: '<red>参数不完整或格式不对，正确用法：'
+  click_hint: '<gray>点击填入 <yellow><command>'
+  help_page: '<gray>第 <page>/<pages> 页 · <yellow>点击翻页 <dark_gray>(<command>)'
+  invalid_filter: '<red>无法识别的条件：<white><input><red>，命令没有执行。'
   # record
-  record_usage: "<gold>用法: <white>/checkrecord \\<操作ID> [页码]"
   record_invalid_id: "<red>无效的操作ID!"
   record_all_header: "<gold>操作 <dark_red><operation_id> <gold>的详细信息 <white>(全服检查):"
   record_all_detail: "<white>[<dark_red><player><white>] <red><old_balance><white>→<green><new_balance> <gray><deduction> <dark_gray>(<result>: <reason>)"
   record_page: "<prev> <white>第 <dark_red><page> <white>页,共 <dark_red><total> <white>页 <next>"
-  record_footer: "<gray><italic>使用 /checkrecord \\<操作ID> [alphabet|deduction] [页码] 查看更多。"
+  record_footer: '<gray><italic>使用 /ecobal checkrecord \<操作ID> [alphabet|deduction] [页码] 查看更多。'
   record_player_header: "<green>操作 <operation_id> 的详细信息 (玩家检查):"
   record_player_detail: "<white>[<dark_red><player><white>] <red><old_balance><white>→<green><new_balance> <gray><deduction> <dark_gray>(<result>: <reason>)"
   record_operation_not_found: "<red>未找到操作!"
   record_not_found: "<red>未找到记录!"
   record_error: "<red>发生错误：<error>"
   # restore
-  restore_usage: "<gold>用法: <white>/restore \\<操作ID>"
   restoring_all: "<gray>正在恢复操作 <operation_id> (全服检查)..."
   restored_all: "<green>操作 <operation_id> 已恢复 (全服检查)!"
   restored_player: "<green>操作 <operation_id> 已恢复 (玩家检查)!"
@@ -86,10 +88,7 @@ messages:
   restore_operation_not_found: "<red>未找到操作!"
   restore_not_found: "<red>未找到记录!"
   # stats
-  stats_usage: "<white>/stats \\<number_of_bars> [low] [up] <gold>- 显示描述性统计"
-  stats_limits: "<gold>使用 '_' 表示无限制。"
   stats_invalid_number_of_bars: "<red>条数不能小于1。"
-  stats_invalid_args: "<red>无效的参数, 请使用数字或'_'限制范围。"
   stats_min_max: "最小值: <yellow><min> <white>最大值: <yellow><max>"
   stats_bar: "<bar> <yellow><frequency> <gray>(<low> - <up>)"
   stats_hist_drawing: "<gray>正在统计...<reset>"
@@ -98,21 +97,12 @@ messages:
   stats_mean_median: "均值: <yellow><mean> <white>中位数: <yellow><median>"
   stats_sd: "标准差: <yellow><sd>"
   # intervalplayer
-  interval_usage: "<white>/interval [alphabet|balance] [low] [up] [page] <gold>- 显示指定区间的玩家"
-  interval_limits: "<gold>使用 '_' 表示无限制。"
-  interval_invalid_args: "<red>无效的参数。 <white>请使用数字或'_'限制范围。"
-  interval_invalid_low: "<red>无效的下界。"
-  interval_invalid_up: "<red>无效的上界。"
-  interval_collecting: "<gray>正在收集玩家余额信息..."
   interval_sorting: "<gray>正在排序..."
   interval_header: "<gold>玩家余额区间为 <yellow><low> - <up> <gold>的玩家:"
   interval_player: "<white><player> <gold>余额:<yellow><balance> <gold>离线:<yellow><days_offline> <gold>天"
   interval_page: "<prev> <yellow>第 <white><page> <yellow>页,共 <white><total> <yellow>页 <next>"
-  interval_footer: "<gray><italic>使用 /interval \\<page> 查看更多。"
+  interval_footer: '<gray><italic>使用 /ecobal interval [alphabet|balance] \<页码> 查看更多。'
   # perc
-  perc_usage: "<white>/perc \\<balance> [low] [up] <gold>- 显示余额对应的百分位"
-  perc_limits: "<gray>使用 '_' 表示无限制。"
-  perc_invalid_args: "<red>无效的参数。 <white>请使用数字或'_'限制范围。"
   perc_success: "<gold>余额 <yellow><balance> <gold>在 <yellow><low> - <up> <gold>区间中的百分位为 <yellow><percentile>%<gold>。"
   # impact
   impact:
@@ -258,10 +248,62 @@ messages:
     invalid_days: "<red>天数必须在 1-365 之间"
     no_data: "<red>尚无历史快照数据，快照由系统自动生成，请稍后再试"
     error: "<red>获取趋势数据失败，请查看控制台日志"
+    title: "<yellow><bold>         经济趋势分析报告"
+    range: "<gray>时间范围: <white><from> ~ <to> <gray>(<white><days> <gray>天)"
+    samples: "<gray>数据点数: <white><count> <gray>个快照"
+    section_gini: "<yellow><bold>▸ 不平等程度（基尼系数）:"
+    section_top1: "<yellow><bold>▸ 财富集中度（前 1%）:"
+    section_money: "<yellow><bold>▸ 经济规模（总货币量）:"
+    section_players: "<yellow><bold>▸ 玩家数量:"
+    section_assessment: "<yellow><bold>▸ 综合评价:"
+    change_better: "  <white><before> → <after> <gray>(<green><delta>, <percent><gray>)"
+    change_worse: "  <white><before> → <after> <gray>(<red><delta>, <percent><gray>)"
+    direction:
+      stable: "  <yellow>→ 趋势平稳"
+      better_major: "  <green><arrow> 显著改善"
+      better_noticeable: "  <green><arrow> 明显改善"
+      better_slight: "  <green><arrow> 轻微改善"
+      worse_major: "  <red><arrow> 显著恶化"
+      worse_noticeable: "  <red><arrow> 明显恶化"
+      worse_slight: "  <red><arrow> 轻微恶化"
+    assessment:
+      strong: "  <green><bold>✓ 经济状况持续向好，平等性改善且规模增长"
+      positive: "  <green><bold>✓ 经济整体呈现积极趋势"
+      mixed: "  <yellow><bold>⚠ 经济趋势喜忧参半，需持续关注"
+      worsening: "  <red><bold>✗ 不平等程度没有改善，建议调整税收政策"
 
   # tax
   tax:
-    usage: "<white>用法: /eb tax \\<show|schedule|time|days|dates|inactive|clear|bracket|mode|debt|filter|account|status|fund|stats|save|reload>"
+    commands:
+      show: '<white>/ecobal tax show <gold>- 查看当前税收配置'
+      status: '<white>/ecobal tax status <gold>- 查看正在进行的征税进度'
+      schedule: '<white>/ecobal tax schedule \<daily|weekly|monthly> <gold>- 征税周期'
+      time: '<white>/ecobal tax time \<HH:mm> <gold>- 征税时间'
+      days: '<white>/ecobal tax days \<1-7...> <gold>- 每周哪几天征税（1=周日，7=周六）'
+      dates: '<white>/ecobal tax dates \<1-31...> <gold>- 每月哪几天征税'
+      bracket: '<white>/ecobal tax bracket \<add|remove|list|clear> <gold>- 管理税率档位'
+      mode: '<white>/ecobal tax mode \<absolute|percentile> <gold>- 档位按金额还是按排名'
+      inactive: '<white>/ecobal tax inactive \<天数> <gold>- 离线多少天后开始扣税'
+      clear: '<white>/ecobal tax clear \<天数> <gold>- 离线多少天后清空余额'
+      debt: '<white>/ecobal tax debt \<inherit|skip|drain|allow-negative> <gold>- 余额不够交税时怎么办'
+      filter: '<white>/ecobal tax filter \<过滤条件...|clear> <gold>- 默认只对符合条件的玩家征税'
+      account: '<white>/ecobal tax account \<enable|disable|name \<账户>> <gold>- 税款存入哪个账户'
+      fund: '<white>/ecobal tax fund <gold>- 查看税款累计与余额'
+      stats: '<white>/ecobal tax stats [玩家] <gold>- 查看玩家缴税统计'
+      policy: '<white>/ecobal tax policy \<子命令> <gold>- 管理税收策略'
+      save: '<white>/ecobal tax save <gold>- 保存修改过的策略'
+      reload: '<white>/ecobal tax reload <gold>- 从磁盘重新读取策略，放弃未保存的修改'
+    policy_commands:
+      list: '<white>/ecobal tax policy list <gold>- 列出全部策略'
+      info: '<white>/ecobal tax policy info \<策略> <gold>- 查看策略内容'
+      set: '<white>/ecobal tax policy set \<策略> <gold>- 设为当前策略'
+      execute: '<white>/ecobal tax policy execute \<策略> <gold>- 立即执行一次，不改变当前策略'
+      create: '<white>/ecobal tax policy create \<名称> <gold>- 新建策略'
+      clone: '<white>/ecobal tax policy clone \<来源> \<新名称> <gold>- 复制策略'
+      rename: '<white>/ecobal tax policy rename \<旧名称> \<新名称> <gold>- 重命名策略'
+      delete: '<white>/ecobal tax policy delete \<策略> <gold>- 删除策略'
+      edit: '<white>/ecobal tax policy edit \<策略> \<设置项> \<值...> <gold>- 修改策略，之后用 /ecobal tax save 保存'
+    policy_properties: '<gray>设置项: <white>schedule, time, days, dates, inactive, clear, bracket, mode, debt'
     show_header: "<yellow><bold>━━━━━━━ 当前税收配置 ━━━━━━━"
     schedule_line: "<gray>计划: <white><type> <gray>于 <white><time>"
     days_of_week_line: "<gray>每周天数: <white><days>"
@@ -269,7 +311,7 @@ messages:
     inactive_deduct_line: "<gray>开始扣税离线天数: <white><days> <gray>天"
     inactive_clear_line: "<gray>清空余额离线天数: <white><days> <gray>天"
     mode_line: "<gray>阈值模式: <white><mode>"
-    filter_line: "<gray>默认过滤器: <white><filter>"
+    filter_line: '<gray>默认征税条件: <white><filter>'
     account_line: "<gray>税金账户: <status> <gray>(<white><name><gray>)"
     debt_line: "<gray>欠款模式: <white><mode> <gray>(全局: <white><global><gray>)"
     exempt_line: "<gray>策略免税权限: <white><permission>"
@@ -284,7 +326,7 @@ messages:
     set_inactive_clear: "<green>清空余额离线天数已设置为 <white><days>"
     set_mode: "<green>阈值模式已设置为 <white><mode>"
     set_debt_mode: "<green>欠款模式已设置为 <white><mode>"
-    set_filter: "<green>默认征税过滤器已设置为 <white><filter>"
+    set_filter: '<green>默认征税条件已保存为 <white><filter>'
     bracket_added: "<green>已添加税率档位: <white><threshold> <gray>→ <yellow><rate>"
     bracket_removed: "<green>已移除税率档位: <white><threshold>"
     brackets_cleared: "<green>已清空所有税率档位"
@@ -305,10 +347,8 @@ messages:
     zero_deduction: "<gold>玩家 <dark_red><player> <gold>本次无需缴税。"
     economy_failed: "<red>未能向 <dark_red><player><red> 收取 <yellow><deduction><red> 的税款：经济插件拒绝了这笔交易，本次未记账。"
     run_failed: "<red>征税任务 #<operation_id> 执行失败，运行锁已释放。错误: <error>"
-    saved: "<green>配置已保存到 config.yml"
-    reset: "<yellow>配置已从 config.yml 重新加载"
+    saved: '<green>已保存策略: <white><policies>'
     reload_policies: "<green>已从磁盘重新加载所有策略。"
-    policy_usage: "<gold>/eb tax policy \\<list|set|execute|create|delete|clone|info|edit> <gray>- 管理税收策略"
     policy_list_header: "<gold>已加载策略:"
     policy_item_active: " <green>➤ <name> <gray>(当前启用)"
     policy_item_inactive: " <gray>- <name>"
@@ -330,7 +370,6 @@ messages:
     policy_execute_usage: "<red>用法: /eb tax policy execute \\<name>"
     policy_execute_hint: "<gray>立即执行指定策略，但不修改当前启用策略。"
     policy_execute_start: "<yellow>正在执行策略: <gold><name>"
-    unknown_action: "<red>未知操作。可用: list, set, execute。"
     no_active_policy_selected: "<red>当前没有启用策略！"
     active_policy_line: "<gray>当前策略: <yellow><name>"
     no_active_policy_found: "<red>未找到当前启用策略。"
@@ -365,7 +404,11 @@ messages:
     error_invalid_threshold_format: "<red>阈值格式无效"
     error_invalid_mode: "<red>模式无效。"
     error_invalid_debt_mode: "<red>欠款模式无效。可用: inherit, skip, drain, allow-negative。"
-    error_save_failed: "<red>保存配置失败: <error>"
+    error_save_failed: '<red>保存失败，请查看服务端日志: <white><error>'
+
+  # event tax (ECO-C01)
+  event_tax:
+    charged: "<prefix> <gray>你因事件税 <white><entry><gray> 缴纳了 <yellow><amount><gray>（去向：<white><destination><gray>）。"
 
   # migration
   migration:
@@ -373,7 +416,8 @@ messages:
     config_upgraded: "<green>配置已从 v<old> 升级到 v<new>"
     lang_upgraded: "<green>语言文件已从 v<old> 升级到 v<new>"
     new_options_added: "<gray>配置中已添加新选项，请检查 config.yml。"
-    command_usage: "<red>用法: /eb migrate \\<check|run|backup>"
+    status_outdated: '<red>可升级 (v<current> → v<target>)'
+    status_current: '<green>已是最新 (v<target>)'
     status_check: "<yellow>迁移状态检查:"
     status_config_line: "<gray>配置文件: <status>"
     status_lang_line: "<gray>语言文件 (<lang>): <status>"

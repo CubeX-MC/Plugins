@@ -15,6 +15,7 @@ import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.OfflinePlayer;
 import org.cubexmc.core.CubexLogger;
+import org.cubexmc.economy.EconomyAccount;
 import org.cubexmc.economy.VaultEconomy;
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +106,41 @@ class TaxTreasuryTest {
         assertTrue(outcome.collected);
         assertTrue(outcome.banked, "with no destination there is nothing that can fail to arrive");
         verify(economy, never()).depositPlayer(anyString(), anyDouble());
+    }
+
+    @Test
+    void routingDestroyWithdrawsWithoutDepositing() {
+        // Arrange: event tax entry with destination: destroy.
+        TaxTreasury treasury = treasuryWithAccount("tax");
+        when(economy.withdrawPlayer(player, 9.0)).thenReturn(success());
+
+        // Act
+        TaxTreasury.Outcome outcome = treasury.collect(player, 9.0, TaxTreasury.Routing.Destroy.INSTANCE);
+
+        // Assert: the money is destroyed by design, so "banked" cannot fail.
+        assertTrue(outcome.collected);
+        assertTrue(outcome.banked);
+        verify(economy, never()).depositPlayer(anyString(), anyDouble());
+    }
+
+    @Test
+    void routingDedicatedChargesTheEntryOwnSystemAccount() {
+        // Arrange: event tax entry with destination: system and its own resolved route.
+        TaxTreasury treasury = new TaxTreasury(vaultEconomy());
+        when(economy.hasAccount("server_fund")).thenReturn(true);
+        VaultEconomy dedicated = vaultEconomy();
+        dedicated.useAccount(EconomyAccount.Companion.parse(EconomyAccount.NAME_PREFIX + "server_fund"));
+        when(economy.withdrawPlayer(player, 6.0)).thenReturn(success());
+        when(economy.depositPlayer("server_fund", 6.0)).thenReturn(success());
+
+        // Act
+        TaxTreasury.Outcome outcome = treasury.collect(
+                player, 6.0, new TaxTreasury.Routing.Dedicated(dedicated));
+
+        // Assert: the dedicated account receives the tax, not the configured tax account.
+        assertTrue(outcome.collected);
+        assertTrue(outcome.banked);
+        verify(economy).depositPlayer("server_fund", 6.0);
     }
 
     @Test

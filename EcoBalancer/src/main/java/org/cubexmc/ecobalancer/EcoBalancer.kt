@@ -13,6 +13,10 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.entity.Entity
+import org.bukkit.entity.Player
+import org.bukkit.event.HandlerList
+import org.bukkit.event.Listener
 import org.bukkit.plugin.RegisteredServiceProvider
 import org.cubexmc.config.MigrationException
 import org.cubexmc.config.ReloadChain
@@ -21,9 +25,14 @@ import org.cubexmc.config.ReloadReport
 import org.cubexmc.config.ResourceFiles
 import org.cubexmc.core.CubexPlugin
 import org.cubexmc.core.Reloadable
+import org.cubexmc.economy.EconomyAccount
 import org.cubexmc.economy.VaultEconomy
 import org.cubexmc.ecobalancer.commands.EcoTabCompleter
 import org.cubexmc.ecobalancer.commands.UtilCommand
+import org.cubexmc.ecobalancer.event.EventTaxDestination
+import org.cubexmc.ecobalancer.event.EventTaxListenerRegistry
+import org.cubexmc.ecobalancer.event.EventTaxRecord
+import org.cubexmc.ecobalancer.event.EventTaxService
 import org.cubexmc.ecobalancer.gui.GuiManager
 import org.cubexmc.ecobalancer.integrations.EcoBalancerPlaceholderExpansion
 import org.cubexmc.ecobalancer.listeners.AdminLoginListener
@@ -100,6 +109,12 @@ class EcoBalancer : CubexPlugin() {
      */
     private var treasury: TaxTreasury? = null
 
+    /**
+     * 事件税框架（`ECO-C01`）。`/ecobal reload` 时由 `event-tax` 重载阶段重新解析配置并
+     * 注册/撤销监听器；插件关闭时 [EventTaxService.shutdown] 撤销监听器。
+     */
+    private lateinit var eventTaxService: EventTaxService
+
     override fun enablePlugin() {
         if (!setupEconomy()) {
             abortEnable(String.format("[%s] - Disabled due to no Vault dependency found!", description.name))
@@ -141,6 +156,12 @@ class EcoBalancer : CubexPlugin() {
         policyManager = PolicyManager(this)
         policyManager.initialize()
 
+        // 事件税框架：必须在第一次 loadConfiguration()（event-tax 重载阶段）之前创建。
+        setupEventTaxService()
+
+        // The first reload stage can open the file handler; bind its cleanup before that stage.
+        bind(Runnable { closeFileLoggerOnShutdown() })
+
         val startupReload = loadConfiguration()
         if (!startupReload.ok()) {
             abortEnable("EcoBalancer configuration failed at ${startupReload.failures().first().stage()}.")
@@ -158,11 +179,6 @@ class EcoBalancer : CubexPlugin() {
         DatabaseUtils.initializeTables(this, logger)
 
         scheduleRecordCleanup()
-
-        if (config.getBoolean("file-logging", true)) {
-            initFileLogger(true)
-        }
-        bind(Runnable { closeFileLoggerOnShutdown() })
 
         val metrics = Metrics(this, 20269)
         metrics.addCustomChart(Metrics.SimplePie("chart_id") { "My value" })
@@ -189,7 +205,7 @@ class EcoBalancer : CubexPlugin() {
         val command = getCommand("ecobal")
         if (command != null) {
             command.setExecutor(util)
-            command.tabCompleter = EcoTabCompleter(this, util)
+            command.tabCompleter = EcoTabCompleter(this)
         } else {
             logger.severe("Command 'ecobal' not found in plugin.yml. Tab completer not registered.")
         }
@@ -283,6 +299,15 @@ class EcoBalancer : CubexPlugin() {
                 taxAccountName = if (isTaxAccountEnabled) config.getString("tax-account-name", "tax") else null
                 applyTaxAccount()
             })
+            // 事件税：放在 tax-account 之后 —— treasury 去向复用刚解析好的税金账户。
+            .add("event-tax", Reloadable {
+                if (this::eventTaxService.isInitialized) {
+                    eventTaxService.reload(
+                        config.getConfigurationSection("event-tax"),
+                        DebtMode.fromConfig(config.getString("debt-mode", "skip"), DebtMode.SKIP),
+                    )
+                }
+            })
             .run()
         for (failure in report.failures()) {
             logger.log(Level.SEVERE, "EcoBalancer reload failed at ${failure.stage()}.", failure.cause())
@@ -332,6 +357,7 @@ class EcoBalancer : CubexPlugin() {
         MessageUtils.formatComponent(langConfig, path, placeholders, clickablePlaceholders, clickableComponents, messagePrefix)
 
     private fun initFileLogger(rotateExisting: Boolean) {
+        if (fileHandler != null) return
         val logDir = File(dataFolder.toString() + File.separator + "logs")
         if (!logDir.exists()) {
             logDir.mkdirs()
@@ -363,7 +389,7 @@ class EcoBalancer : CubexPlugin() {
         val enable = config.getBoolean("file-logging", true)
         if (enable) {
             if (fileHandler == null) {
-                initFileLogger(false)
+                initFileLogger(true)
             }
         } else {
             closeFileHandlerDuringReload()
@@ -404,7 +430,12 @@ class EcoBalancer : CubexPlugin() {
     private fun compressExistingLogFile(logFile: File) {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd-HHmm")
         val timestamp = dateFormat.format(Date(logFile.lastModified()))
-        val renamedLogFile = File(logFile.parent, "$timestamp.log")
+        var suffix = 0
+        var renamedLogFile = File(logFile.parent, "$timestamp.log")
+        while (renamedLogFile.exists() || File(renamedLogFile.path + ".gz").exists()) {
+            suffix++
+            renamedLogFile = File(logFile.parent, "$timestamp-$suffix.log")
+        }
         if (!logFile.renameTo(renamedLogFile)) {
             logger.severe("Could not rename the log file.")
             return
@@ -416,6 +447,7 @@ class EcoBalancer : CubexPlugin() {
             }
         } catch (exception: IOException) {
             logger.severe("Could not compress the log file: ${exception.message}")
+            return // Keep the uncompressed archive for recovery when compression fails.
         }
         if (!renamedLogFile.delete()) {
             logger.severe("Could not delete the original log file after compression.")
@@ -423,7 +455,7 @@ class EcoBalancer : CubexPlugin() {
     }
 
     private fun setupEconomy(): Boolean {
-        if (server.pluginManager.getPlugin("Vault") == null) {
+        if (!server.pluginManager.isPluginEnabled("Vault")) {
             logger.info("EcoBalancer disabled [plugin=null]")
             return false
         }
@@ -871,13 +903,9 @@ class EcoBalancer : CubexPlugin() {
         }
 
         val currentTime = System.currentTimeMillis()
-        var criteria = criteriaInput
-        if (criteria == null) {
-            val filterStrFromCfg = config.getString("tax-filters", "")
-            if (!filterStrFromCfg.isNullOrBlank()) {
-                criteria = AnalysisFilters.parse(filterStrFromCfg.trim().split("\\s+".toRegex()).toTypedArray()).criteria
-            }
-        }
+        val configured = if (criteriaInput == null) configuredFilters() else null
+        if (configured != null && rejectUnreadableFilters(sender, configured.remainingArgs)) return
+        val criteria = criteriaInput ?: configured?.criteria
         val statsWorld = config.getString("stats-world", "") ?: ""
         val players = if (criteria == null) Arrays.asList(*Bukkit.getOfflinePlayers()) else AnalysisFilters.collectFilteredPlayers(criteria, statsWorld)
         val finalCriteria = criteria
@@ -926,6 +954,19 @@ class EcoBalancer : CubexPlugin() {
         checkAll(sender, null)
     }
 
+    private fun configuredFilters(): AnalysisFilters.ParseResult? =
+        config.getString("tax-filters")?.takeIf { it.isNotBlank() }
+            ?.let { AnalysisFilters.parse(it.trim().split("\\s+".toRegex()).toTypedArray()) }
+
+    /** A mistyped `tax-filters` skips the run: ignoring it would charge everybody. */
+    private fun rejectUnreadableFilters(sender: CommandSender?, unreadable: List<String>): Boolean {
+        if (unreadable.isEmpty()) return false
+        val input = unreadable.joinToString(" ")
+        logger.severe("Tax run skipped: 'tax-filters' in config.yml contains unknown conditions: $input")
+        sender?.sendMessage(getFormattedMessage("messages.invalid_filter", mapOf("input" to input)))
+        return true
+    }
+
     fun checkAll(sender: CommandSender?, criteriaInput: AnalysisFilters.FilterCriteria?) {
         val service = taxRunService
         if (service.isRunning()) {
@@ -933,13 +974,9 @@ class EcoBalancer : CubexPlugin() {
             return
         }
         val currentTime = System.currentTimeMillis()
-        var criteria = criteriaInput
-        if (criteria == null) {
-            val filterStrFromCfg = config.getString("tax-filters", "")
-            if (!filterStrFromCfg.isNullOrBlank()) {
-                criteria = AnalysisFilters.parse(filterStrFromCfg.trim().split("\\s+".toRegex()).toTypedArray()).criteria
-            }
-        }
+        val configured = if (criteriaInput == null) configuredFilters() else null
+        if (configured != null && rejectUnreadableFilters(sender, configured.remainingArgs)) return
+        val criteria = criteriaInput ?: configured?.criteria
         val statsWorld = config.getString("stats-world", "") ?: ""
         val players = if (criteria == null) Arrays.asList(*Bukkit.getOfflinePlayers()) else AnalysisFilters.collectFilteredPlayers(criteria, statsWorld)
         val finalCriteria = criteria
@@ -1358,6 +1395,144 @@ class EcoBalancer : CubexPlugin() {
                     "collected tax will be destroyed until it is fixed.",
             )
         }
+    }
+
+    /**
+     * 创建事件税框架。必须在第一次 [loadConfiguration] 之前调用：
+     * `event-tax` 重载阶段会解析配置并注册/撤销监听器。
+     */
+    private fun setupEventTaxService() {
+        val currentTreasury = treasury
+        if (currentTreasury == null) {
+            logger.severe("Event tax framework is unavailable because the economy treasury was not initialized.")
+            return
+        }
+        eventTaxService = EventTaxService(
+            logger = logger,
+            runService = taxRunService,
+            treasury = currentTreasury,
+            operationIdAllocator = { DatabaseUtils.getNextOperationId(this, false, logger) },
+            balanceLookup = { player -> eventTaxBalance(player) },
+            policyLookup = { name -> policyManager.getPolicy(name) },
+            permissionCheck = { player, permission -> hasPermission(player, permission) },
+            exemptionCheck = { player, policy, entryPermission -> isEventTaxExempt(player, policy, entryPermission) },
+            recorder = { record -> recordEventTax(record) },
+            notifier = { player, entryId, amount, destination -> notifyEventTaxCharged(player, entryId, amount, destination) },
+            systemEconomyResolver = { account -> resolveEventSystemEconomy(account) },
+            accountNameValidator = { name -> isUsableEconomyAccountName(name) },
+            listenerRegistry = object : EventTaxListenerRegistry {
+                override fun register(listener: Listener) {
+                    server.pluginManager.registerEvents(listener, this@EcoBalancer)
+                }
+
+                override fun unregister(listener: Listener) {
+                    HandlerList.unregisterAll(listener)
+                }
+            },
+            // Spigot/Paper 主线程原地执行（INLINE_WHEN_PRIMARY_THREAD）；Folia 交给实体所属 region 线程。
+            // 事件税的主体一定是在线玩家（死亡事件），拿不到实体时退回主线程而不是在错误线程碰 Vault。
+            threadDispatcher = { player, task ->
+                val entity = player as? Entity
+                if (entity != null) {
+                    SchedulerUtils.entityRun(this, entity, task, 0L, -1L)
+                } else {
+                    SchedulerUtils.runTask(this, task)
+                }
+            },
+        )
+        bind(Runnable { eventTaxService.shutdown() })
+    }
+
+    /** 玩家是否在经济插件里有账户；没有账户时事件税跳过（与定时税的 `SKIPPED_NO_ACCOUNT` 一致）。 */
+    private fun eventTaxBalance(player: OfflinePlayer): Double? {
+        val economy = econ ?: return null
+        return if (economy.hasAccount(player)) economy.getBalance(player) else null
+    }
+
+    /**
+     * 事件税记账：operation id 在扣款前已经同步分配，这里只做异步 DB 写入。
+     *
+     * 与定时税走同一套表：`tax_ledger`（`TaxLedgerService`）+ `records`（操作类型 `event`）。
+     * 异步任务里只碰 UUID/名字与 SQLite，不碰实体/世界。
+     */
+    private fun recordEventTax(record: EventTaxRecord) {
+        SchedulerUtils.runTaskAsync(this, Runnable {
+            val context = TaxContext(
+                record.operationId,
+                record.entryId,
+                TaxOperationType.EVENT,
+                record.timestamp,
+                false,
+                null,
+            )
+            taxLedgerService.recordTax(record.player, context, record.decision)
+            DatabaseUtils.saveRecord(
+                this,
+                record.player,
+                record.decision.oldBalance,
+                record.decision.newBalance,
+                record.decision.actualDeduction,
+                false,
+                record.operationId,
+                record.entryId,
+                TaxOperationType.EVENT.configKey,
+                record.decision.result.name,
+                record.decision.reason,
+                record.decision.requestedDeduction,
+                record.decision.actualDeduction,
+                logger,
+            )
+        })
+    }
+
+    /** 私聊通知被征税玩家；玩家已离线时静默跳过。 */
+    private fun notifyEventTaxCharged(player: OfflinePlayer, entryId: String, amount: Double, destination: EventTaxDestination) {
+        if (!player.isOnline) {
+            return
+        }
+        val online: Player = player.player ?: return
+        val placeholders = hashMapOf(
+            "entry" to entryId,
+            "amount" to String.format("%.2f", amount),
+            "destination" to destination.configKey,
+        )
+        online.sendMessage(getFormattedMessage("messages.event_tax.charged", placeholders))
+    }
+
+    /**
+     * `destination: system` 的专用入账路由。
+     *
+     * 账户名用 `cubex-economy` 的解析规则校验（与 `tax-account-name` 同一套）；
+     * 名字原样交给 Vault 的 name 重载，解析只在这里（reload）做一次。
+     */
+    private fun resolveEventSystemEconomy(accountName: String): VaultEconomy? {
+        val economy = econ ?: return null
+        val account = try {
+            EconomyAccount.parse(EconomyAccount.NAME_PREFIX + accountName)
+        } catch (exception: IllegalArgumentException) {
+            logger.warning("event-tax system-account '$accountName' is not a usable account name: ${exception.message}")
+            return null
+        }
+        val dedicated = VaultEconomy(economy, log())
+        dedicated.useAccount(account)
+        return dedicated
+    }
+
+    private fun isUsableEconomyAccountName(accountName: String): Boolean = try {
+        EconomyAccount.parse(EconomyAccount.NAME_PREFIX + accountName)
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    /**
+     * 事件税免税：复用定时税的全局/策略/operation 免税规则，再叠加条目自己的免税权限。
+     */
+    private fun isEventTaxExempt(player: OfflinePlayer, policy: TaxPolicy?, entryPermission: String?): Boolean {
+        if (isTaxExempt(player, policy, TaxOperationType.EVENT)) {
+            return true
+        }
+        return !entryPermission.isNullOrBlank() && hasPermission(player, entryPermission)
     }
 
     companion object {

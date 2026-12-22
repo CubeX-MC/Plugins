@@ -26,6 +26,7 @@ EcoBalancer is a smart Minecraft economy plugin that optimizes your server's eco
 
 - Automated and configurable tax settings
 - Tax revenue saved into a public account
+- Configurable **event taxes** (off by default), e.g. a death tax while `keepInventory` is active
 - Wealth distribution histogram
 - Basic statistics like mean and standard deviation for player balance
 
@@ -50,24 +51,26 @@ Also, make sure you remove the old config & language files when updating.
 All commands require the `/ecobal` prefix (or alias `/eb`):
 
 ### Basic Commands
-- `/ecobal help`: Display help information
+- `/ecobal help [command]`: List the commands you may use, or show one command. `tax help` and `tax policy help` list the tax subcommands
 - `/ecobal reload`: Reload the configuration file
 - `/ecobal checkall [filters...]`: Update target players' balances as per configuration settings
 - `/ecobal checkplayer <player>`: Update a specific offline player's balance as per configuration settings
-- `/ecobal stats [bars] [low] [up]`: Show descriptive statistics and wealth distribution histogram
-- `/ecobal interval <low> <up> [page]`: List players' balance in a specific interval
-- `/ecobal perc <balance> [low] [up]`: Show percentile of a specific balance among players
+- `/ecobal stats <bars> [filters...]`: Show descriptive statistics and wealth distribution histogram
+- `/ecobal interval [filters...] [alphabet|balance] [page]`: List the balances of matching players, page by page
+- `/ecobal perc <balance> [filters...]`: Show percentile of a specific balance among players
 - `/ecobal gui`: Open GUI dashboard/policy menu
 - `/ecobal migrate <check|run|backup>`: Check/run migration and create backups
 - `/ecobal tax ...`: Manage tax config and policy execution
+- `/ecobal tax filter [filters...|clear]`: Show, set or clear the default tax filter; stored in `config.yml`
+- `/ecobal tax save`: Save every edited policy
 - `/ecobal tax status`: Show the current tax run status
 - `/ecobal tax fund`: Show ledger balance, lifetime collected tax, and latest tax run
 - `/ecobal tax stats [player]`: Show a player's latest and lifetime tax paid
 - `/ecobal policy <list|set|execute>`: Alias routed to tax policy management
 
 ### Economic Analysis Commands
-- `/ecobal gini [days]`: Calculate Gini Coefficient (measure wealth inequality), optional parameter to filter players active within N days
-- `/ecobal concentration [percentages...]`: Wealth concentration analysis, show percentage of wealth held by Top N% players (default: 1%, 5%, 10%, 20%)
+- `/ecobal gini [filters...]`: Calculate Gini Coefficient (measure wealth inequality)
+- `/ecobal concentration [percentages...] [filters...]`: Wealth concentration analysis, show percentage of wealth held by Top N% players (default: 1%, 5%, 10%, 20%)
 - `/ecobal report [operation_id]`: View tax operation report, showing total tax collected, players affected, tax bracket distribution, etc.
 - `/ecobal health [filters...]`: Economy health score report
 - `/ecobal impact [operation_id]`: Tax impact report for one operation
@@ -77,6 +80,8 @@ All commands require the `/ecobal` prefix (or alias `/eb`):
 - `/ecobal checkrecords [page]`: Show all operation records
 - `/ecobal checkrecord <operation_id> [sort] [page]`: Show details of a specific operation
 - `/ecobal restore <operation_id>`: Restore a specific operation
+
+**Filters** (`checkall`, `stats`, `interval`, `perc`, `gini`, `concentration`, `health`): `d:N` active within N days, `p:N` at least N hours played, `l:X` / `u:X` lowest / highest balance, `lr:N` / `ur:N` lowest / highest percentile. A condition that cannot be read is refused and nothing runs.
 
 **Alias**: You can use `/eb` instead of `/ecobal`, e.g., `/eb gini` is equivalent to `/ecobal gini`
 
@@ -153,6 +158,77 @@ EcoBalancer records actual tax collected into an internal ledger for `/eb tax fu
 - `%ecobal_gini%`
 - `%ecobal_top1_concentration%`
 
+## Event Taxes (`event-tax`)
+
+Besides scheduled/manual runs, taxes can be attached to **game events**. This version implements
+`player_death`; its conditions can require that **keepInventory is active**, i.e. a
+"keep-inventory death tax". Every entry lives under `event-tax.entries` in `config.yml` and can be
+added or removed without writing a per-tax listener. The master switch and the bundled example
+entry are both off by default, so upgrading never starts taxing players silently.
+
+```yaml
+event-tax:
+  enabled: true # master switch; while false no event listener is registered
+  dedupe-window-ticks: 40 # duplicate-event window per (entry, player); 40 ticks ~= 2 seconds
+  notify-player: true # notify the taxed player privately by default
+  entries:
+    death-keep-inventory:
+      enabled: true
+      source: player_death # the only supported event source
+      conditions:
+        keep-inventory: true # any | true | false
+        pvp-only: false
+        worlds: []
+        ignored-worlds: []
+        permission: ''
+        exempt-permission: ''
+        min-balance: 0.0
+        max-balance: 0.0
+      amount:
+        type: flat # flat | percent | policy
+        flat: 50.0
+        percent: 0.0
+        policy: '' # when type: policy, the policies/<name>.yml name
+        min: 0.0
+        max: 0.0
+      destination: treasury # destroy | system | treasury
+      system-account: '' # required when destination: system (Vault account name)
+      debt-mode: inherit # inherit | skip | drain | allow-negative
+      notify-player: true
+```
+
+Implemented behavior:
+
+- **Conditions**: `keep-inventory` (`any`/`true`/`false`), `pvp-only`, world allow/deny lists,
+  a required permission, a per-entry exemption permission, and balance thresholds. Unknown or
+  invalid entry configuration is **rejected** (not registered, no tax) with the reason logged;
+  the plugin never guesses a rate.
+- **Amount**: `flat`; `percent` of the balance (`0.05` = 5%); `policy` reuses the `policies/`
+  bracket / max-deduction / min-balance-protection system. `min`/`max` bound the final amount.
+- **Destination**: `destroy` deletes the collected money; `treasury` pays it into the existing
+  `tax-account-name`; `system` pays it into the entry's own `system-account`. Account-name rules
+  match `tax-account-name`.
+- **Threading**: the event dispatch thread only captures facts; balance/Vault access runs on the
+  player's own thread (inline on the Paper main thread, entity region thread on Folia), and ledger
+  writes are asynchronous.
+- **Ledger**: every successful collection is written to `tax_ledger` and `records`
+  (`operation_type=event`, `policy_name` = entry id), so `/eb tax fund`, `/eb tax stats` and the
+  PlaceholderAPI placeholders include event taxes.
+- **Mutex**: event taxes share the same run lock as `/eb checkall`; deaths that happen while a batch
+  run is in progress are skipped (and logged), so one player is never charged twice concurrently.
+- **Duplicates/cancellation**: the same (entry, player) is processed once per
+  `dedupe-window-ticks`; `player_death` is not cancellable, and the framework keeps the cancelled
+  fact for future cancellable sources.
+- **Failures**: a refused or throwing economy provider means no charge and no ledger entry plus a
+  console WARNING; money that was taken but could not be routed still counts as paid, is recorded,
+  and leaves a WARNING for reconciliation.
+- `/eb reload` unregisters/re-registers the event listener from the new configuration; turning the
+  master switch off stops event handling entirely.
+
+Config version 6 / language version 8: startup migration merges the new `event-tax` keys and
+`messages.event_tax.*` language keys without overwriting operator values
+(`/eb migrate run` can also be used manually).
+
 ## Migration
 
 - `/eb migrate check`: Show config/lang version status
@@ -165,6 +241,21 @@ EcoBalancer records actual tax collected into an internal ledger for `/eb tax fu
 - Commands lag on large datasets: prefer off-peak runs and tune filters (`tax-filters`).
 - Missing language strings: run `/eb migrate run` to merge latest language keys.
 - No trends data: snapshots are generated periodically; wait until at least one snapshot is created.
+
+## Known Boundaries
+
+With `file-logging` enabled, one handler owns `logs/latest.log`. Startup, re-enabling file logging,
+and shutdown archive that file. Archives created in the same minute use separate names; failed
+compression retains the uncompressed archive. Turning file logging off through `/eb reload` closes
+the handler; enabling it opens a new one.
+
+- Requires Vault and an economy provider; without one the tax features do not work.
+- Taxes only touch balances that are visible through Vault, not private currencies of other plugins.
+- Event taxes currently have a single source (`player_death`); they are off by default, so a silent
+  upgrade never changes player balances.
+- On Folia event handling is dispatched to the player's region thread, but the economy provider's own
+  region safety is outside this plugin's control (real-server verification items are listed in
+  `docs/event-tax-evidence.md`).
 
 ## Dependency Upgrade Strategy
 
