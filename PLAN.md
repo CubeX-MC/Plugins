@@ -52,6 +52,17 @@ ERROR/SEVERE/Exception 过滤均为 0；Paper 1.18.2 的 6 个目标插件分轮
    1.20.5 之前不生效；Metro/Railway 七种语言缺车站文案；FAWEReplacer 在普通 WorldEdit 上会占住后台线程。逐项见各插件 CHANGELOG / README。
 真人、真实资金、多人与 GUI 点击流程本轮均未执行，相关项保持未勾选。
 
+**2026-12-23 Contract、Regions、RuleGems 复查与修复**：先写会失败的测试再改，逐项见各插件 CHANGELOG。
+1. **Contract**（341 项测试，lang 9→10）：没收到的押注不会被付出去；对赌不能由一方单独作废；读不懂的合同原样保留，不再连同托管一起丢失。
+2. **Regions**（430 项）：赛后立刻崩服不再丢装备；退赛的人恢复普通玩家状态；删除场地先结束比赛。见 [`Regions/PLAN.md` §14](Regions/PLAN.md#14-退赛观战与删除场地修复2026-12-23)。
+3. **RuleGems**（584 项）：权力开关、集齐奖励、任命限次与兑换提示共 7 处；玩法与配置不变。
+4. **验证**：三个插件的 `test`/`build`/`jarGate`、RuleGems 的 detekt 与全仓 `compatGate` 通过；隔离 Paper 26.1.2 上用机器人跑过对赌三种结局、
+   决斗后强杀服务器再重启、竞速与捉迷藏的退赛/观战/删场地、按住右键兑换，以及带着损坏的合同和信誉文件启动。经济是测试用假插件。
+真人、真实经济插件与 Folia 本轮未执行，`CT-V02`、`R1-V01`、`RG-V01`–`RG-V10`、`RGEMS-V01` 保持未勾选。
+
+> **旧提交号对照**：2026-12 重写过一次 `main` 的提交说明，文件内容不变。旧文档里的提交号对应如下：
+> `5b7893c`→`90c70efa`，`e022a64`→`525f649c`，`e73ae73`→`5f879916`，`f670632`→`bec77dd1`，`f87d915`→`5bda103a`。
+
 以下是执行索引；**勾选状态与证据只维护在指向的正文任务**。Regions 本轮具体验收任务以
 [`Regions/PLAN.md` §10.2](Regions/PLAN.md#102-真实服务端与玩家任务) 为唯一清单。
 旧日期的构建、冒烟和真人记录只适用于当时的包与环境，不自动覆盖新候选包。
@@ -581,7 +592,7 @@ GUI 有完整领取流程；`Asset` 的展示串重复问题也已修好。2026-
 - [x] **`CT-B01` 首发候选数据基线**：在最终候选包登记合同存档、`events.log`、pending journal、
       escrow lease、config/lang 版本及旧格式边界；完成条件为发布检查单、备份/回退说明与已需迁移测试齐备。
       公开版本之后任何格式变化必须提供单向迁移 + 自动化测试。
-      2026-10-20：已登记 config 7/lang 9、全部无版本/独立版本存档、开发期 loan/transfer v1 的未接入边界，
+      2026-10-20：已登记 config 7/lang 9（2026-12-23 起 lang 10）、全部无版本/独立版本存档、开发期 loan/transfer v1 的未接入边界，
       配套版本迁移/重复评价/旧合同回归、最终 jar hash 与发布检查单/回退说明；未创建首发标签。
       见 [`Contract/docs/data-baseline-2026-10-20.md`](Contract/docs/data-baseline-2026-10-20.md)。
 - [x] 补 `Contract/docs/release-checklist.md`（2026-08-25）：含自动门禁、最终 JAR 的
