@@ -1,4 +1,4 @@
-lang-version: 9
+lang-version: 10
 prefix: "<#F4D03F>[Contract]<#F1F5F9> "
 
 status:
@@ -826,6 +826,9 @@ ui:
   claim-inventory-full: "Not enough inventory space; free some slots and try again"
   claim-save-failed: "Saving the claim failed; your inventory was rolled back: <error>"
   err-auto-settle-blocked: "This contract cannot be settled automatically right now"
+  err-region-decides: "The match in <region> decides this wager; it cannot be cancelled, disputed or ruled on until the match ends"
+  err-admin-review-required: "One payment was never confirmed. To avoid paying twice, only an admin can finish this contract after checking it"
+  err-counterparty-not-paid: "The other side has not accepted and paid yet, so nobody can be paid; the creator can be refunded"
   err-approve-unsupported: "This contract type cannot be confirmed with approve"
   err-approve-status: "Only an in-progress or submitted contract can be approved for payment"
   err-approve-owner-only: "Only the owner can approve this contract"
@@ -836,6 +839,7 @@ ui:
   err-dispute-contractor-blocked: "The contractor cannot open a dispute right now"
   err-already-disputed: "The contract is already disputed"
   err-dispute-final: "A finished contract cannot be disputed"
+  err-dispute-not-active: "The contract is not active yet, so there is nothing to dispute: the creator can cancel it and the invited player can ignore it"
   err-withdraw-not-disputed: "Only a disputed contract can have its dispute withdrawn"
   err-withdraw-admin-only: "This dispute needs an admin and cannot be withdrawn"
   err-withdraw-initiator-only: "Only the player who opened the dispute can withdraw it"
@@ -857,6 +861,7 @@ ui:
 
   # ---- Dispute notes written into contracts (server language) ------------------
   dispute-cancel-request: "Cancellation request needs an admin"
+  dispute-cancel-wager: "One side asked to cancel the wager; waiting for the arbiter to rule or return both stakes"
   dispute-settlement-interrupted: "Settlement interrupted; an admin must reconcile pending transaction <id>"
 
 terms:
@@ -893,6 +898,7 @@ messages:
   claim-success: "<prefix><#69DB7C>Claimed stored contract items."
   approve-success: "<prefix><#69DB7C>Contract approved. Paid <#FFE066><player> <#FFE066><amount><#69DB7C>."
   cancel-success: "<prefix><#69DB7C>Contract cancelled; funds were handled by rule."
+  cancel-disputed: "<prefix><#FFE066>Cancellation requested. Contract <#CFD8DC>#<id> <#FFE066>is now disputed; the money stays in escrow until it is ruled on."
   dispute-success: "<prefix><#FFE066>Contract is disputed and awaits admin handling."
   withdraw-success: "<prefix><#69DB7C>Dispute withdrawn; the contract returned to its pre-dispute state."
   admin-pay-success: "<prefix><#69DB7C>Forced payment for contract <#FFE066>#<id><#69DB7C>."

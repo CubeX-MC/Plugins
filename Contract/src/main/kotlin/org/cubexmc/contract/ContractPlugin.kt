@@ -24,6 +24,7 @@ import org.cubexmc.contract.config.LangV5ToV6Step
 import org.cubexmc.contract.config.LangV6ToV7Step
 import org.cubexmc.contract.config.LangV7ToV8Step
 import org.cubexmc.contract.config.LangV8ToV9Step
+import org.cubexmc.contract.config.LangV9ToV10Step
 import org.cubexmc.contract.economy.EconomyService
 import org.cubexmc.contract.gui.ContractGui
 import org.cubexmc.contract.integrations.ContractPlaceholderExpansion
@@ -317,7 +318,7 @@ class ContractPlugin : CubexPlugin() {
         migrations.run(
             MigrationPlan.yaml("Contracts lang $locale", "lang/$locale.yml")
                 .versionKey("lang-version")
-                .targetVersion(9)
+                .targetVersion(10)
                 .addStep(LegacyTextToMiniMessageStep(1, 2))
                 .addStep(LangV2ToV3Step(this))
                 .addStep(LangV3ToV4Step(this))
@@ -325,7 +326,8 @@ class ContractPlugin : CubexPlugin() {
                 .addStep(LangV5ToV6Step(this))
                 .addStep(LangV6ToV7Step(this))
                 .addStep(LangV7ToV8Step(this))
-                .addStep(LangV8ToV9Step(this)),
+                .addStep(LangV8ToV9Step(this))
+                .addStep(LangV9ToV10Step(this)),
         )
     }
 

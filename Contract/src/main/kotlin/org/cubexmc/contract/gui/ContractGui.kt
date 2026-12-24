@@ -22,6 +22,7 @@ import org.cubexmc.contract.model.ContractStatus
 import org.cubexmc.contract.model.ContractType
 import org.cubexmc.contract.model.ObjectiveType
 import org.cubexmc.contract.model.ParticipantRole
+import org.cubexmc.contract.service.EscrowGuard
 import org.cubexmc.contract.service.ServiceResult
 import org.cubexmc.contract.service.BatchQueryService
 import org.cubexmc.contract.service.ContractReviewService
@@ -406,9 +407,10 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
             val sale = contract.type() == ContractType.SALE
             action(10, button(Material.EMERALD, ui(if (sale) "action-sale-approve" else "action-partner-approve"), ui(if (sale) "action-sale-approve-detail" else "action-partner-approve-detail"), ui("sign-required")))
         }
-        if (contract.type() == ContractType.WAGER && (contract.status() == ContractStatus.IN_PROGRESS || contract.status() == ContractStatus.SUBMITTED) && isArbiter(contract, player.uniqueId)) {
+        if (mediator && EscrowGuard.canRuleOnWager(contract)) {
             action(10, button(Material.LIME_WOOL, ui("action-resolve-a"), ui("action-resolve-a-detail")))
             action(11, button(Material.RED_WOOL, ui("action-resolve-b"), ui("action-resolve-b-detail")))
+            action(12, button(Material.GOLD_INGOT, ui("action-mediate-return"), ui("action-mediate-return-detail")))
         }
         if (!contract.status().isFinal() && canCancel(player, contract)) {
             action(15, button(GuiIcons.DESTRUCTIVE, ui("action-cancel"), ui("action-cancel-detail"), ui("sign-required")))
@@ -713,12 +715,12 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
                     listOf(ui(if (sale) "confirm-sale-1" else "confirm-partner-1"), ui(if (sale) "confirm-sale-2" else "confirm-partner-2")),
                 )
             }
-            if (contract.type() == ContractType.WAGER && isArbiter(contract, player.uniqueId) && (status == ContractStatus.IN_PROGRESS || status == ContractStatus.SUBMITTED)) {
+            if (mediator && EscrowGuard.canRuleOnWager(contract)) {
                 return PendingAction.simple(PendingAction.Kind.RESOLVE, contract, "a", ui("confirm-resolve-a-title", id), listOf(ui("confirm-resolve-a-1")))
             }
         }
         if (slot == 11 && isArbiter(contract, player.uniqueId)) {
-            if (contract.type() == ContractType.WAGER) {
+            if (EscrowGuard.canRuleOnWager(contract)) {
                 return PendingAction.simple(PendingAction.Kind.RESOLVE, contract, "b", ui("confirm-resolve-b-title", id), listOf(ui("confirm-resolve-b-1")))
             }
             if (contract.type() == ContractType.SERVICE && canMediate(contract)) {
@@ -728,7 +730,9 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
                 return PendingAction.simple(PendingAction.Kind.MEDIATE, contract, "b", ui("confirm-mediate-b-title", id), listOf(ui("confirm-mediate-b-1")))
             }
         }
-        if (slot == 12 && (contract.type() == ContractType.PARTNERSHIP || contract.type() == ContractType.SALE) && isArbiter(contract, player.uniqueId) && canMediate(contract)) {
+        val canReturnStakes = EscrowGuard.canRuleOnWager(contract) ||
+            (contract.type() == ContractType.PARTNERSHIP || contract.type() == ContractType.SALE) && canMediate(contract)
+        if (slot == 12 && mediator && canReturnStakes) {
             return PendingAction.simple(PendingAction.Kind.MEDIATE, contract, "refund", ui("confirm-mediate-return-title", id), listOf(ui("confirm-mediate-return-1")))
         }
         if (slot == 15 && !contract.status().isFinal() && canCancel(player, contract)) {
@@ -1444,7 +1448,8 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
      */
     private fun actionSuccessText(action: PendingAction, contract: Contract, result: ServiceResult): String {
         if (contract.type() != ContractType.ALLIANCE) {
-            return ui("result-signed")
+            val awaitsRuling = action.kind() == PendingAction.Kind.CANCEL && contract.status() == ContractStatus.DISPUTED
+            return if (awaitsRuling) plugin.lang().message("cancel-disputed", mapOf("id" to contract.shortId())) else ui("result-signed")
         }
         return when (action.kind()) {
             PendingAction.Kind.ACCEPT -> allianceSignText(result)
@@ -1831,7 +1836,7 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
         }
         if (isArbiter(contract, id)) {
             if (!contract.arbiterAccepted()) return ui("inbox-mediator-pending")
-            if (contract.type() == ContractType.WAGER && (status == ContractStatus.IN_PROGRESS || status == ContractStatus.SUBMITTED)) return ui("inbox-wager-resolve")
+            if (EscrowGuard.canRuleOnWager(contract)) return ui("inbox-wager-resolve")
             if (contract.type() != ContractType.WAGER && status == ContractStatus.DISPUTED) return ui("inbox-dispute-resolve")
         }
         if (status == ContractStatus.PENDING_ACCEPT && id == contract.contractorUuid()) return ui("inbox-accept-invite")
@@ -2064,22 +2069,26 @@ class ContractGui(private val plugin: ContractPlugin) : Listener, Terminable {
 
     private fun canDispute(contract: Contract): Boolean {
         val status = contract.status()
-        return status == ContractStatus.IN_PROGRESS || status == ContractStatus.SUBMITTED
+        return (status == ContractStatus.IN_PROGRESS || status == ContractStatus.SUBMITTED) && !EscrowGuard.lockedByRegion(contract)
     }
 
     private fun canAcceptInvitation(player: Player, contract: Contract): Boolean = player.uniqueId == contract.contractorUuid()
 
-    private fun canCancel(player: Player, contract: Contract): Boolean = contract.participantByUuid(player.uniqueId).isPresent
+    private fun canCancel(player: Player, contract: Contract): Boolean =
+        contract.participantByUuid(player.uniqueId).isPresent && contract.status() != ContractStatus.DISPUTED &&
+            !EscrowGuard.lockedByRegion(contract)
 
     private fun canMediate(contract: Contract): Boolean =
-        contract.arbiterAccepted() && !contract.status().isFinal() && contract.status() != ContractStatus.SCHEDULED && contract.status() != ContractStatus.OPEN && contract.status() != ContractStatus.PENDING_ACCEPT
+        contract.arbiterAccepted() && !contract.status().isFinal() && contract.status() != ContractStatus.SCHEDULED &&
+            !contract.status().awaitsAcceptance() && !EscrowGuard.needsAdminReview(contract)
 
     private fun isParty(contract: Contract, uuid: UUID): Boolean =
         contract.participantByUuid(uuid).map { participant -> participant.role() == ParticipantRole.PARTY_A || participant.role() == ParticipantRole.PARTY_B }.orElse(false)
 
     private fun isArbiter(contract: Contract, uuid: UUID): Boolean = contract.arbiter()?.uuid() == uuid
 
-    private fun isDisputeInitiator(contract: Contract, uuid: UUID): Boolean = contract.metadata["dispute-by"] == uuid.toString()
+    private fun isDisputeInitiator(contract: Contract, uuid: UUID): Boolean =
+        contract.metadata["dispute-by"] == uuid.toString() && !EscrowGuard.needsAdminReview(contract)
 
     private fun pagination(size: Int): Pagination = Pagination(size, BOARD_SLOTS.size)
 

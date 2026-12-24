@@ -30,8 +30,7 @@ class ObjectiveListener(private val plugin: ContractPlugin) : Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onCraft(event: CraftItemEvent) {
         val player = event.whoClicked as? Player ?: return
-        val result = event.recipe.result
-        record(player, ObjectiveType.CRAFT_ITEM, result.type.name, result.amount.coerceAtLeast(1))
+        record(player, ObjectiveType.CRAFT_ITEM, event.recipe.result.type.name, CraftedAmount.of(event))
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

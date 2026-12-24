@@ -492,6 +492,11 @@ class ContractService @JvmOverloads constructor(
     fun recoverPendingTransactions() {
         val entries = pending.loadAll()
         for (entry in entries) {
+            if (entry.contractId()?.let(storage::isUnreadable) == true) {
+                // The escrow is still on file: refunding now would pay twice once the contract is repaired.
+                plugin.log().severe("Contract ${entry.contractId()} cannot be read; retaining journal ${entry.id()}")
+                continue
+            }
             if (entry.contractId()?.let { storage.findById(it).orElse(null)?.type() } == ContractType.LOAN) {
                 plugin.log().severe("Loan transfer recovery is not enabled; retaining journal ${entry.id()}")
                 continue
@@ -598,7 +603,7 @@ class ContractService @JvmOverloads constructor(
         logEvent(
             contract,
             now,
-            "SETTLEMENT_RECOVERY_REQUIRED",
+            EscrowGuard.RECOVERY_EVENT,
             "pending ${entry.type()} ${entry.id()} purpose=${entry.purpose()} player=${entry.playerUuid()} amount=${entry.amount()} payout=${entry.payoutKey()}",
         )
         try {
@@ -1186,12 +1191,13 @@ class ContractService @JvmOverloads constructor(
         if (contract.type() != ContractType.WAGER) {
             return ServiceResult.fail(ui("err-not-wager"))
         }
-        if (contract.status() != ContractStatus.IN_PROGRESS && contract.status() != ContractStatus.SUBMITTED) {
-            return ServiceResult.fail(ui("err-not-resolvable"))
-        }
         val arbiterParticipant = contract.arbiter()
         if (arbiterParticipant == null || arbiterParticipant.uuid() == null || arbiterParticipant.uuid() != arbiter.uniqueId) {
             return ServiceResult.fail(ui("err-arbiter-only"))
+        }
+        playerDecisionBlock(contract)?.let { return it }
+        if (!EscrowGuard.canRuleOnWager(contract)) {
+            return ServiceResult.fail(ui("err-not-resolvable"))
         }
 
         val condition: PayoutCondition
@@ -1244,9 +1250,10 @@ class ContractService @JvmOverloads constructor(
         if (contract.status().isFinal()) {
             return ServiceResult.fail(ui("err-final-not-mediatable"))
         }
-        if (contract.status() == ContractStatus.OPEN || contract.status() == ContractStatus.PENDING_ACCEPT) {
+        if (contract.status() == ContractStatus.SCHEDULED || contract.status().awaitsAcceptance()) {
             return ServiceResult.fail(ui("err-not-active-mediate"))
         }
+        playerDecisionBlock(contract)?.let { return it }
         val normalized = decision.lowercase(Locale.ROOT)
         if (contract.type() == ContractType.WAGER && (normalized == "a" || normalized == "owner")) {
             return resolveWager(mediator, contract, "a")
@@ -1278,6 +1285,18 @@ class ContractService @JvmOverloads constructor(
             return settle(contract, PayoutCondition.SUCCESS, ContractStatus.COMPLETED, "MEDIATOR_PAID", "${mediator.name} mediated for contractor")
         }
         return settle(contract, condition, ContractStatus.COMPLETED, eventType, "${mediator.name} mediated for $label")
+    }
+
+    /** Shared refusal for every decision that players, not admins, make about money already in escrow. */
+    private fun playerDecisionBlock(contract: Contract): ServiceResult? {
+        if (EscrowGuard.lockedByRegion(contract)) {
+            val region = contract.metadata[RegionFundingMetadata.REGION_ID].orEmpty()
+            return ServiceResult.fail(ui("err-region-decides", mapOf("region" to region)))
+        }
+        if (EscrowGuard.needsAdminReview(contract)) {
+            return ServiceResult.fail(ui("err-admin-review-required"))
+        }
+        return null
     }
 
     private fun isAssignedArbiter(player: Player, contract: Contract): Boolean {
@@ -1606,12 +1625,17 @@ class ContractService @JvmOverloads constructor(
         if (contract.status() == ContractStatus.PENDING_ACCEPT && isOwner) {
             return refundPendingAcceptance(contract, ContractStatus.CANCELLED, "CANCELLED_PENDING", "${player.name} cancelled the pending invitation")
         }
-        if (contract.status() == ContractStatus.IN_PROGRESS && isContractor) {
+        val running = contract.status() == ContractStatus.IN_PROGRESS || contract.status() == ContractStatus.SUBMITTED
+        if (running) {
+            playerDecisionBlock(contract)?.let { return it }
+        }
+        // Either side of a wager could otherwise void it the moment they are about to lose.
+        if (contract.status() == ContractStatus.IN_PROGRESS && isContractor && contract.type() != ContractType.WAGER) {
             return refund(contract, ContractStatus.CANCELLED, "CONTRACTOR_CANCELLED", "${player.name} gave up the contract")
         }
-        if (contract.status() == ContractStatus.IN_PROGRESS || contract.status() == ContractStatus.SUBMITTED) {
+        if (running) {
             contract.status(ContractStatus.DISPUTED)
-            contract.disputeReason(ui("dispute-cancel-request"))
+            contract.disputeReason(ui(if (contract.type() == ContractType.WAGER) "dispute-cancel-wager" else "dispute-cancel-request"))
             logEvent(contract, now, "DISPUTED", "${player.name} requested cancellation during active work")
             return dirty(contract)
         }
@@ -1637,9 +1661,13 @@ class ContractService @JvmOverloads constructor(
         if (contract.status() == ContractStatus.DISPUTED) {
             return ServiceResult.fail(ui("err-already-disputed"))
         }
+        if (contract.status() == ContractStatus.SCHEDULED || contract.status().awaitsAcceptance()) {
+            return ServiceResult.fail(ui("err-dispute-not-active"))
+        }
         if (!canInitiatePlayerDispute(contract.status())) {
             return ServiceResult.fail(ui("err-dispute-final"))
         }
+        playerDecisionBlock(contract)?.let { return it }
         val now = System.currentTimeMillis()
         // Remember who raised it and the state to return to, so the initiator can withdraw it later.
         contract.metadata["dispute-by"] = playerUuid.toString()
@@ -1663,6 +1691,9 @@ class ContractService @JvmOverloads constructor(
             return ServiceResult.fail(ui("err-alliance-settlement-blocked"))
         if (contract.status() != ContractStatus.DISPUTED) {
             return ServiceResult.fail(ui("err-withdraw-not-disputed"))
+        }
+        if (EscrowGuard.needsAdminReview(contract)) {
+            return ServiceResult.fail(ui("err-admin-review-required"))
         }
         val raisedBy = contract.metadata["dispute-by"]
         val previousName = contract.metadata["dispute-prev-status"]
@@ -1705,6 +1736,9 @@ class ContractService @JvmOverloads constructor(
         }
         if (contract.payoutsFor(PayoutCondition.SUCCESS).isEmpty()) {
             return ServiceResult.fail(ui("err-no-success-rule"))
+        }
+        if (!EscrowGuard.counterpartyJoined(contract)) {
+            return ServiceResult.fail(ui("err-counterparty-not-paid"))
         }
         return pay(contract, "ADMIN_PAID", "$adminName forced payment")
     }
@@ -1919,6 +1953,7 @@ class ContractService @JvmOverloads constructor(
         val ownerUuid = contract.ownerUuid() ?: throw NullPointerException("ownerUuid")
         val bonus = economy.deposit(ownerUuid, extra)
         if (!bonus.success()) {
+            logEvent(contract, System.currentTimeMillis(), "CREATION_FEE_REFUND_FAILED", "${extra.toPlainString()} to $ownerUuid: ${bonus.reason()}")
             return ServiceResult.fail(ui("err-refund-bonus-failed", mapOf("reason" to bonus.reason())))
         }
         val baseContract = base.contract() ?: throw NullPointerException("contract")
@@ -1931,13 +1966,7 @@ class ContractService @JvmOverloads constructor(
         eventType: String,
         detail: String,
     ): ServiceResult {
-        val creatorRole = if (contract.type() == ContractType.SERVICE) ParticipantRole.OWNER else ParticipantRole.PARTY_A
-        val creatorRefund = PayoutRule(
-            PayoutCondition.FAILURE,
-            creatorRole,
-            PayoutRecipient.participant(creatorRole),
-            BigDecimal("100"),
-        )
+        val creatorRefund = EscrowGuard.creatorRefund(contract, PayoutCondition.FAILURE)
         return settleWithRules(contract, listOf(creatorRefund), "PENDING_ACCEPT_REFUND", status, eventType, detail)
     }
 
@@ -1948,15 +1977,11 @@ class ContractService @JvmOverloads constructor(
         eventType: String,
         detail: String,
         allowRegionLocked: Boolean = false,
-    ): ServiceResult = settleWithRules(
-        contract,
-        contract.payoutsFor(condition),
-        condition.name,
-        newStatus,
-        eventType,
-        detail,
-        allowRegionLocked,
-    )
+    ): ServiceResult {
+        val rules = EscrowGuard.payoutRules(contract, condition)
+            ?: return ServiceResult.fail(ui("err-counterparty-not-paid"))
+        return settleWithRules(contract, rules, condition.name, newStatus, eventType, detail, allowRegionLocked)
+    }
 
     private fun settleWithRules(
         contract: Contract,
@@ -2014,7 +2039,7 @@ class ContractService @JvmOverloads constructor(
         val now = System.currentTimeMillis()
         contract.status(ContractStatus.DISPUTED)
         contract.disputeReason(ui("dispute-settlement-interrupted", mapOf("id" to settlementId)))
-        logEvent(contract, now, "SETTLEMENT_INTERRUPTED", "$reason; pending $settlementId")
+        logEvent(contract, now, EscrowGuard.INTERRUPTED_EVENT, "$reason; pending $settlementId")
         try {
             storage.save()
             tryClearPending(settlementId)
@@ -2218,14 +2243,6 @@ class ContractService @JvmOverloads constructor(
         val ruleGemBlocked: Int,
     )
 
-    private fun markDisputed(contract: Contract, reason: String): ServiceResult {
-        val now = System.currentTimeMillis()
-        contract.status(ContractStatus.DISPUTED)
-        contract.disputeReason(reason)
-        logEvent(contract, now, "DISPUTED", reason)
-        return dirty(contract)
-    }
-
     private fun dirty(contract: Contract): ServiceResult {
         storage.markDirty()
         return ServiceResult.ok(contract)
@@ -2274,10 +2291,12 @@ class ContractService @JvmOverloads constructor(
 
         @JvmStatic
         fun canInitiatePlayerDispute(status: ContractStatus): Boolean =
-            status != ContractStatus.DISPUTED && !status.isFinal()
+            status == ContractStatus.IN_PROGRESS || status == ContractStatus.SUBMITTED
 
+        /** Earlier builds also accepted disputes before acceptance; their initiators can still step back. */
         @JvmStatic
-        fun isRestorableDisputeStatus(status: ContractStatus): Boolean = canInitiatePlayerDispute(status)
+        fun isRestorableDisputeStatus(status: ContractStatus): Boolean =
+            status != ContractStatus.DISPUTED && !status.isFinal()
 
         @JvmStatic
         fun requiresBatchPermission(contractCount: Int): Boolean = contractCount > 1

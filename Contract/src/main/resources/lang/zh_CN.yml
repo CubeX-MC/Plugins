@@ -1,4 +1,4 @@
-lang-version: 9
+lang-version: 10
 prefix: "<#F4D03F>[Contract]<#F1F5F9> "
 
 status:
@@ -826,6 +826,9 @@ ui:
   claim-inventory-full: "背包空间不足,请清理后再领取"
   claim-save-failed: "保存领取状态失败,已回滚背包: <error>"
   err-auto-settle-blocked: "合同当前不可自动结算"
+  err-region-decides: "这份对赌由场地 <region> 的比赛决定胜负，比赛结束前不能取消、争议或裁决"
+  err-admin-review-required: "有一笔付款没有确认到账，为避免重复付款，只有管理员核对后才能处理这份合同"
+  err-counterparty-not-paid: "对方还没有接受合同并付款，不能付给任何一方；可以退款给创建者"
   err-approve-unsupported: "这个合同类型不能用 approve 确认"
   err-approve-status: "只有进行中或待确认的合同可以确认付款"
   err-approve-owner-only: "只有雇主可以确认这个合同"
@@ -836,6 +839,7 @@ ui:
   err-dispute-contractor-blocked: "当前不允许接单者发起争议"
   err-already-disputed: "合同已经处于争议状态"
   err-dispute-final: "已结束的合同不能发起争议"
+  err-dispute-not-active: "合同还没有生效，不需要发起争议：创建者可以直接取消，受邀方不接受即可"
   err-withdraw-not-disputed: "只有处于争议中的合同可以撤销争议"
   err-withdraw-admin-only: "这个争议需要管理员处理，不能自行撤销"
   err-withdraw-initiator-only: "只有发起争议的玩家可以撤销争议"
@@ -857,6 +861,7 @@ ui:
 
   # ---- 写入合同的争议说明(服务器语言) ------------------------------------------
   dispute-cancel-request: "取消请求需要管理员处理"
+  dispute-cancel-wager: "一方要求取消对赌，等待仲裁者裁决或退回双方押注"
   dispute-settlement-interrupted: "结算中断，需要管理员核对 pending transaction <id>"
 
 terms:
@@ -893,6 +898,7 @@ messages:
   claim-success: "<prefix><#69DB7C>已领取合同暂存物品。"
   approve-success: "<prefix><#69DB7C>合同已确认，已向 <#FFE066><player> <#69DB7C>支付 <#FFE066><amount><#69DB7C>。"
   cancel-success: "<prefix><#69DB7C>合同已取消，资金已按规则处理。"
+  cancel-disputed: "<prefix><#FFE066>取消请求已提交，合同 <#CFD8DC>#<id> <#FFE066>转入争议；裁决前资金继续托管。"
   dispute-success: "<prefix><#FFE066>合同已进入争议状态，等待管理员处理。"
   withdraw-success: "<prefix><#69DB7C>已撤销争议，合同恢复到争议前的状态。"
   admin-pay-success: "<prefix><#69DB7C>已强制支付合同 <#FFE066>#<id><#69DB7C>。"

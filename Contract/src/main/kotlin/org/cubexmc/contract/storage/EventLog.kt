@@ -4,6 +4,7 @@ import org.cubexmc.contract.ContractPlugin
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -32,7 +33,7 @@ class EventLog(private val plugin: ContractPlugin) {
             " | " + type +
             " | " + sanitize(detail) +
             System.lineSeparator()
-        FileWriter(file, true).use { writer -> writer.write(line) }
+        FileWriter(file, StandardCharsets.UTF_8, true).use { writer -> writer.write(line) }
     }
 
     private fun sanitize(detail: String?): String {

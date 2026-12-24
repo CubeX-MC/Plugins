@@ -172,7 +172,8 @@ Only an explicit batch/publication identity may merge children.
 Default resources:
 
 - `config.yml` (`config-version: 7`; v6→v7 merges review limit defaults)
-- Both bundled locales use `lang-version: 9` (v8→v9 merges review keys without replacing edits).
+- Both bundled locales use `lang-version: 10` (v8→v9 merges review keys, v9→v10 the refusal messages for
+  disputes, rulings and unpaid counterparties; neither replaces edits).
 - `plugin.yml`
 - `lang/zh_CN.yml`
 - `lang/en_US.yml`

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- **Wager and dispute safety (2026-12-23)**: a refund, a payout or a ruling never hands out a stake that was not collected, and refunding an accepted wager returns both stakes. One side cancelling a running wager now opens a dispute instead of voiding the bet; the named arbiter can still rule while it is disputed. A dispute can only be raised once a contract is running. While a Regions match holds a wager, or after a payout with an unknown result, players and arbiters are refused and only the match or an admin decides. `/contract admin pay` is refused until the other side has paid in.
+- **Unreadable data is kept (2026-12-23)**: a contract that cannot be read stays in `contract.yml` unchanged, out of the game, and its journal entries are not refunded; before, the next save dropped it together with its escrow. A corrupt `reputation.yml`, `batch-acceptance.yml` or `templates.yml` is set aside as `<name>.unreadable-<time>` instead of being overwritten. These files are now all saved atomically.
+- **Crafting objectives (2026-12-23)**: shift-click counts every item made, and a click that crafts nothing counts nothing. `events.log` is always UTF-8.
+- **Language v9 → v10 (2026-12-23)**: adds the messages for these refusals; edited wording is kept and the old file is backed up.
 - **Help, usage and typo correction (2026-12-22)**: `/contract help [command]` lists only what the sender may run, players can click a line to fill it in, a wrong argument shows the usage of that one command, and a mistyped subcommand gets one suggestion. Command names and permission nodes are unchanged. `/contract admin` now follows the individual admin permissions, so a single delegated node is enough. Lines in `/contract list` open the contract's details when clicked.
 - **Minecraft 26.4.1 (2026-12-22)**: enable, a set of console commands, reload and shutdown checked on Paper build 83 (alpha) and Folia 26.3. An installed but disabled Vault is treated as absent.
 

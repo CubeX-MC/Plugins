@@ -8,7 +8,7 @@
 | 文件/段 | 格式标记 | 当前含义与兼容边界 |
 |---|---|---|
 | config.yml | config-version 7 | 旧无版本按 v1；逐步迁移至 7，6→7 只补评价限制。MigrationRunner 留升级前备份，保留已有配置 |
-| lang/zh_CN.yml、en_US.yml | lang-version 9 | 1→2 旧颜色/占位符、2→3 全段 MiniMessage；3→9 各功能补键。两语言分别迁移，已有措辞优先 |
+| lang/zh_CN.yml、en_US.yml | lang-version 10（登记当日为 9，2026-12-23 补 9→10） | 1→2 旧颜色/占位符、2→3 全段 MiniMessage；3→10 各功能补键。两语言分别迁移，已有措辞优先 |
 | contract.yml | 无全局版本键 | contracts.<id>；原四类型兼容，SERVICE 旧物品池权威。可选 batch、scheduled-at、item-claims、alliance 段按各自规则读取，不猜测全局版本 |
 | contract.yml alliance | version 1 | UUID 签署/审批，MONEY stake 是唯一本金条款；无效联盟整库加载失败，不能跳过或回退到缺成员的旧备份 |
 | contract.yml loan（开发底层） | version 1 | 本金/还款额/期限、放款与结束时间、生命周期；无效记录停止加载。尚无生产玩家入口 |

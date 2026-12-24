@@ -535,7 +535,8 @@ class ContractCommand(private val plugin: ContractPlugin) : CommandExecutor, Tab
             )))
             return true
         }
-        send(sender, plugin.lang().message("cancel-success", mapOf("id" to cancelled.shortId())))
+        val key = if (cancelled.status() == ContractStatus.DISPUTED) "cancel-disputed" else "cancel-success"
+        send(sender, plugin.lang().message(key, mapOf("id" to cancelled.shortId())))
         return true
     }
 

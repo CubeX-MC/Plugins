@@ -47,6 +47,9 @@ class ContractStorage : Reloadable, Terminable {
     private val logger: CubexLogger
     private val contracts: MutableMap<String, Contract> = LinkedHashMap()
 
+    /** Records this version cannot read. Saving writes them back as they were, for an admin to repair. */
+    private val unreadable: MutableMap<String, ConfigurationSection> = LinkedHashMap()
+
     @Volatile
     private var dirty = false
 
@@ -81,12 +84,14 @@ class ContractStorage : Reloadable, Terminable {
         // Read into a temp map first so a failed/recovered load never leaves the live map half-populated.
         val loaded = readContracts()
         contracts.clear()
-        contracts.putAll(loaded)
+        contracts.putAll(loaded.contracts)
+        unreadable.clear()
+        unreadable.putAll(loaded.unreadable)
     }
 
-    private fun readContracts(): Map<String, Contract> {
+    private fun readContracts(): LoadedContracts {
         if (!file.exists()) {
-            return LinkedHashMap()
+            return LoadedContracts(emptyMap(), emptyMap())
         }
         try {
             return parseContracts(loadStrict(file))
@@ -98,7 +103,7 @@ class ContractStorage : Reloadable, Terminable {
             if (backupFile.exists()) {
                 try {
                     val recovered = parseContracts(loadStrict(backupFile))
-                    logger.warn("Recovered ${recovered.size} contracts from ${backupFile.name}.")
+                    logger.warn("Recovered ${recovered.contracts.size} contracts from ${backupFile.name}.")
                     return recovered
                 } catch (backup: Exception) {
                     logger.severe("Backup ${backupFile.name} is also unreadable: ${backup.message}")
@@ -118,9 +123,10 @@ class ContractStorage : Reloadable, Terminable {
         return yaml
     }
 
-    private fun parseContracts(yaml: YamlConfiguration): Map<String, Contract> {
+    private fun parseContracts(yaml: YamlConfiguration): LoadedContracts {
         val result = LinkedHashMap<String, Contract>()
-        val root = yaml.getConfigurationSection("contracts") ?: return result
+        val held = LinkedHashMap<String, ConfigurationSection>()
+        val root = yaml.getConfigurationSection("contracts") ?: return LoadedContracts(result, held)
         for (id in root.getKeys(false)) {
             val section = root.getConfigurationSection(id) ?: continue
             try {
@@ -133,10 +139,14 @@ class ContractStorage : Reloadable, Terminable {
                 if (section.getString("type") == ContractType.ALLIANCE.name) {
                     throw InvalidFinancialDataException("Invalid alliance $id; refusing to discard funded signatures", ex)
                 }
-                logger.warn("Skipping malformed contract $id: ${ex.message}")
+                held[id] = section
+                logger.severe(
+                    "Contract $id cannot be read (${ex.message}). It stays in ${file.name} unchanged and unavailable " +
+                        "in game; stop the server before repairing the entry.",
+                )
             }
         }
-        return result
+        return LoadedContracts(result, held)
     }
 
     @Throws(IOException::class)
@@ -149,6 +159,9 @@ class ContractStorage : Reloadable, Terminable {
         val root = yaml.createSection("contracts")
         for (contract in contracts.values) {
             writeContract(root.createSection(contract.id()), contract)
+        }
+        for ((id, section) in unreadable) {
+            root[id] = section
         }
         saveAtomically(yaml)
         dirty = false
@@ -207,6 +220,10 @@ class ContractStorage : Reloadable, Terminable {
     @Synchronized
     fun findById(id: String): Optional<Contract> = Optional.ofNullable(contracts[id])
 
+    /** The file still holds this contract, but this version could not read it. */
+    @Synchronized
+    fun isUnreadable(id: String): Boolean = unreadable.containsKey(id)
+
     @Synchronized
     fun all(): List<Contract> =
         contracts.values.stream()
@@ -237,6 +254,7 @@ class ContractStorage : Reloadable, Terminable {
                     if (p.uuid() != null) {
                         p.displayName(resolveName(p.uuid(), p.displayName()))
                     }
+                    if (type != ContractType.SERVICE) requireStakedItems(entry, p)
                     participants.add(p)
                 }
             }
@@ -311,6 +329,12 @@ class ContractStorage : Reloadable, Terminable {
             contract.loanAgreement(LoanAgreement.fromMap(loan.getValues(false)))
         }
         return contract
+    }
+
+    /** Losing one staked stack on load would lose it for good on the next save. SERVICE keeps its items in pools. */
+    private fun requireStakedItems(raw: Map<*, *>, participant: Participant) {
+        val stored = (raw["stake"] as? List<*>).orEmpty().count { it is Map<*, *> && it["item"] != null }
+        require(participant.itemStake().size == stored) { "a staked item of ${participant.role()} cannot be rebuilt" }
     }
 
     /** Migrate pre-abstraction yaml entries (owner-uuid / reward / commission-percent flat keys). */
@@ -540,7 +564,7 @@ class ContractStorage : Reloadable, Terminable {
                     }
                 }
             } catch (ex: RuntimeException) {
-                logger.warn("Skipping malformed stored $path item: ${ex.message}")
+                throw IllegalArgumentException("a stored item in $path cannot be rebuilt: ${ex.message}", ex)
             }
         }
         return result
@@ -579,6 +603,11 @@ class ContractStorage : Reloadable, Terminable {
 
     private fun nullableLong(section: ConfigurationSection, path: String): Long? =
         if (section.contains(path)) section.getLong(path) else null
+
+    private class LoadedContracts(
+        val contracts: Map<String, Contract>,
+        val unreadable: Map<String, ConfigurationSection>,
+    )
 
     private class InvalidFinancialDataException(message: String, cause: RuntimeException) :
         IllegalStateException(message, cause)

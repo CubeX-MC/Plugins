@@ -82,7 +82,10 @@ class ContractServiceRecoveryTest {
 
     @Test
     void disputesCannotBeOpenedOrRestoredFromDisputedOrFinalStates() {
-        assertTrue(ContractService.canInitiatePlayerDispute(ContractStatus.OPEN));
+        assertTrue(ContractService.canInitiatePlayerDispute(ContractStatus.IN_PROGRESS));
+        assertFalse(ContractService.canInitiatePlayerDispute(ContractStatus.OPEN));
+        assertFalse(ContractService.canInitiatePlayerDispute(ContractStatus.PENDING_ACCEPT));
+        assertTrue(ContractService.isRestorableDisputeStatus(ContractStatus.PENDING_ACCEPT));
         assertTrue(ContractService.isRestorableDisputeStatus(ContractStatus.SUBMITTED));
         assertFalse(ContractService.canInitiatePlayerDispute(ContractStatus.DISPUTED));
         assertFalse(ContractService.isRestorableDisputeStatus(ContractStatus.DISPUTED));

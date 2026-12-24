@@ -57,12 +57,8 @@ class BatchAcceptanceStore : Reloadable, Terminable {
 
     @Synchronized
     fun load() {
+        val yaml = SideFiles.read(file, logger)
         records.clear()
-        if (!file.exists()) {
-            dirty = false
-            return
-        }
-        val yaml = YamlConfiguration.loadConfiguration(file)
         val batches = yaml.getConfigurationSection("batches")
         if (batches != null) {
             for (batchId in batches.getKeys(false)) {
@@ -108,8 +104,7 @@ class BatchAcceptanceStore : Reloadable, Terminable {
                 yaml["$path.contract-id"] = record.contractId
             }
         }
-        file.parentFile?.mkdirs()
-        yaml.save(file)
+        SideFiles.write(file, yaml)
         dirty = false
     }
 

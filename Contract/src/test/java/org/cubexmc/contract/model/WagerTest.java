@@ -102,14 +102,14 @@ class WagerTest {
     }
 
     @Test
-    void failureOnlyRefundsPartyA() {
-        // 当 opponent 拒绝接受,PARTY_B 还没押注,只退 PARTY_A
+    void failureReturnsBothStakesInFull() {
+        // 对方未接受时由 EscrowGuard 只退创建者；这里的规则只用于双方都已押注的合同
         Contract c = makeWager(new BigDecimal("100"), new BigDecimal("5"));
         List<PayoutRule> rules = c.payoutsFor(PayoutCondition.FAILURE);
-        assertEquals(1, rules.size());
-        PayoutRule rule = rules.get(0);
-        assertEquals(ParticipantRole.PARTY_A, rule.source());
-        assertEquals(ParticipantRole.PARTY_A, rule.recipient().role());
-        assertEquals(new BigDecimal("100.00"), rule.applyTo(new BigDecimal("100")));
+        assertEquals(2, rules.size());
+        for (PayoutRule rule : rules) {
+            assertEquals(rule.source(), rule.recipient().role());
+            assertEquals(new BigDecimal("100.00"), rule.applyTo(new BigDecimal("100")));
+        }
     }
 }

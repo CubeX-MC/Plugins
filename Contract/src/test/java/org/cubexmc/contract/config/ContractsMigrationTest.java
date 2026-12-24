@@ -319,6 +319,28 @@ class ContractsMigrationTest {
         }
     }
 
+    @Test
+    void settlementMessagesAreAddedInBothLocalesAndKeepOperatorWording() throws Exception {
+        for (String locale : java.util.List.of("zh_CN", "en_US")) {
+            Path langFile = tempDir.resolve("lang").resolve(locale + ".yml");
+            Files.createDirectories(langFile.getParent());
+            Files.writeString(langFile, "lang-version: 9\nui:\n  err-dispute-final: Custom wording\n");
+            ContractPlugin plugin = mockPlugin();
+            when(plugin.getResource("lang/" + locale + ".yml")).thenAnswer(i ->
+                Files.newInputStream(Path.of("src/main/resources/lang/" + locale + ".yml")));
+            MigrationRunner runner = new MigrationRunner(plugin);
+            MigrationPlan plan = MigrationPlan.yaml("Settlement lang", "lang/" + locale + ".yml")
+                .versionKey("lang-version").targetVersion(10).addStep(new LangV9ToV10Step(plugin));
+            assertTrue(runner.run(plan).migrated());
+            assertTrue(runner.run(plan).skipped());
+            YamlConfiguration lang = YamlConfiguration.loadConfiguration(langFile.toFile());
+            assertEquals(10, lang.getInt("lang-version"));
+            assertEquals("Custom wording", lang.getString("ui.err-dispute-final"));
+            assertNotNull(lang.getString("ui.err-counterparty-not-paid"));
+            assertNotNull(lang.getString("messages.cancel-disputed"));
+        }
+    }
+
     private ContractPlugin mockPlugin() {
         ContractPlugin plugin = mock(ContractPlugin.class);
         // Mockito's inline mock maker intercepts final methods too, so log() would otherwise

@@ -13,9 +13,6 @@ import org.cubexmc.core.Reloadable
 import org.cubexmc.core.Terminable
 import java.io.File
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.LinkedHashMap
 import java.util.UUID
 import org.cubexmc.core.CubexLogger
@@ -38,18 +35,13 @@ class ContractTemplateStore(
     @Synchronized
     fun load() {
         val loaded = LinkedHashMap<String, ContractTemplate>()
-        if (file.exists()) {
-            val yaml = YamlConfiguration.loadConfiguration(file)
-            val root = yaml.getConfigurationSection("templates")
-            if (root != null) {
-                for (id in root.getKeys(false)) {
-                    try {
-                        val section = root.getConfigurationSection(id) ?: continue
-                        loaded[id] = read(id, section)
-                    } catch (ex: RuntimeException) {
-                        logger.warn("Skipping malformed contract template $id: ${ex.message}")
-                    }
-                }
+        val root = SideFiles.read(file, logger).getConfigurationSection("templates")
+        for (id in root?.getKeys(false).orEmpty()) {
+            try {
+                val section = root?.getConfigurationSection(id) ?: continue
+                loaded[id] = read(id, section)
+            } catch (ex: RuntimeException) {
+                logger.warn("Skipping malformed contract template $id: ${ex.message}")
             }
         }
         templates.clear()
@@ -80,20 +72,8 @@ class ContractTemplateStore(
         val yaml = YamlConfiguration()
         val root = yaml.createSection("templates")
         for (template in templates.values) write(root.createSection(template.id), template)
-        val target = file.toPath()
-        Files.createDirectories(target.parent)
-        val temp = Files.createTempFile(target.parent, "templates", ".tmp")
-        try {
-            yaml.save(temp.toFile())
-            try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-            }
-            dirty = false
-        } finally {
-            Files.deleteIfExists(temp)
-        }
+        SideFiles.write(file, yaml)
+        dirty = false
     }
 
     private fun read(id: String, section: ConfigurationSection): ContractTemplate {

@@ -120,12 +120,8 @@ class ReputationStore : Reloadable, Terminable {
     }
 
     fun load() {
+        val yaml = SideFiles.read(file, logger)
         records.clear()
-        if (!file.exists()) {
-            dirty = false
-            return
-        }
-        val yaml = YamlConfiguration.loadConfiguration(file)
         for (key in yaml.getKeys(false)) {
             val uuid = try {
                 UUID.fromString(key)
@@ -163,8 +159,7 @@ class ReputationStore : Reloadable, Terminable {
             yaml.set("$path.last-active", record.lastActive)
         }
         try {
-            file.parentFile?.mkdirs()
-            yaml.save(file)
+            SideFiles.write(file, yaml)
             dirty = false
         } catch (ex: IOException) {
             logger.warn("Failed to save reputation: ${ex.message}")
