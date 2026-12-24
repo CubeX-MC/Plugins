@@ -231,6 +231,22 @@ class RegionPublishingService(private val plugin: RegionsPlugin) {
         return ServiceResult.ok()
     }
 
+    /**
+     * 永久删除场地。
+     *
+     * 先结束正在进行的比赛并还装备、退押金，再删定义：反过来的话选手会困在一块
+     * 已经不存在的场地里。
+     */
+    fun delete(sender: CommandSender, regionId: String, origin: String? = null): ServiceResult {
+        val current = plugin.regions().find(regionId) ?: return ServiceResult.failCoded("region-not-found", mapOf("id" to regionId), "Region not found: $regionId")
+        val authority = plugin.authority().canManage(sender, current)
+        if (!authority.allowed) return denied(authority)
+        quiesce(regionId, "region-delete")
+        val result = plugin.regions().remove(regionId)
+        if (result.success) plugin.audit().record(sender, regionId, "region.remove", origin)
+        return result
+    }
+
     fun rollback(sender: CommandSender, regionId: String, targetRevision: Long): ServiceResult {
         val current = plugin.regions().find(regionId) ?: return ServiceResult.failCoded("region-not-found", mapOf("id" to regionId), "Region not found: $regionId")
         val authority = if (current.lifecycle == RegionLifecycle.ARCHIVED || current.lifecycle == RegionLifecycle.FROZEN) {

@@ -3,6 +3,7 @@ package org.cubexmc.regions.service
 import org.bukkit.Location
 import org.bukkit.entity.Player
 import org.cubexmc.regions.RegionsPlugin
+import org.cubexmc.regions.match.REASON_REGION_LEAVE
 import org.cubexmc.regions.model.RegionDefinition
 import org.cubexmc.regions.model.RegionLifecycle
 import org.cubexmc.regions.model.RegionTrigger
@@ -61,7 +62,7 @@ class RegionDetectionService(private val plugin: RegionsPlugin) {
             if (region != null) {
                 plugin.triggers().fire(RegionTrigger.ON_LEAVE, player, region)
             }
-            plugin.sessions().leave(player, regionId, "region-leave")
+            plugin.sessions().leave(player, regionId, REASON_REGION_LEAVE)
         }
 
         val entered = ArrayList<RegionDefinition>()

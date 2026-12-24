@@ -338,12 +338,10 @@ internal class RegionOverviewMenu(private val gui: RegionsGui) {
                 return@promptLine
             }
             if (!gui.canManageRegion(player, region)) return@promptLine
-            plugin.sessions().cleanupRegionAll(region.id, "gui-delete-${region.id}")
-            val result = plugin.regions().remove(region.id)
+            val result = plugin.publishing().delete(player, region.id, "gui")
             if (!result.success) {
                 text.send(player, "gui.delete.failed", mapOf("reason" to text.resultReason(player, result.code, result.args, result.reason)))
             } else {
-                plugin.audit().record(player, region.id, "region.remove", "gui")
                 text.send(player, "gui.delete.ok", mapOf("id" to region.id))
             }
             openMain(player)

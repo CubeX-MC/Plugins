@@ -12,6 +12,7 @@ import org.cubexmc.regions.capability.CapabilityRisk
 import org.cubexmc.regions.capability.ModeParameterSchema
 import org.cubexmc.regions.match.JoinResult
 import org.cubexmc.regions.match.SpectateResult
+import org.cubexmc.regions.mode.activeMatchRegionId
 import org.cubexmc.regions.mode.gameStatusLine
 import org.cubexmc.regions.model.EffectConfig
 import org.cubexmc.regions.model.EffectCombination
@@ -208,12 +209,11 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
         }
         val region = requireRegion(sender, args, "/regions remove <id>") ?: return true
         if (!canManage(sender, region)) return true
-        val result = plugin.regions().remove(region.id)
+        val result = plugin.publishing().delete(sender, region.id)
         if (!result.success) {
-            plugin.lang().send(sender, "not-found", mapOf("id" to region.id))
+            plugin.lang().sendPlain(sender, "command.region-failed", mapOf("reason" to plugin.lang().resultReason(result.code, result.args, result.reason)))
             return true
         }
-        plugin.audit().record(sender, region.id, "region.remove")
         plugin.lang().sendPlain(sender, "command.region-removed", mapOf("id" to region.id))
         return true
     }
@@ -1012,12 +1012,16 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
             plugin.lang().send(sender, "player-not-found", mapOf("player" to args[1]))
             return true
         }
-        val count = plugin.sessions().cleanup(player, "manual-command")
-        plugin.trials().stop(player, "manual-cleanup")
-        plugin.combatModes().restoreIfPending(player, "manual-cleanup")
-        plugin.roundModes().restoreIfPending(player, "manual-cleanup")
-        plugin.lang().send(sender, "cleanup-done", mapOf("player" to player.name, "count" to count.toString()))
-        plugin.audit().record(sender, "<global>", "session.cleanup", "manual-command", mapOf("player" to player.name, "count" to count.toString()))
+        // 要写对方的背包和状态：Folia 上必须在他自己的实体线程里做。
+        plugin.regionScheduler().runAtEntity(player, Runnable {
+            val count = plugin.sessions().cleanup(player, "manual-command")
+            plugin.trials().stop(player, "manual-cleanup")
+            plugin.combatModes().restoreIfPending(player, "manual-cleanup")
+            plugin.roundModes().restoreIfPending(player, "manual-cleanup")
+            plugin.raceModes().restoreIfPending(player, "manual-cleanup")
+            plugin.lang().send(sender, "cleanup-done", mapOf("player" to player.name, "count" to count.toString()))
+            plugin.audit().record(sender, "<global>", "session.cleanup", "manual-command", mapOf("player" to player.name, "count" to count.toString()))
+        })
         return true
     }
 
@@ -1296,7 +1300,7 @@ class RegionsCommand(private val plugin: RegionsPlugin) : BasicCommand {
      */
     private fun currentGameRegionId(sender: CommandSender): String? {
         val player = sender as? Player ?: return null
-        plugin.combatModes().activeRegionId(player.uniqueId)?.let { return it }
+        plugin.activeMatchRegionId(player.uniqueId)?.let { return it }
         return plugin.detection().regionsAt(player.location)
             .firstOrNull { plugin.combatModes().isCombatMode(it) || plugin.raceModes().isRaceMode(it) || plugin.roundModes().isRoundMode(it) }
             ?.id

@@ -1,5 +1,6 @@
 package org.cubexmc.regions.mode
 
+import org.cubexmc.regions.match.MatchParticipant
 import org.cubexmc.regions.match.MatchPhase
 import org.cubexmc.regions.match.ParticipantState
 import java.util.Collections
@@ -60,6 +61,10 @@ class ModeRoster(val regionId: String) {
     fun isEmpty(): Boolean = participants.isEmpty() && spectators.isEmpty()
 
     fun eliminationOrderSnapshot(): List<UUID> = synchronized(eliminationOrder) { eliminationOrder.toList() }
+
+    /** 名单快照，落盘与报名页共用一份。 */
+    fun snapshot(names: (UUID) -> String): List<MatchParticipant> =
+        participants.entries.map { (playerId, state) -> MatchParticipant(playerId, names(playerId), null, state) }
 
     // ------------------------------------------------------------ 报名
 

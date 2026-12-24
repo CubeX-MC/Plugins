@@ -5,6 +5,7 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.cubexmc.regions.mode.GamePhase
+import org.cubexmc.regions.mode.activeMatchRegionId
 import org.cubexmc.regions.mode.gameStatusLine
 import org.cubexmc.regions.mode.GameStatus
 import org.cubexmc.regions.model.RegionDefinition
@@ -221,7 +222,7 @@ internal class ActivityLobbyMenu(private val gui: RegionsGui) {
 
     /** 玩家当下参与的比赛所在场地（含观战与待恢复）。 */
     private fun currentMatchRegion(player: Player): RegionDefinition? =
-        plugin.combatModes().activeRegionId(player.uniqueId)?.let { plugin.regions().find(it) }
+        plugin.activeMatchRegionId(player.uniqueId)?.let { plugin.regions().find(it) }
 
     private fun publishedRegions(player: Player): List<RegionDefinition> =
         plugin.authority().visibleRegions(player, plugin.regions().all())

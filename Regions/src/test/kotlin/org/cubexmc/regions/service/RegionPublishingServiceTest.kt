@@ -23,7 +23,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.nio.file.Path
 import java.util.logging.Logger
@@ -114,6 +117,40 @@ class RegionPublishingServiceTest {
         assertEquals(4, restored.revision)
         assertEquals(4, restored.publishedRevision)
         assertEquals(sourceOwner.toString(), restored.metadata[RegionAuthorityService.SOURCE_OWNER_METADATA])
+    }
+
+    /** 先删定义再收比赛的话，选手会困在一块已经不存在的场地里。 */
+    @Test
+    fun `deleting a region ends its match before the definition disappears`() {
+        val current = region(1, "Published")
+        `when`(registry.find("arena")).thenReturn(current)
+        `when`(registry.remove("arena")).thenReturn(ServiceResult.ok())
+        `when`(authority.canManage(sender, current)).thenReturn(AuthorityDecision.allow())
+
+        assertTrue(service.delete(sender, "arena").success)
+
+        val combat = plugin.combatModes()
+        val races = plugin.raceModes()
+        val rounds = plugin.roundModes()
+        val sessions = plugin.sessions()
+        val order = inOrder(combat, races, rounds, sessions, registry)
+        order.verify(combat).forceEnd("arena", "region-delete")
+        order.verify(races).forceEnd("arena", "region-delete")
+        order.verify(rounds).forceEnd("arena", "region-delete")
+        order.verify(sessions).cleanupRegionAll("arena", "region-delete")
+        order.verify(registry).remove("arena")
+    }
+
+    @Test
+    fun `someone who may not manage the region cannot delete it`() {
+        val current = region(1, "Published")
+        `when`(registry.find("arena")).thenReturn(current)
+        `when`(authority.canManage(sender, current)).thenReturn(AuthorityDecision.deny(AuthorityDenial.NOT_SOURCE_OWNER))
+
+        assertEquals(false, service.delete(sender, "arena").success)
+
+        verify(registry, never()).remove("arena")
+        verify(plugin.combatModes(), never()).forceEnd("arena", "region-delete")
     }
 
     @Test

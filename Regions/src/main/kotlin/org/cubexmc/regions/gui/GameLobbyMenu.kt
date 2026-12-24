@@ -11,6 +11,7 @@ import org.cubexmc.regions.match.ParticipantState
 import org.cubexmc.regions.mode.GamePhase
 import org.cubexmc.regions.mode.GameStatus
 import org.cubexmc.regions.mode.gameStatusLine
+import org.cubexmc.regions.mode.matchParticipants
 import org.cubexmc.regions.model.RegionDefinition
 import org.cubexmc.regions.model.RegionLifecycle
 
@@ -121,11 +122,7 @@ internal class GameLobbyMenu(private val gui: RegionsGui) {
         )
         val inventory = Bukkit.createInventory(holder, 54, text.component(player, "gui.game.title", mapOf("name" to region.name)))
         val modeType = region.mode?.type ?: ""
-        val participants = if (plugin.combatModes().isCombatMode(region)) {
-            plugin.combatModes().participants(region.id)
-        } else {
-            emptyList()
-        }
+        val participants = plugin.matchParticipants(region)
         inventory.setItem(
             4,
             text.named(
@@ -173,7 +170,7 @@ internal class GameLobbyMenu(private val gui: RegionsGui) {
             inventory.setItem(40, actionButton(player, action))
             // 退赛不该只存在于主按钮的某一个状态里：准备好之后主按钮是"取消准备"，
             // 没有这个按钮的话，玩家就只剩下敲命令一条路。
-            if (joined && plugin.combatModes().isCombatMode(region) && action != GameLobbyRules.LobbyAction.LEAVE) {
+            if (joined && action != GameLobbyRules.LobbyAction.LEAVE) {
                 inventory.setItem(38, text.item(player, Material.BARRIER, "gui.game.leave"))
             }
         }
@@ -270,8 +267,7 @@ internal class GameLobbyMenu(private val gui: RegionsGui) {
             }
 
             GameLobbyRules.LobbyAction.LEAVE -> {
-                leaveFor(player, region)
-                open(player, region.id, 0, filter)
+                leave(player, region, filter)
             }
 
             GameLobbyRules.LobbyAction.SPECTATE -> spectate(player, region, filter)
@@ -342,7 +338,10 @@ internal class GameLobbyMenu(private val gui: RegionsGui) {
 
     /** 退赛。七种玩法都有报名名单了，所以这个按钮对每一种都有意义。 */
     private fun leave(player: Player, region: RegionDefinition, filter: LobbyFilter = LobbyFilter()) {
-        leaveFor(player, region)
+        // 与 `/regions game leave` 同一句说明：已经出局的人点了不能毫无反应。
+        if (!leaveFor(player, region)) {
+            text.send(player, "game.match.leave.not-joined", mapOf("id" to region.id))
+        }
         open(player, region.id, 0, filter)
     }
 

@@ -59,6 +59,14 @@ enum class ParticipantState {
         get() = this == ALIVE || this == WAITING || this == READY || this == RESTORING
 }
 
+/**
+ * 走出（或被传送出）场地范围时的离开原因。
+ *
+ * 观战者就是要待在场外观战点的，所以只有这个原因**不**结束观战；
+ * 断线、`leave` 与清理照常把他移出名单。
+ */
+const val REASON_REGION_LEAVE = "region-leave"
+
 /** 比赛终态的种类；显示名走 `labels.result.*`。 */
 enum class MatchOutcome {
     /** 正常分出胜负。 */

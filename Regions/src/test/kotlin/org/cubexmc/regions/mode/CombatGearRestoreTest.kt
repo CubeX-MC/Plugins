@@ -117,6 +117,22 @@ class CombatGearRestoreTest {
     }
 
     @Test
+    fun `a player whose data cannot be saved keeps the escrow record`() {
+        val harness = serviceHarness()
+        val id = harness.playerId
+        store().put(id, "arena", snapshot())
+        val service = CombatModeService(harness.plugin)
+        doThrow(IllegalStateException("disk unavailable")).`when`(harness.player).saveData()
+
+        assertThrows<IllegalStateException> { service.restoreIfPending(harness.player, "test") }
+        assertNotNull(freshLoadedRecord(id), "gear that only exists in memory must stay in escrow")
+
+        doNothing().`when`(harness.player).saveData()
+        assertTrue(service.restoreIfPending(harness.player, "test-retry"))
+        assertNull(freshLoadedRecord(id))
+    }
+
+    @Test
     fun `successful restore writes the stored snapshot before deleting the record`() {
         val harness = serviceHarness()
         val id = harness.playerId

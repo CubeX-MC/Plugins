@@ -131,6 +131,34 @@ class CombatMatchCoordinatorTest {
     }
 
     @Test
+    fun `gear returned after a match is saved with the player before the escrow is dropped`() {
+        val harness = harness()
+        val region = duelRegion()
+        val first = player("First")
+        val second = player("Second")
+        harness.register(region, first, second)
+        val escrowedWhenSaved = HashMap<UUID, Boolean>()
+        for (player in listOf(first, second)) {
+            harness.gearStore.put(player.uniqueId, region.id, emptySnapshot())
+            doAnswer {
+                escrowedWhenSaved[player.uniqueId] = harness.gearStore.peek(player.uniqueId) != null
+                null
+            }.`when`(player).saveData()
+        }
+        val coordinator = harness.coordinator()
+        coordinator.join(first, region.id)
+        coordinator.join(second, region.id)
+        harness.runDelayed()
+        coordinator.onDeath(deathOf(first))
+        harness.settle()
+
+        // 开赛时存过一次只有套装的背包；还装备后不再存盘，崩服就只剩套装（2026-12-22 实测）。
+        assertEquals(mapOf(first.uniqueId to true, second.uniqueId to true), escrowedWhenSaved)
+        assertNull(harness.gearStore.peek(first.uniqueId))
+        assertNull(harness.gearStore.peek(second.uniqueId))
+    }
+
+    @Test
     fun `mutual elimination inside the settlement window is a draw instead of a win for whoever died last`() {
         val harness = harness()
         val region = duelRegion()
@@ -265,6 +293,89 @@ class CombatMatchCoordinatorTest {
             coordinator.isPlayingLiveMatch(players[1].uniqueId),
             "弃权者还拿着比赛装备，不能用 /home 之类的指令把它带走",
         )
+    }
+
+    /** 没有托管装备时退赛者手里就是自己的东西：别让他整局都打不到人、也不会被打。 */
+    @Test
+    fun `a free for all leaver without escrowed gear is no longer shielded by the match`() {
+        val harness = harness()
+        val region = RegionDefinition(
+            id = "ffa",
+            name = "FFA",
+            source = RegionSourceRef("cuboid"),
+            mode = ModeConfig(
+                "free_for_all",
+                mapOf(
+                    "require-ready" to "false",
+                    "replace-gear" to "false",
+                    "min-players" to "3",
+                    "max-players" to "3",
+                    "spawn-points" to "world,0,64,0;world,10,64,0;world,20,64,0",
+                    "countdown-seconds" to "1",
+                ),
+            ),
+        )
+        val players = listOf(player("A"), player("B"), player("C"))
+        val outsider = player("Outsider")
+        harness.register(region, *players.toTypedArray(), outsider)
+        val coordinator = harness.coordinator()
+        players.forEach { coordinator.join(it, region.id) }
+        harness.runDelayed(COUNTDOWN_TICKS)
+
+        assertTrue(coordinator.leave(players[1], region.id))
+        harness.settle()
+
+        assertEquals(GamePhase.RUNNING, coordinator.status(region.id).phase)
+        assertEquals(
+            DamageDecision.UNRELATED,
+            coordinator.damageDecision(outsider.uniqueId, players[1].uniqueId, playerSourced = true),
+        )
+        assertEquals(
+            DamageDecision.DENY,
+            coordinator.damageDecision(players[1].uniqueId, players[0].uniqueId, playerSourced = true),
+            "退赛的人仍然不能回头影响比赛",
+        )
+    }
+
+    @Test
+    fun `walking to the outside viewing spot keeps a spectator registered`() {
+        val harness = harness()
+        val region = duelRegion()
+        val first = player("First")
+        val watcher = player("Watcher")
+        harness.register(region, first, watcher)
+        val coordinator = harness.coordinator()
+        coordinator.join(first, region.id)
+        coordinator.spectate(watcher, region.id)
+
+        coordinator.onLeave(watcher, region.id, "region-leave")
+
+        assertEquals(setOf(watcher.uniqueId), coordinator.spectatorIds(region.id))
+        assertTrue(coordinator.leave(watcher, region.id))
+        assertEquals(emptySet<UUID>(), coordinator.spectatorIds(region.id))
+    }
+
+    /** 场地中途被删或重新发布时，押的钱要按开赛时那份定义退，不能因为现在查不到就算了。 */
+    @Test
+    fun `a stake is refunded by the definition the match started with`() {
+        val funded = duelRegion(mapOf("reward-source" to "contract", "reward-contract" to "c-1"))
+        for (current in listOf(null, duelRegion())) {
+            val harness = harness()
+            val first = player("First")
+            val second = player("Second")
+            harness.register(funded, first, second)
+            val coordinator = harness.coordinator()
+            coordinator.join(first, funded.id)
+            coordinator.join(second, funded.id)
+            harness.runDelayed(COUNTDOWN_TICKS)
+            assertEquals(1, harness.rewards.reserves)
+
+            `when`(harness.registry.find(funded.id)).thenReturn(current)
+            assertTrue(coordinator.forceEnd(funded.id, "region-publish"))
+
+            assertEquals(1, harness.rewards.refunds, "current definition: ${current?.mode?.values}")
+            assertEquals(RewardState.REFUNDED, coordinator.result(funded.id)?.rewardState)
+        }
     }
 
     @Test

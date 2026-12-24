@@ -2,6 +2,9 @@ package org.cubexmc.regions.mode
 
 import org.bukkit.command.CommandSender
 import org.cubexmc.regions.RegionsPlugin
+import org.cubexmc.regions.match.MatchParticipant
+import org.cubexmc.regions.model.RegionDefinition
+import java.util.UUID
 
 /**
  * Resolves a gameplay message from the active language file.
@@ -92,4 +95,18 @@ internal fun RegionsPlugin.gameStatusLine(viewer: CommandSender?, status: GameSt
         "${lang.labelFor(viewer, "labels.counter.$id", id)} $value"
     }
     return "$base ($detail)"
+}
+
+/** 玩家当下关联的比赛场地（参赛、观战或等待装备恢复），八种玩法一起查。 */
+internal fun RegionsPlugin.activeMatchRegionId(playerId: UUID): String? =
+    combatModes().activeRegionId(playerId)
+        ?: raceModes().activeRegionId(playerId)
+        ?: roundModes().activeRegionId(playerId)
+
+/** 一块场地当前的参赛名单；没有比赛或 `free_event` 时为空。 */
+internal fun RegionsPlugin.matchParticipants(region: RegionDefinition): List<MatchParticipant> = when {
+    raceModes().isRaceMode(region) -> raceModes().participants(region.id)
+    roundModes().isRoundMode(region) -> roundModes().participants(region.id)
+    combatModes().isCombatMode(region) -> combatModes().participants(region.id)
+    else -> emptyList()
 }

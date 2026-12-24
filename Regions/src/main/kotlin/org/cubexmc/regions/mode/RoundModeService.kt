@@ -9,9 +9,11 @@ import org.bukkit.event.player.PlayerMoveEvent
 import org.cubexmc.regions.RegionsPlugin
 import org.cubexmc.regions.match.JoinResult
 import org.cubexmc.regions.match.MatchOutcome
+import org.cubexmc.regions.match.MatchParticipant
 import org.cubexmc.regions.match.MatchPhase
 import org.cubexmc.regions.match.MatchResult
 import org.cubexmc.regions.match.ParticipantState
+import org.cubexmc.regions.match.REASON_REGION_LEAVE
 import org.cubexmc.regions.match.RewardState
 import org.cubexmc.regions.match.SpectateResult
 import org.cubexmc.regions.model.EffectConfig
@@ -90,7 +92,10 @@ class RoundModeService(private val plugin: RegionsPlugin) {
     fun onLeave(player: Player, regionId: String, reason: String) {
         val state = states[regionId] ?: return
         val roster = state.roster
-        if (roster.removeSpectator(player.uniqueId)) {
+        if (roster.isSpectator(player.uniqueId)) {
+            // 观战点在场外，走出场地不等于不看了。
+            if (reason == REASON_REGION_LEAVE) return
+            roster.removeSpectator(player.uniqueId)
             plugin.releaseMatchEntry(player.uniqueId, roster.matchId)
             return
         }
@@ -102,6 +107,7 @@ class RoundModeService(private val plugin: RegionsPlugin) {
             // 进行中退出**不删记录**：他参加过这一局，结果里要能查到。
             roster.eliminate(player.uniqueId, ParticipantState.LEFT)
         } else {
+            broadcast(state, "game.match.join.leave", mapOf("player" to player.name))
             roster.remove(player.uniqueId)
             plugin.releaseMatchEntry(player.uniqueId, roster.matchId)
         }
@@ -158,7 +164,8 @@ class RoundModeService(private val plugin: RegionsPlugin) {
             plugin.releaseMatchEntry(player.uniqueId, state.roster.matchId)
             return true
         }
-        if (!state.roster.isParticipant(player.uniqueId)) return false
+        // 没报名，或者已经退赛／出局：没有什么可退的，让调用方如实说明而不是默默"成功"。
+        if (state.roster.stateOf(player.uniqueId)?.isContestant != true) return false
         onLeave(player, regionId, "leave-command")
         return true
     }
@@ -276,22 +283,36 @@ class RoundModeService(private val plugin: RegionsPlugin) {
             plugin.lang().send(sender, "no-permission")
             return true
         }
-        val state = states[regionId] ?: stateFor(region)
-        start(state.region, state, "judge")
+        val state = states[regionId]
+        if (state == null) {
+            // 没人报名也要回话，但不为此留下一局空比赛。
+            plugin.sendGame(
+                sender,
+                "game.round.waiting-players",
+                mapOf("current" to "0", "required" to minPlayers(modeValues(region)).toString()),
+            )
+            return true
+        }
+        if (state.roster.phase != MatchPhase.WAITING) {
+            plugin.sendGame(sender, "game.round.already-started", emptyMap())
+            return true
+        }
+        start(state.region, state, "judge", judge = sender)
         return true
     }
 
     @Synchronized
-    private fun start(region: RegionDefinition, state: RoundState, reason: String) {
+    private fun start(region: RegionDefinition, state: RoundState, reason: String, judge: CommandSender? = null) {
         if (state.roster.phase != MatchPhase.WAITING) return
         val values = modeValues(region)
         val minPlayers = minPlayers(values)
         if (state.roster.size() < minPlayers) {
-            broadcast(
-                state,
-                "game.round.waiting-players",
-                mapOf("current" to state.roster.size().toString(), "required" to minPlayers.toString()),
-            )
+            val counts = mapOf("current" to state.roster.size().toString(), "required" to minPlayers.toString())
+            broadcast(state, "game.round.waiting-players", counts)
+            // 发令的裁判多半不在名单里，广播到不了他。
+            if (judge != null && !(judge is Player && state.roster.isParticipant(judge.uniqueId))) {
+                plugin.sendGame(judge, "game.round.waiting-players", counts)
+            }
             return
         }
         state.roster.movePhase(MatchPhase.PREPARING)
@@ -312,10 +333,7 @@ class RoundModeService(private val plugin: RegionsPlugin) {
         assignRoles(region, state)
         val replaceGear = ModeKit.shouldReplaceGear(values, "seeker-kit", "hider-kit")
         val outside = outsideLocation(region)
-        if (!ModeMatchPersistence.begin(plugin.matchStore(), region, state.roster) {
-                plugin.server.getPlayer(it)?.name ?: it.toString()
-            }
-        ) {
+        if (!ModeMatchPersistence.begin(plugin.matchStore(), region, state.roster, ::displayName)) {
             finish(region.id, "prepare-storage", MatchOutcome.ABORTED, "game.match.reason.prepare-failed")
             return
         }
@@ -443,7 +461,10 @@ class RoundModeService(private val plugin: RegionsPlugin) {
         } else {
             state.roles.remove(hider.uniqueId)
             state.roster.eliminate(hider.uniqueId)
-            outsideLocation(region)?.let { plugin.regionScheduler().teleportAsync(hider, it) }
+            // 出局就是离开本局：当场还装备，不让他带着比赛套装、开不了箱子地等到整局结束。
+            if (!restoreParticipant(hider, region.id, "round-found")) {
+                outsideLocation(region)?.let { plugin.regionScheduler().teleportAsync(hider, it) }
+            }
             plugin.sendGame(hider, "game.round.found-eliminated", mapOf("seeker" to seeker.name))
         }
         plugin.triggers().fire(RegionTrigger.ON_FOUND, hider, region)
@@ -646,13 +667,13 @@ class RoundModeService(private val plugin: RegionsPlugin) {
     private fun escrowedFor(regionId: String): Set<UUID> =
         escrow.pendingPlayerIds().filterTo(LinkedHashSet()) { escrow.escrowedRegion(it) == regionId }
 
-    private fun restoreParticipant(player: Player, regionId: String, reason: String) {
-        if (player.isDead) return
+    /** 返回是否写回了装备；写回时 escrow 会顺带把人送到返回点。 */
+    private fun restoreParticipant(player: Player, regionId: String, reason: String): Boolean {
+        if (player.isDead) return false
         // A delayed cleanup from an earlier match must never restore a newer match's escrow.
-        if (escrow.escrowedRegion(player.uniqueId) != regionId) return
+        if (escrow.escrowedRegion(player.uniqueId) != regionId) return false
         pendingRespawn.remove(player.uniqueId, regionId)
-        runCatching { escrow.restore(player, reason) }
-            .onFailure { plugin.log().severe("Failed to restore round gear for ${player.name}: ${it.message}") }
+        return restoreIfPending(player, reason)
     }
 
     fun restoreIfPending(player: Player, reason: String): Boolean =
@@ -706,12 +727,33 @@ class RoundModeService(private val plugin: RegionsPlugin) {
     fun isGearEscrowed(playerId: UUID): Boolean = escrow.isEscrowed(playerId)
 
     fun isPlaying(playerId: UUID): Boolean =
-        states.values.any { it.roster.phase == MatchPhase.RUNNING && it.roster.isParticipant(playerId) }
+        states.values.any { it.roster.phase == MatchPhase.RUNNING && isInvolved(it, playerId) }
+
+    /**
+     * 还受比赛约束的选手：仍在场上，或者背包里还是比赛装备。
+     * 退赛／出局并拿回自己背包的人只留在结果名单里，不再封指令，也不再隔离伤害。
+     */
+    private fun isInvolved(state: RoundState, playerId: UUID): Boolean {
+        val participant = state.roster.stateOf(playerId) ?: return false
+        return participant.isContestant || escrow.isEscrowed(playerId)
+    }
+
+    /** 玩家当下关联的场地：在场上、在观战，或还有装备压在那里等恢复。 */
+    fun activeRegionId(playerId: UUID): String? =
+        states.values.firstOrNull { isInvolved(it, playerId) || it.roster.isSpectator(playerId) }?.regionId
+            ?: escrow.escrowedRegion(playerId)
+
+    /** 报名页展示用的名单。 */
+    fun participants(regionId: String): List<MatchParticipant> =
+        states[regionId]?.roster?.snapshot(::displayName).orEmpty()
+
+    private fun displayName(playerId: UUID): String =
+        plugin.server.getPlayer(playerId)?.name ?: playerId.toString()
 
     fun membership(playerId: UUID): ModeDamagePolicy.Membership? {
         for (state in states.values) {
             if (state.roster.phase == MatchPhase.CLOSED) continue
-            val participant = state.roster.isParticipant(playerId)
+            val participant = isInvolved(state, playerId)
             val spectator = state.roster.isSpectator(playerId)
             if (!participant && !spectator) continue
             return ModeDamagePolicy.Membership(state.regionId, state.roster.matchId, participant, spectator)

@@ -1,7 +1,6 @@
 package org.cubexmc.regions.mode
 
 import org.cubexmc.regions.match.MatchOutcome
-import org.cubexmc.regions.match.MatchParticipant
 import org.cubexmc.regions.match.MatchPhase
 import org.cubexmc.regions.match.MatchResult
 import org.cubexmc.regions.match.MatchSnapshot
@@ -21,7 +20,7 @@ internal object ModeMatchPersistence {
                 modeType = region.mode?.type.orEmpty(),
                 createdAtMillis = System.currentTimeMillis(),
                 options = emptyMap(),
-                participants = roster.participantIds().map { MatchParticipant(it, names(it), null, roster.stateOf(it)!!) },
+                participants = roster.snapshot(names),
                 teams = emptyMap(),
                 phase = MatchPhase.PREPARING,
                 round = 1,

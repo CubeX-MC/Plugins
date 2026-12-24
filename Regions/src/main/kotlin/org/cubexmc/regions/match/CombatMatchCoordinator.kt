@@ -9,6 +9,7 @@ import org.bukkit.inventory.ItemStack
 import org.cubexmc.regions.RegionsPlugin
 import org.cubexmc.regions.mode.CombatGearStore
 import org.cubexmc.regions.mode.GamePhase
+import org.cubexmc.regions.mode.ModeKit
 import org.cubexmc.regions.mode.GameStatus
 import org.cubexmc.regions.mode.GameArg
 import org.cubexmc.regions.mode.sendGame
@@ -360,9 +361,7 @@ class CombatMatchCoordinator(
         runtime.spectators.add(player.uniqueId)
         plugin.sendGame(player, "game.match.spectate.joined", mapOf("id" to regionId))
         // PLAN.md §5.4：观战是"到配置的场外观战点"，本轮不依赖跨世界自由旁观传送。
-        regionOf(runtime)?.let { region ->
-            outsideLocation(region)?.let { spot -> plugin.regionScheduler().teleportAsync(player, spot) }
-        }
+        outsideLocation(runtime.region)?.let { spot -> plugin.regionScheduler().teleportAsync(player, spot) }
         return SpectateResult.Joined
     }
 
@@ -370,14 +369,18 @@ class CombatMatchCoordinator(
     @Synchronized
     fun onLeave(player: Player, regionId: String, reason: String) {
         val runtime = runtimes[regionId] ?: return
-        if (runtime.spectators.remove(player.uniqueId)) plugin.releaseMatchEntry(player.uniqueId, runtime.matchId)
+        if (reason != REASON_REGION_LEAVE && runtime.spectators.remove(player.uniqueId)) {
+            plugin.releaseMatchEntry(player.uniqueId, runtime.matchId)
+        }
         val participant = runtime.participants[player.uniqueId] ?: return
         when (runtime.phase) {
             MatchPhase.WAITING -> {
                 runtime.participants.remove(player.uniqueId)
                 plugin.releaseMatchEntry(player.uniqueId, runtime.matchId)
                 persist(runtime)
-                broadcast(runtime, "game.match.join.leave", mapOf("player" to player.name))
+                val notice = mapOf("player" to player.name)
+                plugin.sendGame(player, "game.match.join.leave", notice)
+                broadcast(runtime, "game.match.join.leave", notice)
                 if (runtime.participants.isEmpty()) close(runtime, "empty")
             }
 
@@ -474,7 +477,7 @@ class CombatMatchCoordinator(
         if (participant != null && runtime.phase != MatchPhase.FINISHING && runtime.phase != MatchPhase.CLOSED) {
             if (runtime.settings.maxRounds == 1 && participant.state != ParticipantState.ALIVE) {
                 pendingRespawnRestores.remove(player.uniqueId)
-                regionOf(runtime)?.let { outsideLocation(it) }?.let { event.respawnLocation = it }
+                outsideLocation(runtime.region)?.let { event.respawnLocation = it }
                 return
             }
             // 还有下一回合：不恢复原装备，重生到自己的出生点后重新发本场装备。
@@ -482,7 +485,7 @@ class CombatMatchCoordinator(
             spawnLocation(runtime, participant)?.let { event.respawnLocation = it }
             scheduleEntity(player) {
                 if (runtimes[runtime.regionId] !== runtime) return@scheduleEntity
-                regionOf(runtime)?.let { applyKit(player, it) }
+                applyKit(player, runtime.region)
             }
             return
         }
@@ -536,8 +539,7 @@ class CombatMatchCoordinator(
                     ),
                 ),
             )
-            val region = regionOf(runtime)
-            val out = region?.let { outsideLocation(it) }
+            val out = outsideLocation(runtime.region)
             if (out != null) plugin.regionScheduler().teleportAsync(player, out)
         }
         broadcast(
@@ -634,8 +636,8 @@ class CombatMatchCoordinator(
      */
     @Synchronized
     private fun beginPreparing(runtime: MatchRuntime) {
-        val region = regionOf(runtime)
-        if (region == null) {
+        val region = runtime.region
+        if (plugin.regions().find(runtime.regionId) == null) {
             abortStart(runtime, "region-missing")
             return
         }
@@ -811,7 +813,7 @@ class CombatMatchCoordinator(
 
     @Synchronized
     private fun startRound(runtime: MatchRuntime) {
-        val region = regionOf(runtime)
+        val region = runtime.region
         runtime.phase = MatchPhase.RUNNING
         runtime.roundStartedAtMillis = clock()
         if (runtime.matchStartedAtMillis == 0L) runtime.matchStartedAtMillis = runtime.roundStartedAtMillis
@@ -958,9 +960,9 @@ class CombatMatchCoordinator(
                 .sortedBy { it.eliminatedOrder }
                 .map { it.playerId },
         )
-        val region = regionOf(runtime)
+        val region = runtime.region
         var rewardState = RewardState.NONE
-        if (region != null && runtime.settings.allowFunding && hasFunding(region)) {
+        if (runtime.settings.allowFunding && hasFunding(region)) {
             val funding = if (result.outcome == MatchOutcome.NATURAL && result.winnerIds.isNotEmpty()) {
                 plugin.rewards().settle(
                     region,
@@ -1150,7 +1152,7 @@ class CombatMatchCoordinator(
                 continue
             }
             val runtime = MatchRuntime(
-                regionId = snapshot.regionId,
+                region = region,
                 matchId = snapshot.matchId,
                 rules = rules,
                 settings = rules.settings(region),
@@ -1406,6 +1408,7 @@ class CombatMatchCoordinator(
     fun membership(playerId: UUID): MatchMembership? {
         for (runtime in runtimes.values) {
             runtime.participants[playerId]?.let { participant ->
+                if (!isStillInvolved(participant)) return null
                 return MatchMembership(
                     regionId = runtime.regionId,
                     matchId = runtime.matchId,
@@ -1496,9 +1499,17 @@ class CombatMatchCoordinator(
         val runtime = runtimeOf(playerId) ?: return false
         if (runtime.phase !in LIVE_PHASES) return false
         val participant = runtime.participants[playerId] ?: return false
-        // 弃权者在收尾前仍拿着比赛装备（原装备还在托管里），不能放开 /home、交易之类的指令。
-        return participant.state != ParticipantState.LEFT || gearStore.peek(playerId) != null
+        return isStillInvolved(participant)
     }
+
+    /**
+     * 退赛的人还受不受比赛约束。
+     *
+     * 他在收尾前仍拿着比赛装备（原装备还在托管里），就不能放开 /home、交易之类的指令；
+     * 手里本来就是自己的东西，那他就是普通玩家，不能整局都用不了指令、也不会被打。
+     */
+    private fun isStillInvolved(participant: Participant): Boolean =
+        participant.state != ParticipantState.LEFT || gearStore.peek(participant.playerId) != null
 
     /**
      * 这名玩家当下所在的比赛场地（参赛、观战或等待装备恢复都算）。
@@ -1518,7 +1529,7 @@ class CombatMatchCoordinator(
     private fun runtimeFor(region: RegionDefinition, rules: MatchRules): MatchRuntime =
         runtimes.computeIfAbsent(region.id) {
             MatchRuntime(
-                regionId = region.id,
+                region = region,
                 matchId = UUID.randomUUID(),
                 rules = rules,
                 settings = rules.settings(region),
@@ -1553,8 +1564,6 @@ class CombatMatchCoordinator(
         plugin.regionScheduler().runAtEntity(player, task)
     }
 
-    private fun regionOf(runtime: MatchRuntime): RegionDefinition? = plugin.regions().find(runtime.regionId)
-
     private fun hasFunding(region: RegionDefinition): Boolean {
         val values = region.mode?.values ?: return false
         return values["reward-source"].equals("contract", ignoreCase = true) &&
@@ -1562,8 +1571,7 @@ class CombatMatchCoordinator(
     }
 
     private fun spawnLocation(runtime: MatchRuntime, participant: Participant): Location? {
-        val region = regionOf(runtime) ?: return null
-        val values = region.mode?.values ?: return null
+        val values = runtime.region.mode?.values ?: return null
         val point = when (runtime.rules.modeType) {
             "free_for_all" -> runtime.spawnAssignments.getOrPut(participant.playerId) {
                 assignSpawn(runtime) ?: return null
@@ -1595,8 +1603,7 @@ class CombatMatchCoordinator(
     }
 
     private fun assignSpawn(runtime: MatchRuntime): SpawnPoint? {
-        val region = regionOf(runtime) ?: return null
-        val points = MatchSpawns.parseList(region.mode?.values?.get("spawn-points"))
+        val points = MatchSpawns.parseList(runtime.region.mode?.values?.get("spawn-points"))
         return MatchSpawns.nextFree(points, runtime.spawnAssignments.values, runtime.spawnAssignments.size)
     }
 
@@ -1640,14 +1647,13 @@ class CombatMatchCoordinator(
             !values["offhand"].isNullOrBlank()
     }
 
+    /**
+     * 写回并立刻存盘。[applyKit] 开赛时已经把只有套装的背包存进玩家数据；这里不存盘就删 escrow，
+     * 下一次自动保存之前崩服，玩家就只剩套装。
+     */
     private fun writeSnapshot(player: Player, snapshot: CombatGearStore.StoredGear) {
-        player.inventory.contents = snapshot.contents
-        player.inventory.armorContents = snapshot.armor
-        player.inventory.setItemInOffHand(snapshot.offhand)
-        player.level = snapshot.level
-        player.exp = snapshot.exp
-        player.gameMode = snapshot.gameMode
-        player.updateInventory()
+        ModeKit.writeStored(player, snapshot)
+        player.saveData()
     }
 
     private fun restoreSnapshot(player: Player, snapshot: CombatGearStore.StoredGear) {
@@ -1680,13 +1686,18 @@ class CombatMatchCoordinator(
 
     /** 一场比赛在内存中的可变状态；所有修改都在协调器的锁内完成。 */
     private class MatchRuntime(
-        val regionId: String,
+        /**
+         * 开局时的场地定义。比赛中途场地被删或重新发布都不影响本局：
+         * 尤其是退款与发奖必须按押钱时的那份配置走，否则合同里的钱会一直锁着。
+         */
+        val region: RegionDefinition,
         val matchId: UUID,
         val rules: MatchRules,
         val settings: MatchSettings,
         val publishedRevision: Long,
         val createdAtMillis: Long,
     ) {
+        val regionId: String = region.id
         val participants: LinkedHashMap<UUID, Participant> = LinkedHashMap()
         val teams: MutableMap<String, TeamSnapshot> = LinkedHashMap()
         val options: MutableMap<String, String> = LinkedHashMap()
